@@ -1,15 +1,13 @@
 # containerization-framework
 
-Rust bindings for Apple's [Containerization](https://github.com/apple/containerization)
-framework, which runs each Linux container in its own lightweight VM.
+Rust bindings for Apple's [Containerization] framework, which runs each
+Linux container in its own lightweight VM.
 
 The Rust API mirrors Containerization's Swift API as closely as it can.
-Modules are named after the Swift modules, types after the Swift types, and
-methods after the Swift methods, in snake case. Types are grouped into modules
-of related types, such as `containerization::container` and
-`containerization_oci::image`. A Swift type nested in another, like
-`LinuxContainer.Configuration`, is in a module named after its parent, so its
-path is `containerization::container::linux_container::Configuration`.
+Modules and types are named after Swift methods and data structures (in
+snake case to match Rust norms). Nested Swift type, such as
+`LinuxContainer.Configuration`, are in modules named after their parents,
+for example `containerization::container::linux_container::Configuration`.
 
 ```rust,no_run
 use containerization_framework as cfw;
@@ -49,13 +47,13 @@ println!("{status:?}");
 Ok::<(), cfw::Error>(())
 ```
 
-Swift's `async` methods block until they finish, and errors they throw are
-returned as `cfw::Error`. A container belongs to the process that created it,
-and stops when that process exits.
+Swift's `async` methods block until finished, and thrown errors are returned
+as `cfw::Error`. A container belongs to the process that created it, and
+stops when that process exits.
 
 ## Requirements
 
-- macOS 26 on Apple silicon, and Xcode 26 to build. On macOS the crate builds
+- macOS 26 on Apple silicon, with Xcode 26 to build. On macOS the crate builds
   only on and for `aarch64-apple-darwin`, and any other target fails with a
   message saying so.
 - A network connection on the first build. The build script compiles the
@@ -63,10 +61,9 @@ and stops when that process exits.
   dependencies at the versions pinned in the `Package.resolved` that ships
   with this crate.
 
-On other platforms this crate compiles, so a cross-platform workspace builds,
-but every call that would reach Swift returns `Error::Unavailable`. Values
-built purely in Rust, such as `IPv4Address::new` or `Descriptor::new`, work as
-usual.
+This crate compiles on other platforms, but every call that would reach Swift
+insted returns `Error::Unavailable`. Values built purely in Rust, such as
+`IPv4Address::new` or `Descriptor::new`, work as usual across platforms.
 
 ## Codesigning
 
@@ -111,18 +108,18 @@ rustflags = ["-C", "link-arg=-Wl,-rpath,/usr/lib/swift"]
   `VZVirtualMachineManager`, `VZVirtualMachineInstance`, `Vminitd`,
   `VsockListener`. `network`:
   `VmnetNetwork`, `NATInterface`, `Interface`, `DNS`, `Hosts`. `container`:
-  `ContainerManager`, `LinuxContainer`, `LinuxPod`, `Mount`, and the
-  configuration types they take (`linux_container::Configuration`, ...).
+  `ContainerManager`, `LinuxContainer`, `LinuxPod`, `Mount`, and their
+  configuration types (`linux_container::Configuration`, ...).
   `process`: `LinuxProcess`, `LinuxProcessConfiguration`, `Signal`,
   `LinuxCapabilities`, `ExitStatus`.
 - `containerization_oci`, in four groups. `content`: `LocalContentStore`,
   `Content`, `ContentWriter`. `image`: `Descriptor`, `Platform`, `Reference`,
   `Manifest`. `client`: `RegistryClient`, `Authentication`, `KeychainHelper`.
-  `runtime`: `Spec` and the types it holds, `Bundle`, `State`, `User`.
+  `runtime`: `Spec` and their types, `Bundle`, `State`, `User`.
 - `containerization_archive`: `ArchiveReader`, `ArchiveWriter`, `WriteEntry`,
-  and the formats and filters they take.
-- `containerization_error`: the `Code` that a thrown `ContainerizationError`
-  carries, which `Error::is_code` checks.
+  and their formats and filters.
+- `containerization_error`: the `Code` in a thrown `ContainerizationError`,
+  checked by `Error::is_code`.
 - `containerization_ext4`: `ext4::Formatter`, `ext4::EXT4Reader`,
   `ext4::SuperBlock`, `ext4::Inode`, `ext4::JournalConfig`,
   `FileTimestamps`.
@@ -198,12 +195,11 @@ Kata Containers archive whose kernel Containerization's Makefile uses, and
 ## Development
 
 Besides Xcode 26, working on this crate needs a few tools. The `Brewfile`
-installs [medic](https://github.com/synchronal/medic-rs), and `medic doctor`
-then checks for the rest: the Rust toolchain that `rust-toolchain.toml` pins,
-`cargo-nextest`, `cargo-audit`, `cargo-outdated`, and the
-`aarch64-unknown-linux-gnu` target, which checks that the crate still compiles
-off macOS. `bin/dev/test-integration` also needs `python3`, and the Swift
-scripts need the `swift-format` that ships with Xcode.
+installs [medic], and `medic doctor` then checks for the rest: the Rust
+toolchain pinned in `rust-toolchain.toml`, `cargo-nextest`, `cargo-audit`,
+`cargo-outdated`, and the `aarch64-unknown-linux-gnu` target (used to verify
+that the crate compiles off macOS). `bin/dev/test-integration` also needs
+`python3`, and the Swift scripts need the `swift-format` that ships with Xcode.
 
 `medic audit` runs the checks, lints and formatters, and `medic test` runs the
 unit tests and the doctests. Nextest doesn't run doctests, so
@@ -247,3 +243,6 @@ whose process lacks the vmnet entitlement, and say so in their output.
 
 MIT. Containerization itself is Apache-2.0 and is fetched at build time, not
 vendored here.
+
+[Containerization]: https://github.com/apple/containerization
+[medic]: https://github.com/synchronal/medic-rs
