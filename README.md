@@ -95,6 +95,15 @@ blocking call does. Calling it inside a closure that Swift runs on its own
 threads can leave Swift with no thread to finish the call on, so each
 closure's docs say whether it may.
 
+`DataStream` (returned by `ReadStream::data_stream`) and `VsockListener`
+implement `futures_core::Stream`, matching Swift's async sequences. Each
+stream has at most one Swift `next` call in flight. If a pending
+`StreamExt::next` future is dropped, for example by `select!`, the call stays
+in flight and the next poll returns its item, so nothing is lost. For blocking
+use, `blocking_iter()` returns an `Iterator` that waits for each item. The
+streams don't implement `Iterator` directly, because a type that implements
+both traits makes `.next()` ambiguous when `StreamExt` is in scope.
+
 ## Requirements
 
 - macOS 26 on Apple silicon, with Xcode 26 to build. On macOS the crate builds

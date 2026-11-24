@@ -1778,7 +1778,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "dataStream")]
     fn data_stream(self: &CzReadStream) -> CzDataStream;
     type CzDataStream;
-    fn next(self: &CzDataStream) -> CzOutcome;
+    fn next(self: &CzDataStream, completion: RustCompletion) -> CzTask;
     // For a unit test: `ReadStream.bufferSize`.
     #[swift_bridge(swift_name = "readStreamBufferSize")]
     fn cz_read_stream_buffer_size() -> isize;
@@ -2994,13 +2994,13 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "installRosetta")]
     fn cz_install_rosetta(completion: RustCompletion) -> CzTask;
 
-    // `next` blocks for a connection, and its outcome holds the descriptor,
-    // which Rust then owns, or `Absent` once the listener is finished.
+    // `next` awaits a connection, and its outcome holds the descriptor, which
+    // Rust then owns, or `Absent` once the listener is finished.
     type CzVsockListener;
     #[swift_bridge(swift_name = "vsockListener")]
     fn vsock_listener(self: &CzOutcome) -> CzVsockListener;
     fn port(self: &CzVsockListener) -> u32;
-    fn next(self: &CzVsockListener) -> CzOutcome;
+    fn next(self: &CzVsockListener, completion: RustCompletion) -> CzTask;
     fn finish(self: &CzVsockListener) -> CzOutcome;
   }
 

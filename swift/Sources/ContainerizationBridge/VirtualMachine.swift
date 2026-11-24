@@ -144,11 +144,11 @@ func installRosetta(completion: RustCompletion) -> CzTask {
   .awaiting(completion) { try await VZVirtualMachineInstance.Configuration.installRosetta() }
 }
 
-/// Unchecked: `next` advances `iterator` only while it holds `advancing`.
-/// `finish` doesn't take it, so it ends a `next` that is waiting.
+/// Unchecked: Rust's stream keeps at most one `next` in flight, so only one
+/// task uses `iterator` at a time. `finish` doesn't touch it, so it ends a
+/// `next` that is waiting.
 final class CzVsockListener: @unchecked Sendable {
   let listener: VsockListener
-  private let advancing = NSLock()
   private var iterator: AsyncStream<FileHandle>.AsyncIterator
 
   init(_ listener: VsockListener) {
@@ -160,20 +160,16 @@ final class CzVsockListener: @unchecked Sendable {
     listener.port
   }
 
-  /// The connection's handle doesn't close its descriptor, so Rust takes it.
-  func next() -> CzOutcome {
-    advancing.lock()
-    defer { advancing.unlock() }
+  /// The outcome holds the connection's descriptor, or `Absent` once the
+  /// listener is finished. Rust takes the descriptor, because the handle
+  /// doesn't close it. The task puts the iterator back before it completes, so
+  /// the following `next` call starts where this one left off.
+  func next(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) {
+      var iterator = self.iterator
+      defer { self.iterator = iterator }
 
-    return CzOutcome {
-      absent(
-        try blocking {
-          var iterator = self.iterator
-          defer { self.iterator = iterator }
-
-          return await iterator.next()?.fileDescriptor
-        }
-      )
+      return absent(await iterator.next()?.fileDescriptor)
     }
   }
 

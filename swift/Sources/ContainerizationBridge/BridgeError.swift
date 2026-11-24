@@ -4,8 +4,6 @@
 //===----------------------------------------------------------------------===//
 
 enum BridgeError: Error, CustomStringConvertible {
-  /// Cannot happen: the semaphore is only signalled after `outcome` is set.
-  case noOutcome
   /// A value the bridge could not parse: a malformed wire string, or a
   /// setting that never made sense.
   case malformed(String, String)
@@ -20,8 +18,6 @@ enum BridgeError: Error, CustomStringConvertible {
 
   var description: String {
     switch self {
-    case .noOutcome:
-      return "the bridged task signalled completion without an outcome"
     case .bodyFailed:
       return "the Rust closure failed"
     case .readFailed:

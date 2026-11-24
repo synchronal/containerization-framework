@@ -68,7 +68,7 @@ fn boots_a_virtual_machine_of_its_own() {
   assert_eq!(listener.port(), 0x2000);
 
   std::thread::scope(|scope| {
-    let waiting = scope.spawn(|| (&listener).next());
+    let waiting = scope.spawn(|| listener.blocking_iter().next());
 
     // The pause gives the other thread time to start waiting, so finishing
     // most likely ends a wait already in progress. Nothing guarantees that the
@@ -84,7 +84,10 @@ fn boots_a_virtual_machine_of_its_own() {
     );
   });
   listener.finish().expect("finishing again does nothing");
-  assert!((&listener).next().is_none(), "a finished listener has no connections");
+  assert!(
+    futures::executor::block_on(futures::StreamExt::next(&mut &listener)).is_none(),
+    "a finished listener has no connections"
+  );
 
   let block = cfw::containerization::container::Mount::block("ext4", "/nonexistent.ext4", "/data", &[], &[]);
   assert!(

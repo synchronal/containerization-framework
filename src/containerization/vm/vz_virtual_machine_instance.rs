@@ -108,9 +108,8 @@ impl VZVirtualMachineInstance {
 
   /// `VZVirtualMachineInstance.listen(_:)`.
   pub fn listen(&self, port: u32) -> Result<VsockListener, Error> {
-    platform::outcome(self.handle.listen(port), format!("listen on vsock port {port}")).map(|outcome| VsockListener {
-      handle: outcome.vsock_listener(),
-    })
+    platform::outcome(self.handle.listen(port), format!("listen on vsock port {port}"))
+      .map(|outcome| VsockListener::holding(outcome.vsock_listener()))
   }
 
   /// `VZVirtualMachineInstance.hotplug(_:id:)`. It fails unless the instance

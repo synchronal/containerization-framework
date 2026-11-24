@@ -14,6 +14,12 @@
     `create_with_rootfs`, and of `ext4::Formatter::unpack` and
     `unpack_reader`, borrow what Swift's call uses, so dropping one after its
     first poll also blocks until that call returns.
+- `DataStream` (returned by `ReadStream::data_stream`) and `VsockListener` now
+  implement `futures_core::Stream`, matching Swift's async sequences. Each
+  stream keeps at most one Swift `next` call in flight, so dropping a pending
+  `StreamExt::next` future doesn't lose an item. `blocking_iter()` returns a
+  blocking `Iterator`. Dropping a `VsockListener` closes any connection that
+  Swift accepted but the caller never received.
 
 ### Breaking changes
 
@@ -24,6 +30,9 @@
 - A future that is never polled never calls Swift, so
   `let _ = container.stop();` no longer stops the container. Write
   `let _ = container.stop().block_on();` instead.
+- `DataStream`, `VsockListener` and `&VsockListener` no longer implement
+  `Iterator`. Use `blocking_iter()` for the old blocking behavior, or consume
+  them as streams.
 
 ## v0.13.0
 

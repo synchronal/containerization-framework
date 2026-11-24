@@ -19,6 +19,7 @@ name = "containerization-framework"
 version = "0.13.0"
 dependencies = [
  "futures",
+ "futures-core",
  "libc",
  "swift-bridge",
  "swift-bridge-build",

@@ -1,6 +1,8 @@
 //! Stand-ins for `IO.swift`: ContainerizationIO's `ReadStream`.
 
 use super::CzOutcome;
+use super::CzTask;
+use crate::task::Completion;
 use std::convert::Infallible;
 
 taken!(read_stream -> CzReadStream);
@@ -19,5 +21,5 @@ uninhabited!(CzReadStream {
 });
 
 uninhabited!(CzDataStream {
-  fn next() -> CzOutcome;
+  fn next(Completion) -> CzTask;
 });

@@ -25,6 +25,9 @@ include = [
   "/swift/Sources/**/*.swift",
 ]
 
+[dependencies]
+futures-core = "0.3"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 swift-bridge = "0.1.59"
 

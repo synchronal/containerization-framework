@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
-// ContainerizationIO's `ReadStream`, and its `dataStream`, whose `next()`
-// blocks.
+// ContainerizationIO's `ReadStream`, and its `dataStream`, which Rust reads
+// as a stream.
 //===----------------------------------------------------------------------===//
 
 import ContainerizationIO
@@ -48,7 +48,8 @@ extension CzOutcome {
   func readStream() -> CzReadStream { taken() }
 }
 
-/// Unchecked: Rust's iterator isn't `Sync`, so one call runs at a time.
+/// Unchecked: Rust's stream keeps at most one `next` in flight, so only one
+/// task uses `iterator` at a time.
 final class CzDataStream: @unchecked Sendable {
   private var iterator: AsyncStream<Data>.Iterator
 
@@ -56,15 +57,15 @@ final class CzDataStream: @unchecked Sendable {
     iterator = stream.makeAsyncIterator()
   }
 
-  /// The outcome holds the next chunk, or `Absent` at the end.
-  func next() -> CzOutcome {
-    // Not `Sendable`, but only the task below uses it until it finishes.
-    nonisolated(unsafe) var iterator = iterator
-    // The body doesn't throw, and `blocking` throws only `noOutcome`, which
-    // can't happen.
-    let chunk = try! blocking { await iterator.next() }
-    self.iterator = iterator
+  /// The outcome holds the next chunk, or `Absent` at the end. The task puts
+  /// the iterator back before it completes, so the following `next` call
+  /// starts where this one left off.
+  func next(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) {
+      var iterator = self.iterator
+      defer { self.iterator = iterator }
 
-    return CzOutcome.holding(chunk)
+      return absent(await iterator.next())
+    }
   }
 }

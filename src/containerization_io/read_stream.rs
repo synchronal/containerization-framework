@@ -1,10 +1,16 @@
-//! `ReadStream`, and the iterator its `dataStream` becomes.
+//! `ReadStream`, and the stream its `dataStream` becomes.
 
 use crate::error::Error;
 use crate::platform;
 use crate::platform::ffi;
+use crate::task;
+use futures_core::Stream;
+use std::future::Future;
 use std::marker::PhantomData;
 use std::path::Path;
+use std::pin::Pin;
+use std::task::Context;
+use std::task::Poll;
 
 /// `ReadStream`. Swift's `stream`, of NIO `ByteBuffer`s, is left out: it reads
 /// the same bytes as `dataStream`.
@@ -61,25 +67,55 @@ impl ReadStream {
   pub fn data_stream(&self) -> DataStream<'_> {
     DataStream {
       handle: self.handle.data_stream(),
+      next: None,
       stream: PhantomData,
     }
   }
 }
 
-/// `ReadStream.dataStream`'s `AsyncStream<Data>`, whose `next()` blocks.
+/// `ReadStream.dataStream`'s `AsyncStream<Data>`, as a [`Stream`] of chunks.
+/// For blocking use, [`Self::blocking_iter`] returns an iterator.
+///
+/// The stream has at most one Swift `next` call in flight. If a pending
+/// `StreamExt::next` future is dropped, the call stays in flight and the next
+/// poll returns its chunk, so nothing is lost. Dropping the stream cancels
+/// the call.
 pub struct DataStream<'a> {
   handle: ffi::CzDataStream,
+  next: Option<task::Call<'static, Option<Vec<u8>>>>,
   stream: PhantomData<&'a ReadStream>,
 }
 
 opaque_debug!(DataStream<'_>);
 
-impl Iterator for DataStream<'_> {
+impl DataStream<'_> {
+  /// An iterator that blocks the calling thread until each chunk arrives,
+  /// using [`task::block_on`].
+  pub fn blocking_iter(&mut self) -> impl Iterator<Item = Vec<u8>> + '_ {
+    std::iter::from_fn(move || task::block_on(std::future::poll_fn(|context| Pin::new(&mut *self).poll_next(context))))
+  }
+}
+
+/// Swift's stream can't throw, so this one yields chunks rather than
+/// `Result`s. It panics only if the bridge fails to run Swift's `next`, which
+/// is a bug in this crate. Panicking keeps that bug from looking like the end
+/// of the stream.
+impl Stream for DataStream<'_> {
   type Item = Vec<u8>;
 
-  fn next(&mut self) -> Option<Vec<u8>> {
-    let outcome = self.handle.next();
+  fn poll_next(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Option<Vec<u8>>> {
+    let this = self.get_mut();
+    let handle = &this.handle;
+    let next = this.next.get_or_insert_with(|| {
+      platform::awaiting(
+        |completion| handle.next(completion),
+        "read the next chunk of a data stream",
+      )
+      .map(|outcome| outcome.is_some().then(|| outcome.bytes()))
+    });
+    let chunk = std::task::ready!(Pin::new(next).poll(context));
 
-    outcome.is_some().then(|| outcome.bytes())
+    this.next = None;
+    Poll::Ready(chunk.unwrap_or_else(|error| panic!("{error}")))
   }
 }

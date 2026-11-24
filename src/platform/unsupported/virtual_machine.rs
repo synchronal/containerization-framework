@@ -46,6 +46,6 @@ uninhabited!(CzVirtualMachineInstance {
 
 uninhabited!(CzVsockListener {
   fn port() -> u32;
-  fn next() -> CzOutcome;
+  fn next(Completion) -> CzTask;
   fn finish() -> CzOutcome;
 });
