@@ -27,9 +27,13 @@
   or import `task::BlockOn` and call `.block_on()` on it to keep the old
   behavior. `LinuxPod::list_containers`, whose Swift method is async but
   doesn't throw, is now an `async fn` that returns a `Result`.
-- A future that is never polled never calls Swift, so
-  `let _ = container.stop();` no longer stops the container. Write
-  `let _ = container.stop().block_on();` instead.
+- A future that is never polled never calls Swift, and `let _ = ...` drops a
+  future without polling it or producing a compiler warning. So
+  `let _ = container.stop();` no longer stops the container, and the same
+  goes for best-effort cleanup like `let _ = process.delete();` or
+  `let _ = container.filesystem_operation(..);`. Add `.block_on()` or
+  `.await` to every async call whose result you discard. Clippy's
+  `let_underscore_future` lint flags these.
 - `DataStream`, `VsockListener` and `&VsockListener` no longer implement
   `Iterator`. Use `blocking_iter()` for the old blocking behavior, or consume
   them as streams.
