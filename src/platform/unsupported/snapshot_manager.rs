@@ -3,8 +3,10 @@
 
 use super::CzImage;
 use super::CzOutcome;
+use super::CzTask;
 use crate::containerization_oci;
 use crate::platform;
+use crate::task::Completion;
 use std::convert::Infallible;
 
 /// A `SnapshotManager?`, which is only ever `nil` here.
@@ -37,16 +39,17 @@ pub(crate) fn cz_snapshot_manager_key(
   image: CzImage,
   _has_platform: bool,
   _platform: containerization_oci::image::Platform,
-) -> CzOutcome {
+  _completion: Completion,
+) -> CzTask {
   match image.0 {}
 }
 
 uninhabited!(CzSnapshotManager {
   fn duplicate() -> CzSnapshotManager;
   fn path() -> String;
-  fn unpack(CzImage, bool, containerization_oci::image::Platform, platform::Progress) -> CzOutcome;
-  fn get(CzImage, bool, containerization_oci::image::Platform) -> CzOutcome;
-  fn clone_to(CzImage, bool, containerization_oci::image::Platform, &str) -> CzOutcome;
-  fn delete(CzImageList) -> CzOutcome;
+  fn unpack(CzImage, bool, containerization_oci::image::Platform, platform::Progress, Completion) -> CzTask;
+  fn get(CzImage, bool, containerization_oci::image::Platform, Completion) -> CzTask;
+  fn clone_to(CzImage, bool, containerization_oci::image::Platform, &str, Completion) -> CzTask;
+  fn delete(CzImageList, Completion) -> CzTask;
   fn as_snapshots() -> CzSnapshots;
 });

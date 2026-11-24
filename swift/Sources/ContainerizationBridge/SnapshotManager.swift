@@ -14,11 +14,11 @@ func snapshotManager(path: RustStr, capacityInBytes: UInt64) -> CzOutcome {
 
 /// `SnapshotManager.key(of:for:)`, with `Platform.current` when
 /// `hasPlatform` is false.
-func snapshotKey(image: CzImage, hasPlatform: Bool, platform: RustPlatform) -> CzOutcome {
+func snapshotKey(image: CzImage, hasPlatform: Bool, platform: RustPlatform, completion: RustCompletion) -> CzTask {
   let image = image.image
   let platform = hasPlatform ? Platform(platform) : .current
 
-  return .awaiting { try await SnapshotManager.key(of: image, for: platform) }
+  return .awaiting(completion) { try await SnapshotManager.key(of: image, for: platform) }
 }
 
 final class CzSnapshotManager: Sendable {
@@ -36,43 +36,53 @@ final class CzSnapshotManager: Sendable {
     snapshots.path.path(percentEncoded: false)
   }
 
-  func unpack(image: CzImage, hasPlatform: Bool, platform: RustPlatform, progress: RustProgressHandler)
-    -> CzOutcome
-  {
+  func unpack(
+    image: CzImage,
+    hasPlatform: Bool,
+    platform: RustPlatform,
+    progress: RustProgressHandler,
+    completion: RustCompletion
+  ) -> CzTask {
     let image = image.image
     let platform = hasPlatform ? Platform(platform) : .current
     let progress = progressHandler(progress)
 
-    return .awaiting {
+    return .awaiting(completion) {
       try await self.snapshots.unpack(image, for: platform, progress: progress).path(percentEncoded: false)
     }
   }
 
   /// Holds the path, or `Absent` for `nil`.
-  func get(image: CzImage, hasPlatform: Bool, platform: RustPlatform) -> CzOutcome {
+  func get(image: CzImage, hasPlatform: Bool, platform: RustPlatform, completion: RustCompletion) -> CzTask {
     let image = image.image
     let platform = hasPlatform ? Platform(platform) : .current
 
-    return CzOutcome {
-      absent(try blocking { try await self.snapshots.get(image, for: platform) }?.path(percentEncoded: false))
+    return .awaiting(completion) {
+      absent(try await self.snapshots.get(image, for: platform)?.path(percentEncoded: false))
     }
   }
 
-  func clone(image: CzImage, hasPlatform: Bool, platform: RustPlatform, to: RustStr) -> CzOutcome {
+  func clone(
+    image: CzImage,
+    hasPlatform: Bool,
+    platform: RustPlatform,
+    to: RustStr,
+    completion: RustCompletion
+  ) -> CzTask {
     let image = image.image
     let platform = hasPlatform ? Platform(platform) : .current
     let to = URL(filePath: to.toString())
 
-    return .awaiting { try await self.snapshots.clone(image, for: platform, to: to) }
+    return .awaiting(completion) { try await self.snapshots.clone(image, for: platform, to: to) }
   }
 
-  func delete(keeping: CzImageList) -> CzOutcome {
+  func delete(keeping: CzImageList, completion: RustCompletion) -> CzTask {
     let images = keeping.images
 
-    return CzOutcome {
+    return .awaiting(completion) {
       // Rebuilt without its labels, as the exact `([String], UInt64)` that
       // `strings` and `number` cast to.
-      let (deleted, freed) = try blocking { try await self.snapshots.delete(keeping: images) }
+      let (deleted, freed) = try await self.snapshots.delete(keeping: images)
       return (deleted, freed)
     }
   }

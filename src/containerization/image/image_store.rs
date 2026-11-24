@@ -190,191 +190,258 @@ impl ImageStore {
   }
 
   /// `ImageStore.get(reference:pull:)`. Swift's `pull` defaults to `false`.
-  pub fn get(&self, reference: &str, pull: bool) -> Result<Image, Error> {
-    platform::outcome(self.handle.get(reference, pull), format!("get {reference}")).map(|outcome| Image {
+  pub async fn get(&self, reference: &str, pull: bool) -> Result<Image, Error> {
+    platform::awaiting(
+      |completion| self.handle.get(reference, pull, completion),
+      format!("get {reference}"),
+    )
+    .map(|outcome| Image {
       handle: outcome.image(),
     })
+    .await
   }
 
   /// `ImageStore.getOrNil(reference:)`: the image, or `None` if the store
   /// has no image by that reference.
-  pub fn get_or_nil(&self, reference: &str) -> Result<Option<Image>, Error> {
-    let outcome = platform::outcome(self.handle.get_or_nil(reference), format!("get {reference}"))?;
-
-    Ok(outcome.is_some().then(|| Image {
-      handle: outcome.image(),
-    }))
+  pub async fn get_or_nil(&self, reference: &str) -> Result<Option<Image>, Error> {
+    platform::awaiting(
+      |completion| self.handle.get_or_nil(reference, completion),
+      format!("get {reference}"),
+    )
+    .map(|outcome| {
+      outcome.is_some().then(|| Image {
+        handle: outcome.image(),
+      })
+    })
+    .await
   }
 
   /// `ImageStore.list()`.
-  pub fn list(&self) -> Result<Vec<Image>, Error> {
-    platform::outcome(self.handle.list(), "list images").map(|outcome| images(&outcome))
+  pub async fn list(&self) -> Result<Vec<Image>, Error> {
+    platform::awaiting(|completion| self.handle.list(completion), "list images")
+      .map(|outcome| images(&outcome))
+      .await
   }
 
   /// `ImageStore.delete(reference:performCleanup:)`. Swift's
   /// `performCleanup` defaults to `false`.
-  pub fn delete(&self, reference: &str, perform_cleanup: bool) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.delete(reference, perform_cleanup),
+  pub async fn delete(&self, reference: &str, perform_cleanup: bool) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.delete(reference, perform_cleanup, completion),
       format!("delete {reference}"),
     )
     .map(drop)
+    .await
   }
 
   /// `ImageStore.tag(existing:new:)`.
-  pub fn tag(&self, existing: &str, new: &str) -> Result<Image, Error> {
-    platform::outcome(self.handle.tag(existing, new), format!("tag {existing} as {new}")).map(|outcome| Image {
+  pub async fn tag(&self, existing: &str, new: &str) -> Result<Image, Error> {
+    platform::awaiting(
+      |completion| self.handle.tag(existing, new, completion),
+      format!("tag {existing} as {new}"),
+    )
+    .map(|outcome| Image {
       handle: outcome.image(),
     })
+    .await
   }
 
   /// `ImageStore.pull(reference:platform:insecure:auth:progress:maxConcurrentDownloads:)`.
-  pub fn pull(&self, reference: &str, options: PullOptions) -> Result<Image, Error> {
-    let action = format!("pull {reference}");
+  pub async fn pull(&self, reference: &str, options: PullOptions) -> Result<Image, Error> {
     let (has_platform, platform) = containerization_oci::image::Platform::crossing(options.platform.as_ref());
     let auth = containerization_oci::client::Authentication::crossing(options.auth.as_ref())?;
-    let outcome = platform::progressing(options.progress, |progress| {
-      self.handle.pull(
-        reference,
-        has_platform,
-        platform,
-        options.insecure,
-        auth,
-        progress,
-        options.max_concurrent_downloads,
-      )
-    });
 
-    platform::outcome(outcome, action).map(|outcome| Image {
+    platform::progressing(options.progress, |progress| {
+      platform::awaiting(
+        |completion| {
+          self.handle.pull(
+            reference,
+            has_platform,
+            platform,
+            options.insecure,
+            auth,
+            progress,
+            options.max_concurrent_downloads,
+            completion,
+          )
+        },
+        format!("pull {reference}"),
+      )
+    })
+    .map(|outcome| Image {
       handle: outcome.image(),
     })
+    .await
   }
 
   /// `ImageStore.platforms(reference:insecure:auth:)`: the platforms an image
   /// runs on, read from the store's index when it has the image and from the
   /// registry otherwise, without pulling layers.
-  pub fn platforms(
+  pub async fn platforms(
     &self,
     reference: &str,
     options: PlatformsOptions,
   ) -> Result<Vec<containerization_oci::image::Platform>, Error> {
     let auth = containerization_oci::client::Authentication::crossing(options.auth.as_ref())?;
 
-    platform::outcome(
-      self.handle.platforms(reference, options.insecure, auth),
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .platforms(reference, options.insecure, auth, completion)
+      },
       format!("read the platforms of {reference}"),
     )
     .map(|outcome| outcome.platforms())
+    .await
   }
 
   /// `ImageStore.push(reference:platform:insecure:auth:progress:)`.
-  pub fn push(&self, reference: &str, options: PushOptions) -> Result<(), Error> {
-    let action = format!("push {reference}");
+  pub async fn push(&self, reference: &str, options: PushOptions) -> Result<(), Error> {
     let (has_platform, platform) = containerization_oci::image::Platform::crossing(options.platform.as_ref());
     let auth = containerization_oci::client::Authentication::crossing(options.auth.as_ref())?;
-    let outcome = platform::progressing(options.progress, |progress| {
-      self
-        .handle
-        .push(reference, has_platform, platform, options.insecure, auth, progress)
-    });
 
-    platform::outcome(outcome, action).map(drop)
+    platform::progressing(options.progress, |progress| {
+      platform::awaiting(
+        |completion| {
+          self.handle.push(
+            reference,
+            has_platform,
+            platform,
+            options.insecure,
+            auth,
+            progress,
+            completion,
+          )
+        },
+        format!("push {reference}"),
+      )
+    })
+    .map(drop)
+    .await
   }
 
   /// `ImageStore.push(references:platform:insecure:auth:maxConcurrentUploads:progress:)`.
   /// Rust has no overloading, and the suffix tells it apart from
   /// [`Self::push`].
-  pub fn push_all(&self, references: &[&str], options: PushAllOptions) -> Result<(), Error> {
+  pub async fn push_all(&self, references: &[&str], options: PushAllOptions) -> Result<(), Error> {
     let (has_platform, platform) = containerization_oci::image::Platform::crossing(options.platform.as_ref());
     let auth = containerization_oci::client::Authentication::crossing(options.auth.as_ref())?;
-    let outcome = platform::progressing(options.progress, |progress| {
-      self.handle.push_all(
-        strings(references),
-        has_platform,
-        platform,
-        options.insecure,
-        auth,
-        options.max_concurrent_uploads,
-        progress,
-      )
-    });
 
-    platform::outcome(outcome, format!("push {}", references.join(", "))).map(drop)
+    platform::progressing(options.progress, |progress| {
+      platform::awaiting(
+        |completion| {
+          self.handle.push_all(
+            strings(references),
+            has_platform,
+            platform,
+            options.insecure,
+            auth,
+            options.max_concurrent_uploads,
+            progress,
+            completion,
+          )
+        },
+        format!("push {}", references.join(", ")),
+      )
+    })
+    .map(drop)
+    .await
   }
 
   /// `ImageStore.getInitImage(reference:auth:progress:)`.
-  pub fn get_init_image(&self, reference: &str, options: GetInitImageOptions) -> Result<InitImage, Error> {
+  pub async fn get_init_image(&self, reference: &str, options: GetInitImageOptions) -> Result<InitImage, Error> {
     let auth = containerization_oci::client::Authentication::crossing(options.auth.as_ref())?;
 
-    platform::outcome(
-      platform::progressing(options.progress, |progress| {
-        self.handle.get_init_image(reference, auth, progress)
-      }),
-      format!("get init image {reference}"),
-    )
+    platform::progressing(options.progress, |progress| {
+      platform::awaiting(
+        |completion| {
+          self
+            .handle
+            .get_init_image(reference, auth, progress, completion)
+        },
+        format!("get init image {reference}"),
+      )
+    })
     .map(|outcome| InitImage {
       handle: outcome.init_image(),
     })
+    .await
   }
 
   /// `ImageStore.save(references:out:platform:)`. Swift's `platform`
   /// defaults to `nil`.
-  pub fn save(
+  pub async fn save(
     &self,
     references: &[&str],
     out: &Path,
     platform: Option<&containerization_oci::image::Platform>,
   ) -> Result<(), Error> {
     let (has_platform, platform) = containerization_oci::image::Platform::crossing(platform);
+    let path = platform::path(out)?;
 
-    platform::outcome(
-      self
-        .handle
-        .save(strings(references), platform::path(out)?, has_platform, platform),
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .save(strings(references), path, has_platform, platform, completion)
+      },
       format!("save {} to {}", references.join(", "), out.display()),
     )
     .map(drop)
+    .await
   }
 
   /// `ImageStore.create(description:)`.
-  pub fn create(&self, description: &Description) -> Result<Image, Error> {
-    platform::outcome(
-      self.handle.create(description.clone()),
+  pub async fn create(&self, description: &Description) -> Result<Image, Error> {
+    platform::awaiting(
+      |completion| self.handle.create(description.clone(), completion),
       format!("create {}", description.reference),
     )
     .map(|outcome| Image {
       handle: outcome.image(),
     })
+    .await
   }
 
   /// `ImageStore.load(from:progress:)`. Swift's `progress` defaults to
   /// `nil`.
-  pub fn load(
+  pub async fn load(
     &self,
     directory: &Path,
     progress: Option<containerization_extras::ProgressHandler>,
   ) -> Result<Vec<Image>, Error> {
     let path = platform::path(directory)?;
 
-    platform::outcome(
-      platform::progressing(progress, |progress| self.handle.load(path, progress)),
-      format!("load images from {}", directory.display()),
-    )
+    platform::progressing(progress, |progress| {
+      platform::awaiting(
+        |completion| self.handle.load(path, progress, completion),
+        format!("load images from {}", directory.display()),
+      )
+    })
     .map(|outcome| images(&outcome))
+    .await
   }
 
   /// `ImageStore.cleanUpOrphanedBlobs()`, which returns the names of the blobs it
   /// deleted and the bytes it freed.
-  pub fn clean_up_orphaned_blobs(&self) -> Result<(Vec<String>, u64), Error> {
-    let outcome = platform::outcome(self.handle.clean_up_orphaned_blobs(), "clean up orphaned blobs")?;
-
-    Ok((outcome.strings(), outcome.number()))
+  pub async fn clean_up_orphaned_blobs(&self) -> Result<(Vec<String>, u64), Error> {
+    platform::awaiting(
+      |completion| self.handle.clean_up_orphaned_blobs(completion),
+      "clean up orphaned blobs",
+    )
+    .map(|outcome| (outcome.strings(), outcome.number()))
+    .await
   }
 
   /// `ImageStore.calculateOrphanedBlobsSize()`.
-  pub fn calculate_orphaned_blobs_size(&self) -> Result<u64, Error> {
-    platform::outcome(self.handle.calculate_orphaned_blobs_size(), "size orphaned blobs")
-      .map(|outcome| outcome.number())
+  pub async fn calculate_orphaned_blobs_size(&self) -> Result<u64, Error> {
+    platform::awaiting(
+      |completion| self.handle.calculate_orphaned_blobs_size(completion),
+      "size orphaned blobs",
+    )
+    .map(|outcome| outcome.number())
+    .await
   }
 }
 

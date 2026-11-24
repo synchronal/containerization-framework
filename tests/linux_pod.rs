@@ -4,6 +4,7 @@
 
 mod support;
 
+use cfw::task::BlockOn;
 use containerization_framework as cfw;
 
 /// Runs a `/bin/sh` script in `container`, returning its exit code and what
@@ -12,11 +13,13 @@ fn sh(pod: &cfw::containerization::container::LinuxPod, container: &str, id: &st
   let script = script.to_string();
 
   support::container::captured(&format!("{id} in {container}"), |stdout| {
-    pod.exec_in_container(container, id, move |process| {
-      process.arguments = vec!["/bin/sh".into(), "-c".into(), script];
-      process.stdout = Some(stdout);
-      Ok(())
-    })
+    pod
+      .exec_in_container(container, id, move |process| {
+        process.arguments = vec!["/bin/sh".into(), "-c".into(), script];
+        process.stdout = Some(stdout);
+        Ok(())
+      })
+      .block_on()
   })
 }
 
@@ -87,11 +90,13 @@ fn shares_a_host_directory_as_a_read_only_volume() {
         ));
       Ok(())
     })
+    .block_on()
     .expect("the reader should be added");
 
-  pod.create().expect("the pod should create");
+  pod.create().block_on().expect("the pod should create");
   pod
     .start_container("reader")
+    .block_on()
     .expect("the reader should start");
 
   assert_eq!(
@@ -107,8 +112,9 @@ fn shares_a_host_directory_as_a_read_only_volume() {
 
   pod
     .stop_container("reader")
+    .block_on()
     .expect("the reader should stop");
-  pod.stop().expect("the pod should stop");
+  pod.stop().block_on().expect("the pod should stop");
   assert_eq!(
     std::fs::read_to_string(shared.join("greeting")).expect("the shared file"),
     "hello\n"
@@ -130,7 +136,8 @@ impl RootShell {
     let rootfs = format!("/run/container/{container}/rootfs");
     Self {
       agent: pod
-        .with_virtual_machine_instance(|instance| instance.dial_agent())
+        .with_virtual_machine_instance(|instance| instance.dial_agent().block_on())
+        .block_on()
         .expect("the pod's guest agent should answer"),
       loader: format!("{rootfs}/lib/ld-musl-aarch64.so.1"),
       busybox: format!("{rootfs}/bin/busybox"),
@@ -167,18 +174,22 @@ impl RootShell {
     self
       .agent
       .create_process(id, None, None, None, None, None, &spec, None)
+      .block_on()
       .unwrap_or_else(|error| panic!("{id} should be created: {error}"));
     self
       .agent
       .start_process(id, None)
+      .block_on()
       .unwrap_or_else(|error| panic!("{id} should start: {error}"));
     let status = self
       .agent
       .wait_process(id, None, None)
+      .block_on()
       .unwrap_or_else(|error| panic!("{id} should exit: {error}"));
     self
       .agent
       .delete_process(id, None)
+      .block_on()
       .unwrap_or_else(|error| panic!("{id} should be deleted: {error}"));
     status.exit_code
   }
@@ -201,10 +212,12 @@ fn runs_processes_in_its_vms_root() {
   let rootfs = support::store::unpack(&directory.path().join("sleeper.ext4"));
   pod
     .add_container("sleeper", rootfs, support::container::keep_alive_in_pod)
+    .block_on()
     .expect("the sleeper should be added");
-  pod.create().expect("the pod should create");
+  pod.create().block_on().expect("the pod should create");
   pod
     .start_container("sleeper")
+    .block_on()
     .expect("the sleeper should start");
   let shell = RootShell::new(&pod, "sleeper");
 
@@ -242,10 +255,12 @@ fn runs_processes_in_its_vms_root() {
   shell
     .agent
     .mkdir(mountpoint, true, 0o755)
+    .block_on()
     .expect("the agent should make the mountpoint");
   let unmounted = shell
     .agent
     .stat("/", mountpoint)
+    .block_on()
     .expect("the mountpoint's metadata")
     .dev;
   assert_ne!(
@@ -267,6 +282,7 @@ fn runs_processes_in_its_vms_root() {
     shell
       .agent
       .stat("/", mountpoint)
+      .block_on()
       .expect("the mountpoint's metadata")
       .dev,
     unmounted,
@@ -275,6 +291,7 @@ fn runs_processes_in_its_vms_root() {
   shell
     .agent
     .umount(mountpoint, 0)
+    .block_on()
     .expect("the agent should unmount it");
 
   let limit: i64 = 64 * 1024 * 1024;
@@ -303,8 +320,9 @@ fn runs_processes_in_its_vms_root() {
   shell
     .agent
     .close()
+    .block_on()
     .expect("the agent's connection should close");
-  pod.stop().expect("the pod should stop");
+  pod.stop().block_on().expect("the pod should stop");
 }
 
 /// VZ can't add a container to a running pod, so the guest's mount table
@@ -328,22 +346,26 @@ fn attaches_a_volume_while_running() {
   let rootfs = support::store::unpack(&directory.path().join("sleeper.ext4"));
   pod
     .add_container("sleeper", rootfs, support::container::keep_alive_in_pod)
+    .block_on()
     .expect("the sleeper should be added");
 
   let error = pod
     .attach_volume(tmpfs("early", None))
+    .block_on()
     .expect_err("a pod that isn't created attaches nothing");
   assert!(
     error.is_code(cfw::containerization_error::Code::InvalidState),
     "{error}"
   );
 
-  pod.create().expect("the pod should create");
+  pod.create().block_on().expect("the pod should create");
   pod
     .start_container("sleeper")
+    .block_on()
     .expect("the sleeper should start");
   pod
     .attach_volume(tmpfs("attached", Some(64 * 1024 * 1024)))
+    .block_on()
     .expect("a running pod attaches a tmpfs volume");
 
   let shell = RootShell::new(&pod, "sleeper");
@@ -360,11 +382,13 @@ fn attaches_a_volume_while_running() {
   shell
     .agent
     .close()
+    .block_on()
     .expect("the agent's connection should close");
 
   for name in ["declared", "attached"] {
     let error = pod
       .attach_volume(tmpfs(name, None))
+      .block_on()
       .expect_err("a pod refuses a volume name it has");
     assert!(
       error.is_code(cfw::containerization_error::Code::InvalidArgument),
@@ -381,10 +405,11 @@ fn attaches_a_volume_while_running() {
       },
       format: "virtiofs".to_string(),
     })
+    .block_on()
     .expect_err("a virtiofs volume can't be attached to a running pod");
   assert!(error.is_code(cfw::containerization_error::Code::Unsupported), "{error}");
 
-  pod.stop().expect("the pod should stop");
+  pod.stop().block_on().expect("the pod should stop");
 }
 
 #[test]
@@ -396,12 +421,20 @@ fn resumes_a_panic_in_a_containers_configuration_on_the_callers_thread() {
   let rootfs = support::store::unpack(&directory.path().join("panics.ext4"));
 
   let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-    pod.add_container("panics", rootfs, |_| panic!("the configuration gave up"))
+    pod
+      .add_container("panics", rootfs, |_| panic!("the configuration gave up"))
+      .block_on()
   }))
   .expect_err("the closure's panic should reach the caller");
 
   assert_eq!(panicked.downcast_ref::<&str>(), Some(&"the configuration gave up"));
-  assert!(pod.list_containers().is_empty());
+  assert!(
+    pod
+      .list_containers()
+      .block_on()
+      .expect("the pod should list its containers")
+      .is_empty()
+  );
 }
 
 #[test]
@@ -443,18 +476,24 @@ fn shares_a_volume_between_its_containers() {
           ));
         Ok(())
       })
+      .block_on()
       .unwrap_or_else(|error| panic!("{name} should be added: {error}"));
   }
 
-  pod.create().expect("the pod should create");
+  pod.create().block_on().expect("the pod should create");
   pod
     .start_container("writer")
+    .block_on()
     .expect("the writer should start");
   pod
     .start_container("reader")
+    .block_on()
     .expect("the reader should start");
 
-  let mut containers = pod.list_containers();
+  let mut containers = pod
+    .list_containers()
+    .block_on()
+    .expect("the pod should list its containers");
   containers.sort();
   assert_eq!(containers, ["reader", "writer"]);
 
@@ -475,6 +514,7 @@ fn shares_a_volume_between_its_containers() {
       container_ids: Some(&["writer"]),
       categories: cfw::containerization::container::StatCategory::PROCESS,
     })
+    .block_on()
     .expect("the pod should report statistics");
   let [writer] = statistics.as_slice() else {
     panic!("the pod should report the one container asked for, not {statistics:?}");
@@ -490,12 +530,14 @@ fn shares_a_volume_between_its_containers() {
       );
       Ok(())
     })
+    .block_on()
     .expect("the pod's VM should be reachable");
 
   pod
     .stop_container("reader")
+    .block_on()
     .expect("the reader should stop");
-  pod.stop().expect("the pod should stop");
+  pod.stop().block_on().expect("the pod should stop");
 }
 
 #[test]
@@ -512,10 +554,12 @@ fn writes_a_containers_unified_cgroup_files() {
       configuration.unified = [("memory.oom.group".to_string(), "1".to_string())].into();
       Ok(())
     })
+    .block_on()
     .expect("the container should be added");
-  pod.create().expect("the pod should create");
+  pod.create().block_on().expect("the pod should create");
   pod
     .start_container("unified")
+    .block_on()
     .expect("the container should start");
 
   assert_eq!(
@@ -523,5 +567,5 @@ fn writes_a_containers_unified_cgroup_files() {
     (0, "1\n".to_string())
   );
 
-  pod.stop().expect("the pod should stop");
+  pod.stop().block_on().expect("the pod should stop");
 }

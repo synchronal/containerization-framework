@@ -11,16 +11,23 @@ import ContainerizationArchive
 import Foundation
 import SystemPackage
 
-func unpackExt4Archive(unpacker: RustExt4Unpacker, archive: RustStr, compression: RustStr, at: RustStr) -> CzOutcome {
+func unpackExt4Archive(
+  unpacker: RustExt4Unpacker,
+  archive: RustStr,
+  compression: RustStr,
+  at: RustStr,
+  completion: RustCompletion
+) -> CzTask {
   // Not `Sendable`, but a value only the task below uses.
   nonisolated(unsafe) let unpacker = EXT4Unpacker(unpacker)
   let archive = URL(filePath: archive.toString())
   let compression = compression.toString()
   let at = URL(filePath: at.toString())
 
-  return CzOutcome {
+  return .preparing(completion) {
     let filter = try archiveFilter(compression)
-    return try blocking { try await unpacker.unpack(archive: archive, compression: filter, at: at) }
+
+    return { try await unpacker.unpack(archive: archive, compression: filter, at: at) }
   }
 }
 

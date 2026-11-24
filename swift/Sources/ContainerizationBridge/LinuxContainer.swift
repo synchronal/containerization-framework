@@ -40,84 +40,98 @@ final class CzLinuxContainer: Sendable {
     container.vm.memoryInBytes
   }
 
-  func create() -> CzOutcome {
-    .awaiting { try await self.container.create() }
+  func create(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.container.create() }
   }
 
-  func start() -> CzOutcome {
-    .awaiting { try await self.container.start() }
+  func start(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.container.start() }
   }
 
-  func stop() -> CzOutcome {
-    .awaiting { try await self.container.stop() }
+  func stop(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.container.stop() }
   }
 
-  func kill(signal: Int32) -> CzOutcome {
-    .awaiting { try await self.container.kill(Signal(rawValue: signal)) }
+  func kill(signal: Int32, completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.container.kill(Signal(rawValue: signal)) }
   }
 
-  func wait(timeoutInSeconds: Int64?) -> CzOutcome {
-    .awaiting { try await self.container.wait(timeoutInSeconds: timeoutInSeconds) }
+  func wait(timeoutInSeconds: Int64?, completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.container.wait(timeoutInSeconds: timeoutInSeconds) }
   }
 
-  func resize(width: UInt16, height: UInt16) -> CzOutcome {
-    .awaiting { try await self.container.resize(to: Terminal.Size(width: width, height: height)) }
+  func resize(width: UInt16, height: UInt16, completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.container.resize(to: Terminal.Size(width: width, height: height)) }
   }
 
-  func exec(id: RustStr, configuration: RustLinuxProcessConfiguration) -> CzOutcome {
+  /// The configuration duplicates Rust's descriptors before this returns.
+  func exec(id: RustStr, configuration: RustLinuxProcessConfiguration, completion: RustCompletion) -> CzTask {
     let id = id.toString()
     let container = container
 
-    return CzOutcome {
+    return .preparing(completion) {
       let configuration = try LinuxProcessConfiguration(configuration)
+      let output = Output(configuration)
 
-      return CzLinuxProcess(
-        try blocking { try await container.exec(id, configuration: configuration) },
-        output: Output(configuration)
-      )
+      return { CzLinuxProcess(try await container.exec(id, configuration: configuration), output: output) }
     }
   }
 
   /// `configuration` is Rust's closure, and `seed` Rust's to fill, as in the
   /// manager's `create`.
-  func execWith(id: RustStr, seed: RustLinuxProcessConfiguration, configuration: RustConfigureProcess) -> CzOutcome {
+  func execWith(
+    id: RustStr,
+    seed: RustLinuxProcessConfiguration,
+    configuration: RustConfigureProcess,
+    completion: RustCompletion
+  ) -> CzTask {
     let id = id.toString()
     let output = Output()
     let configure = configured(seed, by: configuration, keeping: output)
 
-    return .awaiting { CzLinuxProcess(try await self.container.exec(id, configuration: configure), output: output) }
+    return .awaiting(completion) {
+      CzLinuxProcess(try await self.container.exec(id, configuration: configure), output: output)
+    }
   }
 
   /// The dialed handle doesn't close its descriptor, so Rust takes it.
-  func dialVsock(port: UInt32) -> CzOutcome {
-    .awaiting { try await self.container.dialVsock(port: port).fileDescriptor }
+  func dialVsock(port: UInt32, completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.container.dialVsock(port: port).fileDescriptor }
   }
 
-  func closeStdin() -> CzOutcome {
-    .awaiting { try await self.container.closeStdin() }
+  func closeStdin(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.container.closeStdin() }
   }
 
-  func statistics(categories: Int64) -> CzOutcome {
+  func statistics(categories: Int64, completion: RustCompletion) -> CzTask {
     let categories = StatCategory(rawValue: Int(categories))
 
-    return .awaiting { try await self.container.statistics(categories: categories) }
+    return .awaiting(completion) { try await self.container.statistics(categories: categories) }
   }
 
-  func filesystemOperation(operation: FilesystemOperationKind, path: RustStr) -> CzOutcome {
+  func filesystemOperation(operation: FilesystemOperationKind, path: RustStr, completion: RustCompletion) -> CzTask {
     let path = path.toString()
     let operation = FilesystemOperation(operation)
 
-    return .awaiting { try await self.container.filesystemOperation(operation: operation, path: path) }
+    return .awaiting(completion) { try await self.container.filesystemOperation(operation: operation, path: path) }
   }
 
-  func copyIn(source: RustStr, destination: RustStr, mode: UInt32, createParents: Bool, chunkSize: UInt) -> CzOutcome {
+  func copyIn(
+    source: RustStr,
+    destination: RustStr,
+    mode: UInt32,
+    createParents: Bool,
+    chunkSize: UInt,
+    completion: RustCompletion
+  ) -> CzTask {
     let container = container
     let source = URL(filePath: source.toString())
     let destination = URL(filePath: destination.toString())
 
-    return CzOutcome {
+    return .preparing(completion) {
       let chunkSize = try int(chunkSize, "chunk size")
-      return try blocking {
+
+      return {
         try await container.copyIn(
           from: source,
           to: destination,
@@ -129,14 +143,21 @@ final class CzLinuxContainer: Sendable {
     }
   }
 
-  func copyOut(source: RustStr, destination: RustStr, createParents: Bool, chunkSize: UInt) -> CzOutcome {
+  func copyOut(
+    source: RustStr,
+    destination: RustStr,
+    createParents: Bool,
+    chunkSize: UInt,
+    completion: RustCompletion
+  ) -> CzTask {
     let container = container
     let source = URL(filePath: source.toString())
     let destination = URL(filePath: destination.toString())
 
-    return CzOutcome {
+    return .preparing(completion) {
       let chunkSize = try int(chunkSize, "chunk size")
-      return try blocking {
+
+      return {
         try await container.copyOut(
           from: source,
           to: destination,
@@ -149,8 +170,8 @@ final class CzLinuxContainer: Sendable {
 
   /// What `withVirtualMachineInstance` hands its closure, for Rust's closure
   /// to use.
-  func virtualMachineInstance() -> CzOutcome {
-    .awaiting { CzVirtualMachineInstance(try await self.container.withVirtualMachineInstance { $0 }) }
+  func virtualMachineInstance(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { CzVirtualMachineInstance(try await self.container.withVirtualMachineInstance { $0 }) }
   }
 }
 
@@ -321,34 +342,30 @@ final class CzLinuxProcess: Sendable {
     process.pid
   }
 
-  func start() -> CzOutcome {
-    .awaiting { try await self.process.start() }
+  func start(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.process.start() }
   }
 
-  func kill(signal: Int32) -> CzOutcome {
-    .awaiting { try await self.process.kill(Signal(rawValue: signal)) }
+  func kill(signal: Int32, completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.process.kill(Signal(rawValue: signal)) }
   }
 
-  func resize(width: UInt16, height: UInt16) -> CzOutcome {
-    .awaiting { try await self.process.resize(to: Terminal.Size(width: width, height: height)) }
+  func resize(width: UInt16, height: UInt16, completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.process.resize(to: Terminal.Size(width: width, height: height)) }
   }
 
-  func closeStdin() -> CzOutcome {
-    .awaiting { try await self.process.closeStdin() }
+  func closeStdin(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.process.closeStdin() }
   }
 
-  func wait(timeoutInSeconds: Int64?) -> CzOutcome {
-    .awaiting { try await self.process.wait(timeoutInSeconds: timeoutInSeconds) }
+  func wait(timeoutInSeconds: Int64?, completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.process.wait(timeoutInSeconds: timeoutInSeconds) }
   }
 
-  func delete() -> CzOutcome {
-    let process = process
-    let output = output
-
-    return CzOutcome {
-      try blocking { try await process.delete() }
-      output.close()
-      return ()
+  func delete(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) {
+      try await self.process.delete()
+      self.output.close()
     }
   }
 }

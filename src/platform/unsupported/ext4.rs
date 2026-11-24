@@ -4,10 +4,12 @@
 use super::CzArchiveReader;
 use super::CzImage;
 use super::CzOutcome;
+use super::CzTask;
 use crate::containerization::image;
 use crate::containerization_ext4::ext4;
 use crate::containerization_oci;
 use crate::platform;
+use crate::task::Completion;
 use std::convert::Infallible;
 
 taken!(
@@ -41,7 +43,8 @@ pub(crate) fn cz_ext4_unpack(
   _platform: containerization_oci::image::Platform,
   _at: &str,
   _progress: platform::Progress,
-) -> CzOutcome {
+  _completion: Completion,
+) -> CzTask {
   match image.0 {}
 }
 
@@ -76,6 +79,6 @@ uninhabited!(CzExt4Formatter {
     bool,
   ) -> CzOutcome;
   fn close() -> CzOutcome;
-  fn unpack(&str, &str, &str, platform::Progress) -> CzOutcome;
-  fn unpack_reader(CzArchiveReader, platform::Progress) -> CzOutcome;
+  fn unpack(&str, &str, &str, platform::Progress, Completion) -> CzTask;
+  fn unpack_reader(CzArchiveReader, platform::Progress, Completion) -> CzTask;
 });

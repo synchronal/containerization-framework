@@ -143,23 +143,28 @@ impl ContainerManager {
   }
 
   /// `ContainerManager(kernel:initfsReference:imageStore:network:rosetta:nestedVirtualization:snapshots:logger:)`.
-  pub fn with_initfs_reference(
+  pub async fn with_initfs_reference(
     kernel: &vm::Kernel,
     initfs_reference: &str,
     image_store: &image::ImageStore,
     options: ContainerManagerOptions,
   ) -> Result<Self, Error> {
-    Self::made(
-      image_store.handle.container_manager_with_initfs_reference(
-        kernel.clone(),
-        initfs_reference,
-        network_crossing(options.network),
-        options.rosetta,
-        options.nested_virtualization,
-        snapshots_crossing(options.snapshots),
-      ),
+    platform::awaiting(
+      |completion| {
+        image_store.handle.container_manager_with_initfs_reference(
+          kernel.clone(),
+          initfs_reference,
+          network_crossing(options.network),
+          options.rosetta,
+          options.nested_virtualization,
+          snapshots_crossing(options.snapshots),
+          completion,
+        )
+      },
       format!("make a container manager booting {initfs_reference}"),
     )
+    .map(Self::from_outcome)
+    .await
   }
 
   /// `ContainerManager(kernel:initfs:root:network:rosetta:nestedVirtualization:snapshots:logger:)`.
@@ -186,24 +191,31 @@ impl ContainerManager {
 
   /// `ContainerManager(kernel:initfsReference:root:network:rosetta:nestedVirtualization:snapshots:logger:)`.
   /// A `None` root uses [`image::ImageStore::default_store`].
-  pub fn at_root_with_initfs_reference(
+  pub async fn at_root_with_initfs_reference(
     kernel: &vm::Kernel,
     initfs_reference: &str,
     root: Option<&Path>,
     options: ContainerManagerOptions,
   ) -> Result<Self, Error> {
-    Self::made(
-      ffi::cz_container_manager_at_root_with_initfs_reference(
-        kernel.clone(),
-        initfs_reference,
-        root.map(platform::path).transpose()?.map(str::to_string),
-        network_crossing(options.network),
-        options.rosetta,
-        options.nested_virtualization,
-        snapshots_crossing(options.snapshots),
-      ),
+    let root = root.map(platform::path).transpose()?.map(str::to_string);
+
+    platform::awaiting(
+      |completion| {
+        ffi::cz_container_manager_at_root_with_initfs_reference(
+          kernel.clone(),
+          initfs_reference,
+          root,
+          network_crossing(options.network),
+          options.rosetta,
+          options.nested_virtualization,
+          snapshots_crossing(options.snapshots),
+          completion,
+        )
+      },
       format!("make a container manager booting {initfs_reference}"),
     )
+    .map(Self::from_outcome)
+    .await
   }
 
   /// `ContainerManager(vmm:network:snapshots:logger:)`, which uses
@@ -220,9 +232,13 @@ impl ContainerManager {
   }
 
   fn made(outcome: ffi::CzOutcome, action: impl Into<String>) -> Result<Self, Error> {
-    platform::outcome(outcome, action).map(|outcome| Self {
+    platform::outcome(outcome, action).map(Self::from_outcome)
+  }
+
+  fn from_outcome(outcome: ffi::CzOutcome) -> Self {
+    Self {
       handle: outcome.container_manager(),
-    })
+    }
   }
 
   /// `ContainerManager.imageStore`.
@@ -245,8 +261,9 @@ impl ContainerManager {
   /// The manager's store pulls the image if it doesn't have it.
   ///
   /// `configuration` runs as [`Self::create`]'s does, and the root filesystem
-  /// comes from the manager's snapshots as it does there.
-  pub fn create_with_reference(
+  /// comes from the manager's snapshots as it does there. The future borrows
+  /// the manager as [`Self::create`]'s does.
+  pub async fn create_with_reference(
     &mut self,
     id: &str,
     reference: &str,
@@ -256,7 +273,7 @@ impl ContainerManager {
     platform::progressing(options.progress.take(), |progress| {
       platform::configured(
         configuration,
-        |configure| {
+        |configure, completion| {
           self.handle.create_from_reference(
             id,
             reference,
@@ -264,6 +281,7 @@ impl ContainerManager {
             progress,
             linux_container::Configuration::default(),
             configure,
+            completion,
           )
         },
         format!("create {id} from {reference}"),
@@ -272,6 +290,8 @@ impl ContainerManager {
     .map(|outcome| LinuxContainer {
       handle: outcome.linux_container(),
     })
+    .borrowing()
+    .await
   }
 
   /// `ContainerManager.create(_:image:rootfsSizeInBytes:writableLayerSizeInBytes:readOnly:networking:vm:progress:configuration:)`.
@@ -282,15 +302,30 @@ impl ContainerManager {
   /// volume as the image store.
   ///
   /// `configuration` runs on another thread, as Swift's closure does, against
-  /// the configuration the manager seeded. If it returns an error, `create`
+  /// the configuration the manager seeded. If it returns an error, the method
   /// returns that error.
   ///
-  /// The closure runs on one of Swift's pool threads, so it shouldn't call a
-  /// method that wraps an `async` Swift method. Such a call blocks the thread
-  /// until Swift's work finishes, and if every pool thread is blocked this
-  /// way, nothing can finish. Synchronous calls, such as parsing an address,
-  /// are fine.
-  pub fn create(
+  /// The closure runs on one of Swift's pool threads, so it must not block on
+  /// a future. Blocking holds the thread until Swift's work finishes, and if
+  /// every pool thread is blocked this way, nothing can finish. Synchronous
+  /// calls, such as parsing an address, are fine.
+  ///
+  /// Swift's `create` is `mutating`, so the future borrows the manager until
+  /// it finishes. Dropping the future after its first poll and before it
+  /// finishes cancels Swift's call and blocks until it returns.
+  ///
+  /// ```compile_fail,E0499
+  /// # use containerization_framework as cfw;
+  /// # fn create(
+  /// #   manager: &mut cfw::containerization::container::ContainerManager,
+  /// #   image: &cfw::containerization::image::Image,
+  /// # ) {
+  /// let future = manager.create("one", image, Default::default(), |_| Ok(()));
+  /// let _ = manager.delete("two");
+  /// drop(future);
+  /// # }
+  /// ```
+  pub async fn create(
     &mut self,
     id: &str,
     image: &image::Image,
@@ -300,7 +335,7 @@ impl ContainerManager {
     platform::progressing(options.progress.take(), |progress| {
       platform::configured(
         configuration,
-        |configure| {
+        |configure, completion| {
           self.handle.create(
             id,
             image.handle.duplicate(),
@@ -308,6 +343,7 @@ impl ContainerManager {
             progress,
             linux_container::Configuration::default(),
             configure,
+            completion,
           )
         },
         format!("create {id}"),
@@ -316,6 +352,8 @@ impl ContainerManager {
     .map(|outcome| LinuxContainer {
       handle: outcome.linux_container(),
     })
+    .borrowing()
+    .await
   }
 
   /// `ContainerManager.create(_:image:rootfs:writableLayer:networking:vm:configuration:)`.
@@ -326,9 +364,9 @@ impl ContainerManager {
   /// [`Self::create_with_reference`] make that directory, so set `boot_log`
   /// to a path that exists.
   ///
-  /// The closure shouldn't call a method that wraps an `async` Swift method,
-  /// for the reason [`Self::create`] gives.
-  pub fn create_with_rootfs(
+  /// The closure must not block on a future, and the future borrows the
+  /// manager, as [`Self::create`] explains.
+  pub async fn create_with_rootfs(
     &mut self,
     id: &str,
     image: &image::Image,
@@ -338,7 +376,7 @@ impl ContainerManager {
   ) -> Result<LinuxContainer, Error> {
     platform::configured(
       configuration,
-      |configure| {
+      |configure, completion| {
         self.handle.create_with_rootfs(
           id,
           image.handle.duplicate(),
@@ -346,6 +384,7 @@ impl ContainerManager {
           options,
           linux_container::Configuration::default(),
           configure,
+          completion,
         )
       },
       format!("create {id}"),
@@ -353,6 +392,8 @@ impl ContainerManager {
     .map(|outcome| LinuxContainer {
       handle: outcome.linux_container(),
     })
+    .borrowing()
+    .await
   }
 
   /// `ContainerManager.releaseNetwork(_:)`.

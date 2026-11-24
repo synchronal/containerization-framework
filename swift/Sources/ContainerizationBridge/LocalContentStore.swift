@@ -23,65 +23,60 @@ final class CzLocalContentStore: Sendable {
     CzLocalContentStore(store)
   }
 
-  func get(digest: RustStr) -> CzOutcome {
+  func get(digest: RustStr, completion: RustCompletion) -> CzTask {
     let digest = digest.toString()
 
-    return .awaiting { CzContent(try await self.store.get(digest: digest)) }
+    return .awaiting(completion) { CzContent(try await self.store.get(digest: digest)) }
   }
 
-  func deleteDigests(digests: RustVec<RustString>) -> CzOutcome {
+  func deleteDigests(digests: RustVec<RustString>, completion: RustCompletion) -> CzTask {
     let digests = strings(digests)
 
-    return .awaiting { try await self.store.delete(digests: digests) }
+    return .awaiting(completion) { try await self.store.delete(digests: digests) }
   }
 
-  func deleteKeeping(keeping: RustVec<RustString>) -> CzOutcome {
+  func deleteKeeping(keeping: RustVec<RustString>, completion: RustCompletion) -> CzTask {
     let keeping = strings(keeping)
 
-    return .awaiting { try await self.store.delete(keeping: keeping) }
+    return .awaiting(completion) { try await self.store.delete(keeping: keeping) }
   }
 
-  func newIngestSession() -> CzOutcome {
-    .awaiting { try await self.store.newIngestSession() }
+  func newIngestSession(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.store.newIngestSession() }
   }
 
-  func completeIngestSession(id: RustStr) -> CzOutcome {
+  func completeIngestSession(id: RustStr, completion: RustCompletion) -> CzTask {
     let id = id.toString()
 
-    return .awaiting { try await self.store.completeIngestSession(id) }
+    return .awaiting(completion) { try await self.store.completeIngestSession(id) }
   }
 
-  func cancelIngestSession(id: RustStr) -> CzOutcome {
+  func cancelIngestSession(id: RustStr, completion: RustCompletion) -> CzTask {
     let id = id.toString()
 
-    return .awaiting { try await self.store.cancelIngestSession(id) }
+    return .awaiting(completion) { try await self.store.cancelIngestSession(id) }
   }
 
-  func totalAllocatedSize() -> CzOutcome {
-    .awaiting { try await self.store.totalAllocatedSize() }
+  func totalAllocatedSize(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.store.totalAllocatedSize() }
   }
 
   /// `body` is Rust's: it gets the ingest directory, and returns whether it
-  /// threw. Rust keeps its own error, and returns that in place of the one
-  /// thrown here. Swift's closure is `async`, so `body` runs off the
-  /// cooperative pool and may call back into Swift.
-  func ingest(body: (RustString) -> Bool) -> CzOutcome {
-    let store = store
+  /// threw. Rust keeps its own error, and the call fails with that in place
+  /// of the one thrown here. Swift's closure is `async`, so `body` runs off
+  /// the cooperative pool and may block on a Rust future.
+  func ingest(body: RustIngest, completion: RustCompletion) -> CzTask {
+    // Not `Sendable`, but Swift calls the closure once, and Rust's body may be
+    // called from any thread.
+    nonisolated(unsafe) let body = body
 
-    return CzOutcome {
-      // Doesn't escape: `blocking` returns only once `ingest` is done.
-      try withoutActuallyEscaping(body) { body in
-        nonisolated(unsafe) let body = body
-
-        return try blocking {
-          try await store.ingest { directory in
-            let threw = await offPool {
-              body(directory.path(percentEncoded: false).intoRustString())
-            }
-            if threw {
-              throw BridgeError.bodyFailed
-            }
-          }
+    return .awaiting(completion) {
+      try await self.store.ingest { directory in
+        let threw = await offPool {
+          body.call(directory.path(percentEncoded: false).intoRustString())
+        }
+        if threw {
+          throw BridgeError.bodyFailed
         }
       }
     }

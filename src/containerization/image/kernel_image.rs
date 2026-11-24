@@ -35,36 +35,41 @@ impl KernelImage {
   }
 
   /// `KernelImage.kernel(for:)`.
-  pub fn kernel(&self, platform: vm::SystemPlatform) -> Result<vm::Kernel, Error> {
-    platform::outcome(
-      self.handle.kernel(platform),
+  pub async fn kernel(&self, platform: vm::SystemPlatform) -> Result<vm::Kernel, Error> {
+    platform::awaiting(
+      |completion| self.handle.kernel(platform, completion),
       format!("find the kernel in {}", self.name()),
     )
     .map(|outcome| outcome.kernel())
+    .await
   }
 
   /// `KernelImage.create(reference:binaries:labels:imageStore:contentStore:)`.
   /// Swift's `labels` defaults to `[:]`.
-  pub fn create(
+  pub async fn create(
     reference: &str,
     binaries: &[vm::Kernel],
     labels: &BTreeMap<String, String>,
     image_store: &ImageStore,
     content_store: &containerization_oci::content::LocalContentStore,
   ) -> Result<Self, Error> {
-    platform::outcome(
-      image_store.handle.create_kernel_image(
-        reference,
-        binaries.to_vec(),
-        labels.keys().cloned().collect(),
-        labels.values().cloned().collect(),
-        content_store.handle.duplicate(),
-      ),
+    platform::awaiting(
+      |completion| {
+        image_store.handle.create_kernel_image(
+          reference,
+          binaries.to_vec(),
+          labels.keys().cloned().collect(),
+          labels.values().cloned().collect(),
+          content_store.handle.duplicate(),
+          completion,
+        )
+      },
       format!("create kernel image {reference}"),
     )
     .map(|outcome| Self {
       handle: outcome.kernel_image(),
     })
+    .await
   }
 }
 

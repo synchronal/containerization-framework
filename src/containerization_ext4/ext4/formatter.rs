@@ -168,39 +168,57 @@ impl Formatter {
   }
 
   /// `EXT4.Formatter.unpack(source:format:compression:progress:)`.
-  pub fn unpack(&self, source: &Path, options: UnpackOptions) -> Result<(), Error> {
+  ///
+  /// The future borrows the formatter, which isn't `Sendable` in Swift, so
+  /// the future isn't `Send`. Dropping the future after its first poll and
+  /// before it finishes cancels Swift's call and blocks until Swift returns.
+  pub async fn unpack(&self, source: &Path, options: UnpackOptions) -> Result<(), Error> {
     let path = platform::path(source)?;
 
-    platform::outcome(
-      platform::progressing(options.progress, |progress| {
-        self.handle.unpack(
-          path,
-          options.format.raw_value(),
-          options.compression.raw_value(),
-          progress,
-        )
-      }),
-      format!("unpack {}", source.display()),
-    )
+    platform::progressing(options.progress, |progress| {
+      platform::awaiting(
+        |completion| {
+          self.handle.unpack(
+            path,
+            options.format.raw_value(),
+            options.compression.raw_value(),
+            progress,
+            completion,
+          )
+        },
+        format!("unpack {}", source.display()),
+      )
+    })
     .map(drop)
+    .borrowing()
+    .await
   }
 
   /// `EXT4.Formatter.unpack(reader:progress:)`. Swift's `progress` defaults
   /// to `nil`.
-  pub fn unpack_reader(
+  ///
+  /// The future borrows the formatter and the reader, neither of which is
+  /// `Sendable` in Swift, so the future isn't `Send`. Dropping the future
+  /// after its first poll and before it finishes cancels Swift's call and
+  /// blocks until Swift returns.
+  pub async fn unpack_reader(
     &self,
     reader: &containerization_archive::ArchiveReader,
     progress: Option<containerization_extras::ProgressHandler>,
   ) -> Result<(), Error> {
-    platform::outcome(
-      platform::progressing(progress, |progress| {
-        self
-          .handle
-          .unpack_reader(reader.handle.duplicate(), progress)
-      }),
-      "unpack an archive",
-    )
+    platform::progressing(progress, |progress| {
+      platform::awaiting(
+        |completion| {
+          self
+            .handle
+            .unpack_reader(reader.handle.duplicate(), progress, completion)
+        },
+        "unpack an archive",
+      )
+    })
     .map(drop)
+    .borrowing()
+    .await
   }
 
   /// `EXT4.Formatter.scanArchiveHeaders(format:filter:file:)`. It returns the

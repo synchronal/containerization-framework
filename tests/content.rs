@@ -5,6 +5,7 @@
 
 mod support;
 
+use cfw::task::BlockOn;
 use containerization_framework as cfw;
 
 /// Well formed, and the hash of nothing this suite stores.
@@ -17,6 +18,7 @@ fn gets_each_blob_an_image_is_made_of() {
 
   let digests = image
     .referenced_digests()
+    .block_on()
     .expect("a pulled image's digests");
 
   assert!(digests.len() > 1, "an image is more than its index: {digests:?}");
@@ -29,6 +31,7 @@ fn gets_each_blob_an_image_is_made_of() {
   for digest in &digests {
     let content = store
       .get(digest)
+      .block_on()
       .expect("a lookup")
       .unwrap_or_else(|| panic!("a pulled image's blob {digest} should be in the store"));
 
@@ -46,6 +49,7 @@ fn reads_part_of_a_blob() {
   let image = support::store::image(&support::store::image_store());
   let content = image
     .get_content(&image.digest())
+    .block_on()
     .expect("the image's index");
   let whole = content.data().expect("the index's bytes");
 
@@ -57,6 +61,7 @@ fn refuses_a_length_swifts_int_cannot_hold() {
   let image = support::store::image(&support::store::image_store());
   let content = image
     .get_content(&image.digest())
+    .block_on()
     .expect("the image's index");
 
   let error = content
@@ -71,6 +76,7 @@ fn finds_no_blob_the_store_never_held() {
   assert!(
     support::store::content_store()
       .get(ABSENT)
+      .block_on()
       .expect("a lookup")
       .is_none()
   );
@@ -98,6 +104,7 @@ fn ingests_what_a_content_writer_wrote() {
       written.send(created).expect("the test is listening");
       Ok(())
     })
+    .block_on()
     .expect("the ingest should complete");
   let (size, digest) = writer_saw.recv().expect("the body ran");
 
@@ -107,6 +114,7 @@ fn ingests_what_a_content_writer_wrote() {
 
   let content = store
     .get(&digest)
+    .block_on()
     .expect("a lookup")
     .expect("the ingested blob should be in the store");
   assert_eq!(content.data().expect("the blob's bytes"), b"ingested");
@@ -124,11 +132,12 @@ fn returns_the_error_its_body_returned_and_ingests_nothing() {
       written.send(digest).expect("the test is listening");
       Err(cfw::Error::failed("finish the body", "it gave up"))
     })
+    .block_on()
     .expect_err("a failed body");
   let digest = writer_saw.recv().expect("the body ran");
 
   assert_eq!(error.action(), "finish the body");
-  assert!(store.get(&digest).expect("a lookup").is_none());
+  assert!(store.get(&digest).block_on().expect("a lookup").is_none());
 }
 
 #[test]
@@ -144,6 +153,7 @@ fn runs_a_body_that_calls_back_into_swift() {
         .expect("the test is listening");
       Ok(())
     })
+    .block_on()
     .expect("the ingest should complete");
 
   assert_eq!(body_saw.recv().expect("the body ran"), support::store::IMAGE);
@@ -154,7 +164,7 @@ fn resumes_a_panic_in_its_body_on_the_callers_thread() {
   let (_directory, store) = blob_and_store("unused");
 
   let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-    store.ingest(|_| panic!("the body gave up"))
+    store.ingest(|_| panic!("the body gave up")).block_on()
   }))
   .expect_err("the body's panic should reach the caller");
 
@@ -165,7 +175,10 @@ fn resumes_a_panic_in_its_body_on_the_callers_thread() {
 fn completes_an_ingest_session() {
   let (_directory, store) = blob_and_store("unused");
 
-  let (id, ingest_directory) = store.new_ingest_session().expect("a new session");
+  let (id, ingest_directory) = store
+    .new_ingest_session()
+    .block_on()
+    .expect("a new session");
   assert!(ingest_directory.is_dir(), "{}", ingest_directory.display());
   let (size, digest) = cfw::containerization_oci::content::ContentWriter::new(&ingest_directory)
     .expect("a writer into the session")
@@ -173,6 +186,7 @@ fn completes_an_ingest_session() {
     .expect("the data should write");
   let ingested = store
     .complete_ingest_session(&id)
+    .block_on()
     .expect("the session should complete");
 
   assert_eq!(size, "written".len() as i64);
@@ -180,6 +194,7 @@ fn completes_an_ingest_session() {
   assert_eq!(
     store
       .get(&digest)
+      .block_on()
       .expect("a lookup")
       .expect("the ingested blob should be in the store")
       .data()
@@ -187,7 +202,7 @@ fn completes_an_ingest_session() {
     b"written"
   );
   assert!(
-    store.complete_ingest_session(&id).is_err(),
+    store.complete_ingest_session(&id).block_on().is_err(),
     "a completed session is over"
   );
 }
@@ -196,17 +211,21 @@ fn completes_an_ingest_session() {
 fn cancels_an_ingest_session() {
   let (_directory, store) = blob_and_store("unused");
 
-  let (id, ingest_directory) = store.new_ingest_session().expect("a new session");
+  let (id, ingest_directory) = store
+    .new_ingest_session()
+    .block_on()
+    .expect("a new session");
   let (_, digest) = cfw::containerization_oci::content::ContentWriter::new(&ingest_directory)
     .expect("a writer into the session")
     .write(b"cancelled")
     .expect("the data should write");
   store
     .cancel_ingest_session(&id)
+    .block_on()
     .expect("the session should cancel");
 
   assert!(!ingest_directory.exists(), "{}", ingest_directory.display());
-  assert!(store.get(&digest).expect("a lookup").is_none());
+  assert!(store.get(&digest).block_on().expect("a lookup").is_none());
 }
 
 #[test]
@@ -250,6 +269,7 @@ fn says_which_directory_a_content_writer_could_not_write_into() {
 fn says_which_blob_it_could_not_get() {
   let error = support::store::content_store()
     .get("not-a-digest")
+    .block_on()
     .expect_err("a malformed digest");
 
   assert!(error.to_string().contains("not-a-digest"), "{error}");

@@ -23,6 +23,7 @@ use crate::containerization_error;
 use crate::containerization_extras;
 use crate::containerization_os::file_descriptor_ops;
 use crate::error::Error;
+use crate::task;
 use std::any::Any;
 use std::collections::BTreeMap;
 use std::os::fd::BorrowedFd;
@@ -103,20 +104,19 @@ impl Progress {
   }
 }
 
-/// What `call` returns when it hands Swift `handler`. A panic in the handler
-/// is resumed once Swift has returned.
-pub(crate) fn progressing<R>(
+/// The call that `call` starts when it hands Swift `handler`. A panic in the
+/// handler is resumed before the call's outcome is read.
+pub(crate) fn progressing<'a, T: 'a>(
   handler: Option<containerization_extras::ProgressHandler>,
-  call: impl FnOnce(Progress) -> R,
-) -> R {
+  call: impl FnOnce(Progress) -> task::Call<'a, T>,
+) -> task::Call<'a, T> {
   let panic = Panic::default();
-  let returned = call(Progress {
+  let started = call(Progress {
     handler,
     panic: panic.clone(),
   });
 
-  panic.resume();
-  returned
+  started.before(move || panic.resume())
 }
 
 type Configuring<T> = Box<dyn FnOnce(&mut T) -> Result<(), Error> + Send>;
@@ -163,19 +163,91 @@ pub(crate) type ConfigurePod = Configure<container::linux_pod::Configuration>;
 /// An `(inout LinuxPod.ContainerConfiguration) throws -> Void`.
 pub(crate) type ConfigurePodContainer = Configure<container::linux_pod::ContainerConfiguration>;
 
-/// What a throwing Swift call returned, when `call` hands it `configure` as
-/// its closure, or what it threw as a failure of `action`, as
-/// `Thrown::outcome` reads it.
+/// Starts the throwing async Swift call that `call` makes, which fails as a
+/// failure of `action`.
+pub(crate) fn awaiting(
+  call: impl FnOnce(task::Completion) -> ffi::CzTask,
+  action: impl Into<String>,
+) -> task::Call<'static, ffi::CzOutcome> {
+  let action = action.into();
+
+  task::Call::start(call, move |returned| outcome(returned, action))
+}
+
+/// Starts a throwing async Swift call that hands over a descriptor, as
+/// `owned_fd` reads it.
+pub(crate) fn awaiting_fd(
+  call: impl FnOnce(task::Completion) -> ffi::CzTask,
+  action: impl Into<String>,
+) -> task::Call<'static, OwnedFd> {
+  let action = action.into();
+
+  task::Call::start(call, move |returned| owned_fd(returned, action))
+}
+
+/// Starts the throwing async Swift call that `call` makes, handing it
+/// `configure` as its closure. It fails with what the call threw as a failure
+/// of `action`, as `Thrown::outcome` reads it. Swift may hold the closure
+/// after Rust drops the call, until its own task ends, so the closure is
+/// `'static`.
 pub(crate) fn configured<T>(
   configure: impl FnOnce(&mut T) -> Result<(), Error> + Send + 'static,
-  call: impl FnOnce(Configure<T>) -> ffi::CzOutcome,
+  call: impl FnOnce(Configure<T>, task::Completion) -> ffi::CzTask,
   action: impl Into<String>,
-) -> Result<ffi::CzOutcome, Error> {
+) -> task::Call<'static, ffi::CzOutcome> {
   let configure = Configure::new(configure);
   let thrown = configure.thrown.clone();
-  let returned = call(configure);
+  let action = action.into();
 
-  thrown.outcome(returned, action)
+  task::Call::start(
+    |completion| call(configure, completion),
+    move |returned| thrown.outcome(returned, action),
+  )
+}
+
+type IngestBody = Box<dyn FnOnce(&Path) -> Result<(), Error> + Send>;
+
+/// `LocalContentStore.ingest(_:)`'s body, as it crosses to Swift. Swift calls
+/// it once, off its cooperative pool, with the ingest directory.
+pub(crate) struct Ingest {
+  body: Mutex<Option<IngestBody>>,
+  thrown: Thrown,
+}
+
+impl Ingest {
+  /// Runs the body on the directory, the first time only, and says whether
+  /// it threw.
+  #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+  pub(crate) fn call(&self, directory: String) -> bool {
+    let body = self
+      .body
+      .lock()
+      .unwrap_or_else(PoisonError::into_inner)
+      .take();
+
+    body.is_some_and(|body| self.thrown.threw(|| body(Path::new(&directory))))
+  }
+}
+
+/// Starts the throwing async Swift call that `call` makes, handing it `body`
+/// as `LocalContentStore.ingest(_:)`'s body. It fails with what the call threw
+/// as a failure of `action`, as `Thrown::outcome` reads it.
+pub(crate) fn ingesting(
+  body: impl FnOnce(&Path) -> Result<(), Error> + Send + 'static,
+  call: impl FnOnce(Ingest, task::Completion) -> ffi::CzTask,
+  action: impl Into<String>,
+) -> task::Call<'static, ffi::CzOutcome> {
+  let body = Ingest {
+    body: Mutex::new(Some(Box::new(body))),
+    thrown: Thrown::default(),
+  };
+  let thrown = body.thrown.clone();
+  let action = action.into();
+
+  task::Call::start(
+    |completion| call(body, completion),
+    move |returned| thrown.outcome(returned, action),
+  )
 }
 
 /// What a throwing Swift call returned, when `call` hands it `body` as its

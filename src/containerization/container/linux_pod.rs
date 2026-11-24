@@ -207,13 +207,13 @@ impl LinuxPod {
 
   /// `LinuxPod.addContainer(_:rootfs:configuration:)`, whose closure changes a
   /// `LinuxPod.ContainerConfiguration()`. Swift calls it once, on its own
-  /// thread. If it returns an error, `add_container` returns that error.
+  /// thread. If it returns an error, the method returns that error.
   ///
-  /// The closure shouldn't call a method that wraps an `async` Swift method,
-  /// for the reason [`super::ContainerManager::create`] gives. It must not
-  /// call this pod at all, because Swift holds the pod's lock while the
-  /// closure runs, so the call would never return.
-  pub fn add_container(
+  /// The closure must not block on a future, for the reason
+  /// [`super::ContainerManager::create`] gives. It must not call this pod at
+  /// all, because Swift holds the pod's lock while the closure runs, so the
+  /// call would never return.
+  pub async fn add_container(
     &self,
     id: &str,
     rootfs: Mount,
@@ -221,37 +221,45 @@ impl LinuxPod {
   ) -> Result<(), Error> {
     platform::configured(
       configuration,
-      |configure| {
+      |configure, completion| {
         self
           .handle
-          .add_container(id, rootfs, ContainerConfiguration::default(), configure)
+          .add_container(id, rootfs, ContainerConfiguration::default(), configure, completion)
       },
       format!("add {id} to pod {}", self.id()),
     )
     .map(drop)
+    .await
   }
 
   /// `LinuxPod.create()`.
-  pub fn create(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.create(), format!("create pod {}", self.id())).map(drop)
+  pub async fn create(&self) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.create(completion),
+      format!("create pod {}", self.id()),
+    )
+    .map(drop)
+    .await
   }
 
   /// `LinuxPod.startContainer(_:)`.
-  pub fn start_container(&self, container_id: &str) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.start_container(container_id),
+  pub async fn start_container(&self, container_id: &str) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.start_container(container_id, completion),
       format!("start {container_id} in pod {}", self.id()),
     )
     .map(drop)
+    .await
   }
 
   /// `LinuxPod.stopContainer(_:)`.
-  pub fn stop_container(&self, container_id: &str) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.stop_container(container_id),
+  pub async fn stop_container(&self, container_id: &str) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.stop_container(container_id, completion),
       format!("stop {container_id} in pod {}", self.id()),
     )
     .map(drop)
+    .await
   }
 
   /// `LinuxPod.attachVolume(_:)`, which mounts a volume in the running pod
@@ -259,61 +267,81 @@ impl LinuxPod {
   /// it with [`Mount::shared_mount`], and [`Self::stop`] unmounts it. Swift
   /// attaches only tmpfs and disk image volumes this way, and refuses a name
   /// the pod already has.
-  pub fn attach_volume(&self, volume: PodVolume) -> Result<(), Error> {
+  pub async fn attach_volume(&self, volume: PodVolume) -> Result<(), Error> {
     let action = format!("attach volume {} to pod {}", volume.name, self.id());
 
-    platform::outcome(self.handle.attach_volume(volume), action).map(drop)
+    platform::awaiting(|completion| self.handle.attach_volume(volume, completion), action)
+      .map(drop)
+      .await
   }
 
   /// `LinuxPod.stop()`.
-  pub fn stop(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.stop(), format!("stop pod {}", self.id())).map(drop)
+  pub async fn stop(&self) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.stop(completion),
+      format!("stop pod {}", self.id()),
+    )
+    .map(drop)
+    .await
   }
 
   /// `LinuxPod.killContainer(_:signal:)`.
-  pub fn kill_container(&self, container_id: &str, signal: process::Signal) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.kill_container(container_id, signal.raw_value),
+  pub async fn kill_container(&self, container_id: &str, signal: process::Signal) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .kill_container(container_id, signal.raw_value, completion)
+      },
       format!("signal {container_id} in pod {}", self.id()),
     )
     .map(drop)
+    .await
   }
 
   /// `LinuxPod.waitContainer(_:timeoutInSeconds:)`. Swift's
   /// `timeoutInSeconds` defaults to `nil`.
-  pub fn wait_container(
+  pub async fn wait_container(
     &self,
     container_id: &str,
     timeout_in_seconds: Option<i64>,
   ) -> Result<process::ExitStatus, Error> {
-    platform::outcome(
-      self.handle.wait_container(container_id, timeout_in_seconds),
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .wait_container(container_id, timeout_in_seconds, completion)
+      },
       format!("wait for {container_id} in pod {}", self.id()),
     )
     .and_then(|outcome| process::ExitStatus::from_outcome(&outcome))
+    .await
   }
 
   /// `LinuxPod.resizeContainer(_:to:)`.
-  pub fn resize_container(&self, container_id: &str, to: terminal::Size) -> Result<(), Error> {
-    platform::outcome(
-      self
-        .handle
-        .resize_container(container_id, to.width, to.height),
+  pub async fn resize_container(&self, container_id: &str, to: terminal::Size) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .resize_container(container_id, to.width, to.height, completion)
+      },
       format!("resize {container_id} in pod {}", self.id()),
     )
     .map(drop)
+    .await
   }
 
   /// `LinuxPod.execInContainer(_:processID:configuration:)`. The closure
   /// changes a copy of the container's process configuration, with the
   /// arguments, terminal and stdio reset. Swift calls it once, on its own
-  /// thread. If it returns an error, `exec_in_container` returns that error.
+  /// thread. If it returns an error, the method returns that error.
   ///
-  /// The closure shouldn't call a method that wraps an `async` Swift method,
-  /// for the reason [`super::ContainerManager::create`] gives. It must not
-  /// call this pod at all, because Swift holds the pod's lock while the
-  /// closure runs, so the call would never return.
-  pub fn exec_in_container(
+  /// The closure must not block on a future, for the reason
+  /// [`super::ContainerManager::create`] gives. It must not call this pod at
+  /// all, because Swift holds the pod's lock while the closure runs, so the
+  /// call would never return.
+  pub async fn exec_in_container(
     &self,
     container_id: &str,
     process_id: &str,
@@ -321,12 +349,13 @@ impl LinuxPod {
   ) -> Result<process::LinuxProcess, Error> {
     platform::configured(
       configuration,
-      |configure| {
+      |configure, completion| {
         self.handle.exec_in_container(
           container_id,
           process_id,
           process::LinuxProcessConfiguration::default(),
           configure,
+          completion,
         )
       },
       format!("exec {process_id} in {container_id} in pod {}", self.id()),
@@ -334,46 +363,58 @@ impl LinuxPod {
     .map(|outcome| process::LinuxProcess {
       handle: outcome.linux_process(),
     })
+    .await
   }
 
   /// `LinuxPod.listContainers()`.
-  pub fn list_containers(&self) -> Vec<String> {
-    self.handle.list_containers()
+  pub async fn list_containers(&self) -> Result<Vec<String>, Error> {
+    platform::awaiting(
+      |completion| self.handle.list_containers(completion),
+      format!("list pod {}'s containers", self.id()),
+    )
+    .map(|outcome| outcome.strings())
+    .await
   }
 
   /// `LinuxPod.statistics(containerIDs:categories:)`.
-  pub fn statistics(&self, options: StatisticsOptions<'_>) -> Result<Vec<ContainerStatistics>, Error> {
-    platform::outcome(
-      self.handle.statistics(
-        options.container_ids.is_some(),
-        strings(options.container_ids.unwrap_or_default()),
-        options.categories.raw_value,
-      ),
+  pub async fn statistics(&self, options: StatisticsOptions<'_>) -> Result<Vec<ContainerStatistics>, Error> {
+    platform::awaiting(
+      |completion| {
+        self.handle.statistics(
+          options.container_ids.is_some(),
+          strings(options.container_ids.unwrap_or_default()),
+          options.categories.raw_value,
+          completion,
+        )
+      },
       format!("read pod {}'s statistics", self.id()),
     )
     .map(|outcome| outcome.container_statistics_list())
+    .await
   }
 
   /// `LinuxPod.dialVsock(port:)`. The caller owns the connection's
   /// descriptor.
-  pub fn dial_vsock(&self, port: u32) -> Result<OwnedFd, Error> {
-    platform::owned_fd(
-      self.handle.dial_vsock(port),
+  pub async fn dial_vsock(&self, port: u32) -> Result<OwnedFd, Error> {
+    platform::awaiting_fd(
+      |completion| self.handle.dial_vsock(port, completion),
       format!("dial vsock port {port} in pod {}", self.id()),
     )
+    .await
   }
 
   /// `LinuxPod.withVirtualMachineInstance(_:)`. Like Swift's, it fails unless
-  /// the pod is created, and otherwise runs `body` with the instance on this
-  /// thread.
-  pub fn with_virtual_machine_instance<T>(
+  /// the pod is created, and otherwise runs `body` with the instance once
+  /// Swift has handed it over.
+  pub async fn with_virtual_machine_instance<T>(
     &self,
     body: impl FnOnce(&vm::VZVirtualMachineInstance) -> Result<T, Error>,
   ) -> Result<T, Error> {
-    let instance = platform::outcome(
-      self.handle.virtual_machine_instance(),
+    let instance = platform::awaiting(
+      |completion| self.handle.virtual_machine_instance(completion),
       format!("reach pod {}'s virtual machine", self.id()),
-    )?;
+    )
+    .await?;
 
     body(&vm::VZVirtualMachineInstance {
       handle: instance.virtual_machine_instance(),
@@ -381,36 +422,45 @@ impl LinuxPod {
   }
 
   /// `LinuxPod.filesystemOperation(_:operation:path:)`.
-  pub fn filesystem_operation(
+  pub async fn filesystem_operation(
     &self,
     container_id: &str,
     operation: vm::FilesystemOperation,
     path: &str,
   ) -> Result<(), Error> {
-    platform::outcome(
-      self
-        .handle
-        .filesystem_operation(container_id, operation.into(), path),
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .filesystem_operation(container_id, operation.into(), path, completion)
+      },
       format!("{operation:?} {path} in {container_id} in pod {}", self.id()),
     )
     .map(drop)
+    .await
   }
 
   /// `LinuxPod.closeContainerStdin(_:)`.
-  pub fn close_container_stdin(&self, container_id: &str) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.close_container_stdin(container_id),
+  pub async fn close_container_stdin(&self, container_id: &str) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.close_container_stdin(container_id, completion),
       format!("close {container_id}'s stdin in pod {}", self.id()),
     )
     .map(drop)
+    .await
   }
 
   /// `LinuxPod.relayUnixSocket(_:socket:)`.
-  pub fn relay_unix_socket(&self, container_id: &str, socket: UnixSocketConfiguration) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.relay_unix_socket(container_id, socket.handle),
+  pub async fn relay_unix_socket(&self, container_id: &str, socket: UnixSocketConfiguration) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .relay_unix_socket(container_id, socket.handle, completion)
+      },
       format!("relay a socket for {container_id} in pod {}", self.id()),
     )
     .map(drop)
+    .await
   }
 }

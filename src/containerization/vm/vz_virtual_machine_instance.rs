@@ -56,37 +56,54 @@ impl VZVirtualMachineInstance {
   }
 
   /// `VZVirtualMachineInstance.start()`.
-  pub fn start(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.start(), "start the virtual machine").map(drop)
+  pub async fn start(&self) -> Result<(), Error> {
+    platform::awaiting(|completion| self.handle.start(completion), "start the virtual machine")
+      .map(drop)
+      .await
   }
 
   /// `VZVirtualMachineInstance.stop()`.
-  pub fn stop(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.stop(), "stop the virtual machine").map(drop)
+  pub async fn stop(&self) -> Result<(), Error> {
+    platform::awaiting(|completion| self.handle.stop(completion), "stop the virtual machine")
+      .map(drop)
+      .await
   }
 
   /// `VZVirtualMachineInstance.pause()`.
-  pub fn pause(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.pause(), "pause the virtual machine").map(drop)
+  pub async fn pause(&self) -> Result<(), Error> {
+    platform::awaiting(|completion| self.handle.pause(completion), "pause the virtual machine")
+      .map(drop)
+      .await
   }
 
   /// `VZVirtualMachineInstance.resume()`.
-  pub fn resume(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.resume(), "resume the virtual machine").map(drop)
+  pub async fn resume(&self) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.resume(completion),
+      "resume the virtual machine",
+    )
+    .map(drop)
+    .await
   }
 
   /// `VZVirtualMachineInstance.dialAgent()`, which returns a client of the
   /// guest's agent, connected on [`Vminitd::PORT`].
-  pub fn dial_agent(&self) -> Result<Vminitd, Error> {
-    platform::outcome(self.handle.dial_agent(), "dial the guest agent").map(|outcome| Vminitd {
-      handle: outcome.vminitd(),
-    })
+  pub async fn dial_agent(&self) -> Result<Vminitd, Error> {
+    platform::awaiting(|completion| self.handle.dial_agent(completion), "dial the guest agent")
+      .map(|outcome| Vminitd {
+        handle: outcome.vminitd(),
+      })
+      .await
   }
 
   /// `VZVirtualMachineInstance.dial(_:)`. The caller owns the connection's
   /// descriptor.
-  pub fn dial(&self, port: u32) -> Result<OwnedFd, Error> {
-    platform::owned_fd(self.handle.dial(port), format!("dial vsock port {port}"))
+  pub async fn dial(&self, port: u32) -> Result<OwnedFd, Error> {
+    platform::awaiting_fd(
+      |completion| self.handle.dial(port, completion),
+      format!("dial vsock port {port}"),
+    )
+    .await
   }
 
   /// `VZVirtualMachineInstance.listen(_:)`.
@@ -98,9 +115,13 @@ impl VZVirtualMachineInstance {
 
   /// `VZVirtualMachineInstance.hotplug(_:id:)`. It fails unless the instance
   /// has a hotplug provider, which isn't bound.
-  pub fn hotplug(&self, block: container::Mount, id: &str) -> Result<AttachedFilesystem, Error> {
-    platform::outcome(self.handle.hotplug(block, id), format!("hotplug a block for {id}"))
-      .map(|outcome| outcome.attached_filesystem())
+  pub async fn hotplug(&self, block: container::Mount, id: &str) -> Result<AttachedFilesystem, Error> {
+    platform::awaiting(
+      |completion| self.handle.hotplug(block, id, completion),
+      format!("hotplug a block for {id}"),
+    )
+    .map(|outcome| outcome.attached_filesystem())
+    .await
   }
 
   /// `VZVirtualMachineInstance.registerMounts(id:rootfs:additionalMounts:)`.
@@ -120,28 +141,41 @@ impl VZVirtualMachineInstance {
 
   /// `VZVirtualMachineInstance.releaseHotplug(id:)`. Without a hotplug
   /// provider it does nothing.
-  pub fn release_hotplug(&self, id: &str) -> Result<(), Error> {
-    platform::outcome(self.handle.release_hotplug(id), format!("release {id}'s hotplug")).map(drop)
+  pub async fn release_hotplug(&self, id: &str) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.release_hotplug(id, completion),
+      format!("release {id}'s hotplug"),
+    )
+    .map(drop)
+    .await
   }
 
   /// `VZVirtualMachineInstance.hotplugVirtioFS(_:id:)`. Without a hotplug
   /// provider it does nothing.
-  pub fn hotplug_virtio_fs(&self, mounts: Vec<container::Mount>, id: &str) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.hotplug_virtio_fs(mounts, id),
+  pub async fn hotplug_virtio_fs(&self, mounts: Vec<container::Mount>, id: &str) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.hotplug_virtio_fs(mounts, id, completion),
       format!("hotplug {id}'s shares"),
     )
     .map(drop)
+    .await
   }
 
   /// `VZVirtualMachineInstance.releaseVirtioFS(id:)`. Without a hotplug
   /// provider it does nothing.
-  pub fn release_virtio_fs(&self, id: &str) -> Result<(), Error> {
-    platform::outcome(self.handle.release_virtio_fs(id), format!("release {id}'s shares")).map(drop)
+  pub async fn release_virtio_fs(&self, id: &str) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.release_virtio_fs(id, completion),
+      format!("release {id}'s shares"),
+    )
+    .map(drop)
+    .await
   }
 
   /// `VZVirtualMachineInstance.Configuration.installRosetta()`.
-  pub fn install_rosetta() -> Result<(), Error> {
-    platform::outcome(ffi::cz_install_rosetta(), "install Rosetta").map(drop)
+  pub async fn install_rosetta() -> Result<(), Error> {
+    platform::awaiting(ffi::cz_install_rosetta, "install Rosetta")
+      .map(drop)
+      .await
   }
 }

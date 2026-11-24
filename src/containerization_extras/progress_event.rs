@@ -49,6 +49,7 @@ impl ProgressEvent {
 }
 
 /// `ProgressHandler`. Swift calls it with a batch of events, from any thread,
-/// and possibly from several at once. It may call back into this crate, as
-/// Swift's `async` handler may.
+/// and possibly from several at once. It runs off Swift's cooperative pool,
+/// so it may call back into this crate and block on a future, as Swift's
+/// `async` handler may await.
 pub type ProgressHandler = Box<dyn Fn(&[ProgressEvent]) + Send + Sync>;

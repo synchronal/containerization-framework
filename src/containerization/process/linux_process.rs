@@ -36,34 +36,63 @@ impl LinuxProcess {
   }
 
   /// `LinuxProcess.start()`.
-  pub fn start(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.start(), format!("start {}", self.id())).map(drop)
+  pub async fn start(&self) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.start(completion),
+      format!("start {}", self.id()),
+    )
+    .map(drop)
+    .await
   }
 
   /// `LinuxProcess.kill(_:)`.
-  pub fn kill(&self, signal: Signal) -> Result<(), Error> {
-    platform::outcome(self.handle.kill(signal.raw_value), format!("signal {}", self.id())).map(drop)
+  pub async fn kill(&self, signal: Signal) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.kill(signal.raw_value, completion),
+      format!("signal {}", self.id()),
+    )
+    .map(drop)
+    .await
   }
 
   /// `LinuxProcess.resize(to:)`.
-  pub fn resize(&self, to: terminal::Size) -> Result<(), Error> {
-    platform::outcome(self.handle.resize(to.width, to.height), format!("resize {}", self.id())).map(drop)
+  pub async fn resize(&self, to: terminal::Size) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.resize(to.width, to.height, completion),
+      format!("resize {}", self.id()),
+    )
+    .map(drop)
+    .await
   }
 
   /// `LinuxProcess.closeStdin()`.
-  pub fn close_stdin(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.close_stdin(), format!("close {}'s stdin", self.id())).map(drop)
+  pub async fn close_stdin(&self) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.close_stdin(completion),
+      format!("close {}'s stdin", self.id()),
+    )
+    .map(drop)
+    .await
   }
 
   /// `LinuxProcess.wait(timeoutInSeconds:)`. Swift's `timeoutInSeconds`
   /// defaults to `nil`.
-  pub fn wait(&self, timeout_in_seconds: Option<i64>) -> Result<ExitStatus, Error> {
-    platform::outcome(self.handle.wait(timeout_in_seconds), format!("wait for {}", self.id()))
-      .and_then(|outcome| ExitStatus::from_outcome(&outcome))
+  pub async fn wait(&self, timeout_in_seconds: Option<i64>) -> Result<ExitStatus, Error> {
+    platform::awaiting(
+      |completion| self.handle.wait(timeout_in_seconds, completion),
+      format!("wait for {}", self.id()),
+    )
+    .and_then(|outcome| ExitStatus::from_outcome(&outcome))
+    .await
   }
 
   /// `LinuxProcess.delete()`.
-  pub fn delete(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.delete(), format!("delete {}", self.id())).map(drop)
+  pub async fn delete(&self) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.delete(completion),
+      format!("delete {}", self.id()),
+    )
+    .map(drop)
+    .await
   }
 }

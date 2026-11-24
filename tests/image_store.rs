@@ -4,6 +4,7 @@
 
 mod support;
 
+use cfw::task::BlockOn;
 use containerization_framework as cfw;
 use std::path::Path;
 
@@ -17,19 +18,36 @@ fn gets_lists_tags_and_deletes_images() {
   assert!(
     store
       .list()
+      .block_on()
       .expect("the store's images")
       .iter()
       .any(|listed| listed.reference() == support::store::IMAGE)
   );
 
-  let tagged = store.tag(support::store::IMAGE, tag).expect("a new tag");
+  let tagged = store
+    .tag(support::store::IMAGE, tag)
+    .block_on()
+    .expect("a new tag");
   assert_eq!(tagged.digest(), image.digest(), "a tag names the same image");
-  assert_eq!(store.get(tag, false).expect("the tag").reference(), tag);
+  assert_eq!(
+    store
+      .get(tag, false)
+      .block_on()
+      .expect("the tag")
+      .reference(),
+    tag
+  );
 
-  store.delete(tag, false).expect("the tag should delete");
-  assert!(store.get(tag, false).is_err(), "a deleted tag should be gone");
+  store
+    .delete(tag, false)
+    .block_on()
+    .expect("the tag should delete");
   assert!(
-    store.get(support::store::IMAGE, false).is_ok(),
+    store.get(tag, false).block_on().is_err(),
+    "a deleted tag should be gone"
+  );
+  assert!(
+    store.get(support::store::IMAGE, false).block_on().is_ok(),
     "and the image it named should not"
   );
 }
@@ -44,16 +62,25 @@ fn shares_a_content_store() {
 
   assert_eq!(store.path(), directory.path().join("images"));
   assert!(
-    store.get(support::store::IMAGE, false).is_err(),
+    store.get(support::store::IMAGE, false).block_on().is_err(),
     "a new image store has no references"
   );
 
   let image = store
     .pull(support::store::IMAGE, Default::default())
+    .block_on()
     .expect("the image should pull");
-  for digest in image.referenced_digests().expect("the image's digests") {
+  for digest in image
+    .referenced_digests()
+    .block_on()
+    .expect("the image's digests")
+  {
     assert!(
-      content_store.get(&digest).expect("a lookup").is_some(),
+      content_store
+        .get(&digest)
+        .block_on()
+        .expect("a lookup")
+        .is_some(),
       "{digest} should be in the shared content store"
     );
   }
@@ -80,6 +107,7 @@ fn pulls_one_platform_and_reports_its_progress() {
         ..Default::default()
       },
     )
+    .block_on()
     .expect("the image should pull");
 
   let events = events.lock().expect("the recording");
@@ -87,7 +115,7 @@ fn pulls_one_platform_and_reports_its_progress() {
   assert!(total > 0, "{events:?}");
   assert_eq!(items, total, "every blob counted should be fetched: {events:?}");
   assert!(
-    image.manifest(&platform).is_ok(),
+    image.manifest(&platform).block_on().is_ok(),
     "the platform asked for should be pulled"
   );
 }
@@ -102,10 +130,12 @@ fn saves_an_image_that_another_store_loads() {
 
   store
     .save(&[support::store::IMAGE], layout.path(), Some(&platform))
+    .block_on()
     .expect("the image should save");
   let loaded = cfw::containerization::image::ImageStore::new(directory.path())
     .expect("a new image store should open")
     .load(layout.path(), None)
+    .block_on()
     .expect("the layout should load");
 
   assert_eq!(loaded.len(), 1);
@@ -113,10 +143,12 @@ fn saves_an_image_that_another_store_loads() {
   assert_eq!(
     loaded[0]
       .manifest(&platform)
+      .block_on()
       .expect("the loaded image's manifest")
       .layers,
     image
       .manifest(&platform)
+      .block_on()
       .expect("the saved image's manifest")
       .layers,
   );
@@ -137,6 +169,7 @@ fn says_which_image_it_could_not_push() {
         ..Default::default()
       },
     )
+    .block_on()
     .expect_err("an image the store doesn't hold");
 
   assert!(error.to_string().contains(reference), "{error}");
@@ -150,6 +183,7 @@ fn pushes_to_one_registry_at_a_time() {
       &["a.example.test/image:latest", "b.example.test/image:latest"],
       Default::default(),
     )
+    .block_on()
     .expect_err("references to two registries");
 
   assert!(
@@ -245,6 +279,7 @@ fn creates_an_image_from_ingested_blobs() {
         .expect("the test is listening");
       Ok(())
     })
+    .block_on()
     .expect("the image's blobs should ingest");
   let index = writer_saw.recv().expect("the body ran");
 
@@ -253,11 +288,19 @@ fn creates_an_image_from_ingested_blobs() {
       reference,
       index.clone(),
     ))
+    .block_on()
     .expect("the image should be created");
 
   assert_eq!(created.reference(), reference);
   assert_eq!(created.digest(), index.digest);
-  assert_eq!(store.get(reference, false).expect("the new tag").digest(), index.digest);
+  assert_eq!(
+    store
+      .get(reference, false)
+      .block_on()
+      .expect("the new tag")
+      .digest(),
+    index.digest
+  );
 }
 
 /// Writes an OCI layout holding `index` under `reference`. Its blobs must
@@ -290,6 +333,7 @@ fn loads_an_oci_layout_and_reports_its_progress() {
 
   let loaded = store
     .load(layout.path(), Some(handler))
+    .block_on()
     .expect("the layout should load");
 
   assert_eq!(loaded.len(), 1);
@@ -318,12 +362,14 @@ fn loads_the_platforms_a_layout_holds_when_its_index_lists_more() {
   let loaded = cfw::containerization::image::ImageStore::new(directory.path())
     .expect("a new image store should open")
     .load(layout.path(), None)
+    .block_on()
     .expect("a layout missing one platform's manifest should load");
 
   assert_eq!(loaded.len(), 1);
   assert_eq!(
     loaded[0]
       .index()
+      .block_on()
       .expect("the loaded image's index")
       .manifests
       .len(),
@@ -332,7 +378,7 @@ fn loads_the_platforms_a_layout_holds_when_its_index_lists_more() {
   );
   let arm64 = support::platform("linux/arm64");
   assert!(
-    loaded[0].manifest(&arm64).is_ok(),
+    loaded[0].manifest(&arm64).block_on().is_ok(),
     "the platform that was present should be usable"
   );
 }
@@ -346,8 +392,14 @@ fn makes_an_image_from_its_description() {
 
   assert_eq!(made.reference(), image.reference());
   assert_eq!(
-    made.referenced_digests().expect("the made image's digests"),
-    image.referenced_digests().expect("the image's digests")
+    made
+      .referenced_digests()
+      .block_on()
+      .expect("the made image's digests"),
+    image
+      .referenced_digests()
+      .block_on()
+      .expect("the image's digests")
   );
 }
 
@@ -390,17 +442,26 @@ fn creates_an_init_image_from_a_rootfs() {
 
   let init_image =
     cfw::containerization::image::InitImage::create(reference, &archive, &platform, &labels, &store, &content_store)
+      .block_on()
       .expect("the init image should be created");
 
   assert_eq!(init_image.name(), reference);
   let config = store
     .get(reference, false)
+    .block_on()
     .expect("the new image")
     .config(&platform)
+    .block_on()
     .expect("its config");
   assert_eq!(config.config.and_then(|config| config.labels), Some(labels));
   assert_eq!(
-    cfw::containerization::image::InitImage::new(&store.get(reference, false).expect("the new image")).name(),
+    cfw::containerization::image::InitImage::new(
+      &store
+        .get(reference, false)
+        .block_on()
+        .expect("the new image")
+    )
+    .name(),
     reference
   );
 }
@@ -422,9 +483,11 @@ fn creates_a_kernel_image_and_finds_its_kernel() {
     &store,
     &content_store,
   )
+  .block_on()
   .expect("the kernel image should be created");
   let found = kernel_image
     .kernel(cfw::containerization::vm::SystemPlatform::LINUX_ARM)
+    .block_on()
     .expect("the kernel for linux/arm64");
 
   assert_eq!(kernel_image.name(), reference);
@@ -439,11 +502,18 @@ fn creates_a_kernel_image_and_finds_its_kernel() {
   assert!(
     kernel_image
       .kernel(cfw::containerization::vm::SystemPlatform::LINUX_AMD)
+      .block_on()
       .is_err(),
     "there is no linux/amd64 kernel"
   );
   assert_eq!(
-    cfw::containerization::image::KernelImage::new(&store.get(reference, false).expect("the new image")).name(),
+    cfw::containerization::image::KernelImage::new(
+      &store
+        .get(reference, false)
+        .block_on()
+        .expect("the new image")
+    )
+    .name(),
     reference
   );
 }
@@ -452,6 +522,7 @@ fn creates_a_kernel_image_and_finds_its_kernel() {
 fn says_which_image_it_could_not_get() {
   let error = support::store::image_store()
     .get("containerization-framework/never-pulled:latest", false)
+    .block_on()
     .expect_err("an image the store doesn't hold");
 
   assert!(
@@ -471,6 +542,7 @@ fn gets_an_image_or_none() {
   assert_eq!(
     store
       .get_or_nil(support::store::IMAGE)
+      .block_on()
       .expect("a lookup")
       .expect("the suite's image")
       .digest(),
@@ -479,6 +551,7 @@ fn gets_an_image_or_none() {
   assert!(
     store
       .get_or_nil("containerization-framework/never-pulled:latest")
+      .block_on()
       .expect("a lookup")
       .is_none(),
     "an image the store doesn't hold is none, not an error"
@@ -493,6 +566,7 @@ fn reads_an_images_platforms_from_the_store_or_the_registry() {
 
   let stored = store
     .platforms(support::store::IMAGE, Default::default())
+    .block_on()
     .expect("the stored image's platforms");
   assert!(stored.contains(&arm64), "{stored:?}");
 
@@ -500,10 +574,15 @@ fn reads_an_images_platforms_from_the_store_or_the_registry() {
   let empty = cfw::containerization::image::ImageStore::new(directory.path()).expect("a new image store should open");
   let remote = empty
     .platforms(support::store::IMAGE, Default::default())
+    .block_on()
     .expect("the registry's platforms");
   assert!(remote.contains(&arm64), "{remote:?}");
   assert!(
-    empty.list().expect("the new store's images").is_empty(),
+    empty
+      .list()
+      .block_on()
+      .expect("the new store's images")
+      .is_empty(),
     "reading platforms pulls nothing"
   );
 }
@@ -516,9 +595,11 @@ fn unpacks_an_init_image() {
 
   let init_image = store
     .get_init_image(support::store::INITFS_REFERENCE, Default::default())
+    .block_on()
     .expect("the init image");
   let mount = init_image
     .init_block(&at, cfw::containerization::vm::SystemPlatform::LINUX_ARM)
+    .block_on()
     .expect("the init image should unpack");
 
   assert!(at.is_file(), "{}", at.display());
@@ -536,7 +617,7 @@ fn reads_a_pulled_images_index_manifest_and_config() {
   assert_eq!(descriptor.digest, image.digest());
   assert_eq!(image.description().descriptor, descriptor);
 
-  let index = image.index().expect("the image's index");
+  let index = image.index().block_on().expect("the image's index");
   assert_eq!(index.schema_version, 2);
   let listed = index
     .manifests
@@ -546,17 +627,22 @@ fn reads_a_pulled_images_index_manifest_and_config() {
   assert_eq!(
     &image
       .descriptor_for(&platform)
+      .block_on()
       .expect("the arm64 descriptor"),
     listed
   );
 
-  let manifest = image.manifest(&platform).expect("the arm64 manifest");
+  let manifest = image
+    .manifest(&platform)
+    .block_on()
+    .expect("the arm64 manifest");
   assert!(!manifest.layers.is_empty());
   let content_store = support::store::content_store();
   for layer in &manifest.layers {
     assert!(
       content_store
         .get(&layer.digest)
+        .block_on()
         .expect("a lookup")
         .is_some(),
       "{} should be in the content store",
@@ -564,7 +650,10 @@ fn reads_a_pulled_images_index_manifest_and_config() {
     );
   }
 
-  let config = image.config(&platform).expect("the arm64 config");
+  let config = image
+    .config(&platform)
+    .block_on()
+    .expect("the arm64 config");
   assert_eq!(config.architecture, "arm64");
   assert_eq!(config.os, "linux");
   assert_eq!(config.rootfs.r#type, "layers");
@@ -586,6 +675,7 @@ fn fails_for_a_platform_the_image_lacks() {
 
   let error = image
     .descriptor_for(&support::platform("windows/amd64"))
+    .block_on()
     .expect_err("no Windows manifest");
   assert!(error.is_code(cfw::containerization_error::Code::InvalidArgument));
 }

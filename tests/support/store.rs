@@ -6,6 +6,7 @@
 //! tests run, by `bin/dev/prepare-integration`.
 
 use super::lock::Lock;
+use cfw::task::BlockOn;
 use containerization_framework as cfw;
 use std::path::PathBuf;
 
@@ -50,7 +51,7 @@ pub fn content_store() -> cfw::containerization_oci::content::LocalContentStore 
 /// [`IMAGE`], pulled on a first run. The lock keeps concurrent first runs from
 /// pulling it at once.
 pub fn image(store: &cfw::containerization::image::ImageStore) -> cfw::containerization::image::Image {
-  if let Ok(image) = store.get(IMAGE, false) {
+  if let Ok(image) = store.get(IMAGE, false).block_on() {
     return image;
   }
 
@@ -58,6 +59,7 @@ pub fn image(store: &cfw::containerization::image::ImageStore) -> cfw::container
 
   store
     .get(IMAGE, true)
+    .block_on()
     .unwrap_or_else(|error| panic!("{IMAGE} should pull: {error}"))
 }
 
@@ -68,6 +70,7 @@ pub fn unpack(at: &std::path::Path) -> cfw::containerization::container::Mount {
 
   cfw::containerization::image::EXT4Unpacker::new(super::TEST_ROOTFS_SIZE_IN_BYTES, None)
     .unpack(&image(&store), &platform, at, None)
+    .block_on()
     .unwrap_or_else(|error| panic!("{IMAGE} should unpack to {}: {error}", at.display()))
 }
 
@@ -103,8 +106,10 @@ pub fn initfs() -> cfw::containerization::container::Mount {
     let _ = std::fs::remove_file(&partial);
     image_store()
       .get_init_image(INITFS_REFERENCE, Default::default())
+      .block_on()
       .unwrap_or_else(|error| panic!("{INITFS_REFERENCE} should pull: {error}"))
       .init_block(&partial, cfw::containerization::vm::SystemPlatform::LINUX_ARM)
+      .block_on()
       .unwrap_or_else(|error| panic!("{INITFS_REFERENCE} should unpack to {}: {error}", partial.display()));
     std::fs::rename(&partial, &path).expect("the unpacked init block should be renamed into place");
   }

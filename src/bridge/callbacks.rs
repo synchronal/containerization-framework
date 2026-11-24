@@ -9,6 +9,7 @@ use crate::platform::ConfigurePod as RustConfigurePod;
 use crate::platform::ConfigurePodContainer as RustConfigurePodContainer;
 use crate::platform::ConfigureProcess as RustConfigureProcess;
 use crate::platform::Enumerate as RustEnumerate;
+use crate::platform::Ingest as RustIngest;
 use crate::platform::Progress as RustProgressHandler;
 use crate::platform::WithDescriptor as RustWithDescriptor;
 
@@ -70,5 +71,10 @@ mod ffi {
     // entry with its path, its type and the directory that holds it.
     type RustEnumerate;
     fn call(self: &RustEnumerate, path: String, entry_type: FdOpsEntryType, parent: i32) -> bool;
+
+    // `LocalContentStore.ingest(_:)`'s body, which Swift calls once, off its
+    // cooperative pool, with the ingest directory.
+    type RustIngest;
+    fn call(self: &RustIngest, directory: String) -> bool;
   }
 }

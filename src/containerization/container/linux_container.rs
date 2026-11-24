@@ -251,99 +251,131 @@ impl LinuxContainer {
   }
 
   /// `LinuxContainer.create()`.
-  pub fn create(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.create(), format!("create {}", self.id())).map(drop)
+  pub async fn create(&self) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.create(completion),
+      format!("create {}", self.id()),
+    )
+    .map(drop)
+    .await
   }
 
   /// `LinuxContainer.start()`.
-  pub fn start(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.start(), format!("start {}", self.id())).map(drop)
+  pub async fn start(&self) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.start(completion),
+      format!("start {}", self.id()),
+    )
+    .map(drop)
+    .await
   }
 
   /// `LinuxContainer.stop()`.
-  pub fn stop(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.stop(), format!("stop {}", self.id())).map(drop)
+  pub async fn stop(&self) -> Result<(), Error> {
+    platform::awaiting(|completion| self.handle.stop(completion), format!("stop {}", self.id()))
+      .map(drop)
+      .await
   }
 
   /// `LinuxContainer.kill(_:)`.
-  pub fn kill(&self, signal: process::Signal) -> Result<(), Error> {
-    platform::outcome(self.handle.kill(signal.raw_value), format!("signal {}", self.id())).map(drop)
+  pub async fn kill(&self, signal: process::Signal) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.kill(signal.raw_value, completion),
+      format!("signal {}", self.id()),
+    )
+    .map(drop)
+    .await
   }
 
   /// `LinuxContainer.wait(timeoutInSeconds:)`. Swift's `timeoutInSeconds`
   /// defaults to `nil`.
-  pub fn wait(&self, timeout_in_seconds: Option<i64>) -> Result<process::ExitStatus, Error> {
-    platform::outcome(self.handle.wait(timeout_in_seconds), format!("wait for {}", self.id()))
-      .and_then(|outcome| process::ExitStatus::from_outcome(&outcome))
+  pub async fn wait(&self, timeout_in_seconds: Option<i64>) -> Result<process::ExitStatus, Error> {
+    platform::awaiting(
+      |completion| self.handle.wait(timeout_in_seconds, completion),
+      format!("wait for {}", self.id()),
+    )
+    .and_then(|outcome| process::ExitStatus::from_outcome(&outcome))
+    .await
   }
 
   /// `LinuxContainer.resize(to:)`.
-  pub fn resize(&self, to: terminal::Size) -> Result<(), Error> {
-    platform::outcome(self.handle.resize(to.width, to.height), format!("resize {}", self.id())).map(drop)
+  pub async fn resize(&self, to: terminal::Size) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.resize(to.width, to.height, completion),
+      format!("resize {}", self.id()),
+    )
+    .map(drop)
+    .await
   }
 
-  /// `LinuxContainer.exec(_:configuration:)`.
-  pub fn exec(
+  /// `LinuxContainer.exec(_:configuration:)`. Swift duplicates the
+  /// configuration's descriptors when the call starts, on the future's first
+  /// poll, so the caller keeps them open until then.
+  pub async fn exec(
     &self,
     id: &str,
     configuration: process::LinuxProcessConfiguration,
   ) -> Result<process::LinuxProcess, Error> {
-    platform::outcome(
-      self.handle.exec(id, configuration),
+    platform::awaiting(
+      |completion| self.handle.exec(id, configuration, completion),
       format!("exec {id} in {}", self.id()),
     )
     .map(|outcome| process::LinuxProcess {
       handle: outcome.linux_process(),
     })
+    .await
   }
 
   /// `LinuxContainer.exec(_:configuration:)` with a closure, which changes a
   /// `LinuxProcessConfiguration()`. Swift calls it once, on its own thread.
-  /// If it returns an error, `exec_with` returns that error.
+  /// If it returns an error, the method returns that error.
   ///
-  /// The closure shouldn't call a method that wraps an `async` Swift method,
-  /// for the reason [`super::ContainerManager::create`] gives. It must not
-  /// call this container at all, because Swift holds the container's lock
-  /// while the closure runs, so the call would never return.
-  pub fn exec_with(
+  /// The closure must not block on a future, for the reason
+  /// [`super::ContainerManager::create`] gives. It must not call this
+  /// container at all, because Swift holds the container's lock while the
+  /// closure runs, so the call would never return.
+  pub async fn exec_with(
     &self,
     id: &str,
     configuration: impl FnOnce(&mut process::LinuxProcessConfiguration) -> Result<(), Error> + Send + 'static,
   ) -> Result<process::LinuxProcess, Error> {
     platform::configured(
       configuration,
-      |configure| {
+      |configure, completion| {
         self
           .handle
-          .exec_with(id, process::LinuxProcessConfiguration::default(), configure)
+          .exec_with(id, process::LinuxProcessConfiguration::default(), configure, completion)
       },
       format!("exec {id} in {}", self.id()),
     )
     .map(|outcome| process::LinuxProcess {
       handle: outcome.linux_process(),
     })
+    .await
   }
 
   /// `LinuxContainer.dialVsock(port:)`. The caller owns the connection's
   /// descriptor.
-  pub fn dial_vsock(&self, port: u32) -> Result<OwnedFd, Error> {
-    platform::owned_fd(
-      self.handle.dial_vsock(port),
+  pub async fn dial_vsock(&self, port: u32) -> Result<OwnedFd, Error> {
+    platform::awaiting_fd(
+      |completion| self.handle.dial_vsock(port, completion),
       format!("dial vsock port {port} in {}", self.id()),
     )
+    .await
   }
 
   /// `LinuxContainer.withVirtualMachineInstance(_:)`. Like Swift's, it fails
   /// unless the container is created, started or paused, and otherwise runs
-  /// `body` with the instance on this thread.
-  pub fn with_virtual_machine_instance<T>(
+  /// `body` with the instance once Swift has handed it over.
+  pub async fn with_virtual_machine_instance<T>(
     &self,
     body: impl FnOnce(&vm::VZVirtualMachineInstance) -> Result<T, Error>,
   ) -> Result<T, Error> {
-    let instance = platform::outcome(
-      self.handle.virtual_machine_instance(),
+    let instance = platform::awaiting(
+      |completion| self.handle.virtual_machine_instance(completion),
       format!("reach {}'s virtual machine", self.id()),
-    )?;
+    )
+    .await?;
 
     body(&vm::VZVirtualMachineInstance {
       handle: instance.virtual_machine_instance(),
@@ -351,58 +383,83 @@ impl LinuxContainer {
   }
 
   /// `LinuxContainer.closeStdin()`.
-  pub fn close_stdin(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.close_stdin(), format!("close {}'s stdin", self.id())).map(drop)
+  pub async fn close_stdin(&self) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.close_stdin(completion),
+      format!("close {}'s stdin", self.id()),
+    )
+    .map(drop)
+    .await
   }
 
   /// `LinuxContainer.statistics(categories:)`. Swift's `categories` defaults
   /// to [`StatCategory::ALL`].
-  pub fn statistics(&self, categories: StatCategory) -> Result<ContainerStatistics, Error> {
-    platform::outcome(
-      self.handle.statistics(categories.raw_value),
+  pub async fn statistics(&self, categories: StatCategory) -> Result<ContainerStatistics, Error> {
+    platform::awaiting(
+      |completion| self.handle.statistics(categories.raw_value, completion),
       format!("read {}'s statistics", self.id()),
     )
     .map(|outcome| outcome.container_statistics())
+    .await
   }
 
   /// `LinuxContainer.filesystemOperation(operation:path:)`.
-  pub fn filesystem_operation(&self, operation: vm::FilesystemOperation, path: &str) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.filesystem_operation(operation.into(), path),
+  pub async fn filesystem_operation(&self, operation: vm::FilesystemOperation, path: &str) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .filesystem_operation(operation.into(), path, completion)
+      },
       format!("{operation:?} {path} in {}", self.id()),
     )
     .map(drop)
+    .await
   }
 
   /// `LinuxContainer.copyIn(from:to:mode:createParents:chunkSize:)`, from a
   /// host path to a guest path.
-  pub fn copy_in(&self, source: &Path, destination: &Path, options: CopyInOptions) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.copy_in(
-        platform::path(source)?,
-        platform::path(destination)?,
-        options.mode,
-        options.create_parents,
-        options.chunk_size,
-      ),
+  pub async fn copy_in(&self, source: &Path, destination: &Path, options: CopyInOptions) -> Result<(), Error> {
+    let source_path = platform::path(source)?;
+    let destination_path = platform::path(destination)?;
+
+    platform::awaiting(
+      |completion| {
+        self.handle.copy_in(
+          source_path,
+          destination_path,
+          options.mode,
+          options.create_parents,
+          options.chunk_size,
+          completion,
+        )
+      },
       format!("copy {} into {}", source.display(), self.id()),
     )
     .map(drop)
+    .await
   }
 
   /// `LinuxContainer.copyOut(from:to:createParents:chunkSize:)`, from a guest
   /// path to a host path.
-  pub fn copy_out(&self, source: &Path, destination: &Path, options: CopyOutOptions) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.copy_out(
-        platform::path(source)?,
-        platform::path(destination)?,
-        options.create_parents,
-        options.chunk_size,
-      ),
+  pub async fn copy_out(&self, source: &Path, destination: &Path, options: CopyOutOptions) -> Result<(), Error> {
+    let source_path = platform::path(source)?;
+    let destination_path = platform::path(destination)?;
+
+    platform::awaiting(
+      |completion| {
+        self.handle.copy_out(
+          source_path,
+          destination_path,
+          options.create_parents,
+          options.chunk_size,
+          completion,
+        )
+      },
       format!("copy {} out of {}", source.display(), self.id()),
     )
     .map(drop)
+    .await
   }
 
   /// `LinuxContainer.defaultMounts()`.

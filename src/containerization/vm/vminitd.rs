@@ -35,78 +35,115 @@ impl Vminitd {
   pub const PORT: u32 = 1024;
 
   /// `Vminitd.standardSetup()`.
-  pub fn standard_setup(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.standard_setup(), "set up the guest").map(drop)
+  pub async fn standard_setup(&self) -> Result<(), Error> {
+    platform::awaiting(|completion| self.handle.standard_setup(completion), "set up the guest")
+      .map(drop)
+      .await
   }
 
   /// `Vminitd.close()`.
-  pub fn close(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.close(), "close the guest agent's connection").map(drop)
+  pub async fn close(&self) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.close(completion),
+      "close the guest agent's connection",
+    )
+    .map(drop)
+    .await
   }
 
   /// `Vminitd.filesystemOperation(operation:path:containerID:)`. Swift's
   /// `containerID` defaults to `nil`.
-  pub fn filesystem_operation(
+  pub async fn filesystem_operation(
     &self,
     operation: super::FilesystemOperation,
     path: &str,
     container_id: Option<&str>,
   ) -> Result<(), Error> {
-    platform::outcome(
-      self
-        .handle
-        .filesystem_operation(operation.into(), path, container_id.map(str::to_string)),
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .filesystem_operation(operation.into(), path, container_id.map(str::to_string), completion)
+      },
       format!("{operation:?} {path} in the guest"),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.getenv(key:)`.
-  pub fn getenv(&self, key: &str) -> Result<String, Error> {
-    platform::outcome(self.handle.getenv(key), format!("read {key} in the guest")).map(|outcome| outcome.text())
+  pub async fn getenv(&self, key: &str) -> Result<String, Error> {
+    platform::awaiting(
+      |completion| self.handle.getenv(key, completion),
+      format!("read {key} in the guest"),
+    )
+    .map(|outcome| outcome.text())
+    .await
   }
 
   /// `Vminitd.setenv(key:value:)`.
-  pub fn setenv(&self, key: &str, value: &str) -> Result<(), Error> {
-    platform::outcome(self.handle.setenv(key, value), format!("set {key} in the guest")).map(drop)
+  pub async fn setenv(&self, key: &str, value: &str) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.setenv(key, value, completion),
+      format!("set {key} in the guest"),
+    )
+    .map(drop)
+    .await
   }
 
   /// `Vminitd.mount(_:)`.
-  pub fn mount(&self, mount: &runtime::Mount) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.mount(mount.clone()),
+  pub async fn mount(&self, mount: &runtime::Mount) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.mount(mount.clone(), completion),
       format!("mount {} in the guest", mount.destination),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.umount(path:flags:)`.
-  pub fn umount(&self, path: &str, flags: i32) -> Result<(), Error> {
-    platform::outcome(self.handle.umount(path, flags), format!("unmount {path} in the guest")).map(drop)
+  pub async fn umount(&self, path: &str, flags: i32) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.umount(path, flags, completion),
+      format!("unmount {path} in the guest"),
+    )
+    .map(drop)
+    .await
   }
 
   /// `Vminitd.mkdir(path:all:perms:)`.
-  pub fn mkdir(&self, path: &str, all: bool, perms: u32) -> Result<(), Error> {
-    platform::outcome(self.handle.mkdir(path, all, perms), format!("make {path} in the guest")).map(drop)
+  pub async fn mkdir(&self, path: &str, all: bool, perms: u32) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.mkdir(path, all, perms, completion),
+      format!("make {path} in the guest"),
+    )
+    .map(drop)
+    .await
   }
 
   /// `Vminitd.kill(pid:signal:)`, which returns the guest's result.
-  pub fn kill(&self, pid: i32, signal: i32) -> Result<i32, Error> {
-    platform::outcome(
-      self.handle.kill(pid, signal),
+  pub async fn kill(&self, pid: i32, signal: i32) -> Result<i32, Error> {
+    platform::awaiting(
+      |completion| self.handle.kill(pid, signal, completion),
       format!("signal process {pid} in the guest"),
     )
     .map(|outcome| outcome.int32())
+    .await
   }
 
   /// `Vminitd.sync()`.
-  pub fn sync(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.sync(), "sync the guest's filesystems").map(drop)
+  pub async fn sync(&self) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.sync(completion),
+      "sync the guest's filesystems",
+    )
+    .map(drop)
+    .await
   }
 
   /// `Vminitd.createProcess(id:containerID:stdinPort:stdoutPort:stderrPort:ociRuntimePath:configuration:options:)`.
   #[allow(clippy::too_many_arguments)]
-  pub fn create_process(
+  pub async fn create_process(
     &self,
     id: &str,
     container_id: Option<&str>,
@@ -117,225 +154,320 @@ impl Vminitd {
     configuration: &runtime::Spec,
     options: Option<&[u8]>,
   ) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.create_process(
-        id,
-        container_id.map(str::to_string),
-        stdin_port,
-        stdout_port,
-        stderr_port,
-        oci_runtime_path.map(str::to_string),
-        configuration.clone(),
-        options.is_some(),
-        options.unwrap_or_default().to_vec(),
-      ),
+    platform::awaiting(
+      |completion| {
+        self.handle.create_process(
+          id,
+          container_id.map(str::to_string),
+          stdin_port,
+          stdout_port,
+          stderr_port,
+          oci_runtime_path.map(str::to_string),
+          configuration.clone(),
+          options.is_some(),
+          options.unwrap_or_default().to_vec(),
+          completion,
+        )
+      },
       format!("create process {id} in the guest"),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.startProcess(id:containerID:)`, which returns the process's
   /// pid.
-  pub fn start_process(&self, id: &str, container_id: Option<&str>) -> Result<i32, Error> {
-    platform::outcome(
-      self
-        .handle
-        .start_process(id, container_id.map(str::to_string)),
+  pub async fn start_process(&self, id: &str, container_id: Option<&str>) -> Result<i32, Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .start_process(id, container_id.map(str::to_string), completion)
+      },
       format!("start process {id} in the guest"),
     )
     .map(|outcome| outcome.int32())
+    .await
   }
 
   /// `Vminitd.signalProcess(id:containerID:signal:)`.
-  pub fn signal_process(&self, id: &str, container_id: Option<&str>, signal: i32) -> Result<(), Error> {
-    platform::outcome(
-      self
-        .handle
-        .signal_process(id, container_id.map(str::to_string), signal),
+  pub async fn signal_process(&self, id: &str, container_id: Option<&str>, signal: i32) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .signal_process(id, container_id.map(str::to_string), signal, completion)
+      },
       format!("signal process {id} in the guest"),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.resizeProcess(id:containerID:columns:rows:)`.
-  pub fn resize_process(&self, id: &str, container_id: Option<&str>, columns: u32, rows: u32) -> Result<(), Error> {
-    platform::outcome(
-      self
-        .handle
-        .resize_process(id, container_id.map(str::to_string), columns, rows),
+  pub async fn resize_process(
+    &self,
+    id: &str,
+    container_id: Option<&str>,
+    columns: u32,
+    rows: u32,
+  ) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .resize_process(id, container_id.map(str::to_string), columns, rows, completion)
+      },
       format!("resize process {id} in the guest"),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.waitProcess(id:containerID:timeoutInSeconds:)`. A `None`
   /// timeout, which is Swift's default, waits for as long as it takes.
-  pub fn wait_process(
+  pub async fn wait_process(
     &self,
     id: &str,
     container_id: Option<&str>,
     timeout_in_seconds: Option<i64>,
   ) -> Result<process::ExitStatus, Error> {
-    platform::outcome(
-      self
-        .handle
-        .wait_process(id, container_id.map(str::to_string), timeout_in_seconds),
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .wait_process(id, container_id.map(str::to_string), timeout_in_seconds, completion)
+      },
       format!("wait for process {id} in the guest"),
     )
     .and_then(|outcome| process::ExitStatus::from_outcome(&outcome))
+    .await
   }
 
   /// `Vminitd.deleteProcess(id:containerID:)`.
-  pub fn delete_process(&self, id: &str, container_id: Option<&str>) -> Result<(), Error> {
-    platform::outcome(
-      self
-        .handle
-        .delete_process(id, container_id.map(str::to_string)),
+  pub async fn delete_process(&self, id: &str, container_id: Option<&str>) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .delete_process(id, container_id.map(str::to_string), completion)
+      },
       format!("delete process {id} in the guest"),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.closeProcessStdin(id:containerID:)`.
-  pub fn close_process_stdin(&self, id: &str, container_id: Option<&str>) -> Result<(), Error> {
-    platform::outcome(
-      self
-        .handle
-        .close_process_stdin(id, container_id.map(str::to_string)),
+  pub async fn close_process_stdin(&self, id: &str, container_id: Option<&str>) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .close_process_stdin(id, container_id.map(str::to_string), completion)
+      },
       format!("close process {id}'s stdin in the guest"),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.up(name:mtu:)`. Swift's `mtu` defaults to `nil`.
-  pub fn up(&self, name: &str, mtu: Option<u32>) -> Result<(), Error> {
-    platform::outcome(self.handle.up(name, mtu), format!("bring {name} up in the guest")).map(drop)
+  pub async fn up(&self, name: &str, mtu: Option<u32>) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.up(name, mtu, completion),
+      format!("bring {name} up in the guest"),
+    )
+    .map(drop)
+    .await
   }
 
   /// `Vminitd.down(name:)`.
-  pub fn down(&self, name: &str) -> Result<(), Error> {
-    platform::outcome(self.handle.down(name), format!("bring {name} down in the guest")).map(drop)
+  pub async fn down(&self, name: &str) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.down(name, completion),
+      format!("bring {name} down in the guest"),
+    )
+    .map(drop)
+    .await
   }
 
   /// `Vminitd.addressAdd(name:address:)`.
-  pub fn address_add(&self, name: &str, address: &containerization_extras::InterfaceAddress) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.address_add(name, address.clone()),
+  pub async fn address_add(
+    &self,
+    name: &str,
+    address: &containerization_extras::InterfaceAddress,
+  ) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.address_add(name, address.clone(), completion),
       format!("add an address to {name} in the guest"),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.routeAddLink(name:route:)`.
-  pub fn route_add_link(&self, name: &str, route: &containerization_extras::LinkRoute) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.route_add_link(name, route.clone()),
+  pub async fn route_add_link(&self, name: &str, route: &containerization_extras::LinkRoute) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.route_add_link(name, route.clone(), completion),
       format!("add a link route to {name} in the guest"),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.routeAddDefault(name:route:)`.
-  pub fn route_add_default(&self, name: &str, route: &containerization_extras::DefaultRoute) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.route_add_default(name, route.clone()),
+  pub async fn route_add_default(
+    &self,
+    name: &str,
+    route: &containerization_extras::DefaultRoute,
+  ) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .route_add_default(name, route.clone(), completion)
+      },
       format!("add a default route to {name} in the guest"),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.configureDNS(config:location:)`.
-  pub fn configure_dns(&self, config: &network::DNS, location: &str) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.configure_dns(config.clone(), location),
+  pub async fn configure_dns(&self, config: &network::DNS, location: &str) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .configure_dns(config.clone(), location, completion)
+      },
       format!("configure DNS at {location} in the guest"),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.configureHosts(config:location:)`.
-  pub fn configure_hosts(&self, config: &network::Hosts, location: &str) -> Result<(), Error> {
-    platform::outcome(
-      self.handle.configure_hosts(config.clone(), location),
+  pub async fn configure_hosts(&self, config: &network::Hosts, location: &str) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .configure_hosts(config.clone(), location, completion)
+      },
       format!("configure hosts at {location} in the guest"),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.containerStatistics(containerIDs:categories:)`.
-  pub fn container_statistics(
+  pub async fn container_statistics(
     &self,
     container_ids: &[&str],
     categories: container::StatCategory,
   ) -> Result<Vec<container::ContainerStatistics>, Error> {
-    platform::outcome(
-      self
-        .handle
-        .container_statistics(strings(container_ids), categories.raw_value),
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .container_statistics(strings(container_ids), categories.raw_value, completion)
+      },
       "read container statistics in the guest",
     )
     .map(|outcome| outcome.container_statistics_list())
+    .await
   }
 
   /// `Vminitd.setupEmulator(binaryPath:configuration:)`.
-  pub fn setup_emulator(&self, binary_path: &str, configuration: &binfmt::Entry) -> Result<(), Error> {
-    platform::outcome(
-      self
-        .handle
-        .setup_emulator(binary_path, configuration.clone()),
+  pub async fn setup_emulator(&self, binary_path: &str, configuration: &binfmt::Entry) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .setup_emulator(binary_path, configuration.clone(), completion)
+      },
       format!("set up {binary_path} as an emulator in the guest"),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.setTime(sec:usec:)`.
-  pub fn set_time(&self, sec: i64, usec: i32) -> Result<(), Error> {
-    platform::outcome(self.handle.set_time(sec, usec), "set the guest's time").map(drop)
+  pub async fn set_time(&self, sec: i64, usec: i32) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.set_time(sec, usec, completion),
+      "set the guest's time",
+    )
+    .map(drop)
+    .await
   }
 
   /// `Vminitd.sysctl(settings:)`.
-  pub fn sysctl(&self, settings: &BTreeMap<String, String>) -> Result<(), Error> {
-    platform::outcome(
-      self
-        .handle
-        .sysctl(settings.keys().cloned().collect(), settings.values().cloned().collect()),
+  pub async fn sysctl(&self, settings: &BTreeMap<String, String>) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self.handle.sysctl(
+          settings.keys().cloned().collect(),
+          settings.values().cloned().collect(),
+          completion,
+        )
+      },
       "set sysctls in the guest",
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.stat(root:path:)`, which returns `path`'s metadata. The guest
   /// resolves `path` as if `root` were the root directory, and confines it
   /// there.
-  pub fn stat(&self, root: &str, path: &str) -> Result<containerization_os::Stat, Error> {
-    platform::outcome(self.handle.stat(root, path), format!("stat {path} in the guest")).map(|outcome| outcome.stat())
+  pub async fn stat(&self, root: &str, path: &str) -> Result<containerization_os::Stat, Error> {
+    platform::awaiting(
+      |completion| self.handle.stat(root, path, completion),
+      format!("stat {path} in the guest"),
+    )
+    .map(|outcome| outcome.stat())
+    .await
   }
 
   /// `Vminitd.enableRosetta()`.
-  pub fn enable_rosetta(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.enable_rosetta(), "enable Rosetta in the guest").map(drop)
+  pub async fn enable_rosetta(&self) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| self.handle.enable_rosetta(completion),
+      "enable Rosetta in the guest",
+    )
+    .map(drop)
+    .await
   }
 
   /// `Vminitd.relaySocket(port:configuration:)`.
-  pub fn relay_socket(&self, port: u32, configuration: &container::UnixSocketConfiguration) -> Result<(), Error> {
-    platform::outcome(
-      self
-        .handle
-        .relay_socket(port, configuration.handle.duplicate()),
+  pub async fn relay_socket(&self, port: u32, configuration: &container::UnixSocketConfiguration) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .relay_socket(port, configuration.handle.duplicate(), completion)
+      },
       format!("relay a socket over vsock port {port}"),
     )
     .map(drop)
+    .await
   }
 
   /// `Vminitd.stopSocketRelay(configuration:)`.
-  pub fn stop_socket_relay(&self, configuration: &container::UnixSocketConfiguration) -> Result<(), Error> {
-    platform::outcome(
-      self
-        .handle
-        .stop_socket_relay(configuration.handle.duplicate()),
+  pub async fn stop_socket_relay(&self, configuration: &container::UnixSocketConfiguration) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .stop_socket_relay(configuration.handle.duplicate(), completion)
+      },
       "stop a socket relay",
     )
     .map(drop)
+    .await
   }
 }
 

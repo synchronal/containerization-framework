@@ -61,8 +61,9 @@ final class CzLinuxPod: Sendable {
     id: RustStr,
     rootfs: RustMount,
     seed: RustPodContainerConfiguration,
-    configuration: RustConfigurePodContainer
-  ) -> CzOutcome {
+    configuration: RustConfigurePodContainer,
+    completion: RustCompletion
+  ) -> CzTask {
     let id = id.toString()
     let rootfs = Containerization.Mount(rootfs)
     let configure = configuring(
@@ -71,45 +72,47 @@ final class CzLinuxPod: Sendable {
       make: { try LinuxPod.ContainerConfiguration($0) }
     )
 
-    return .awaiting { try await self.pod.addContainer(id, rootfs: rootfs, configuration: configure) }
+    return .awaiting(completion) { try await self.pod.addContainer(id, rootfs: rootfs, configuration: configure) }
   }
 
-  func create() -> CzOutcome {
-    .awaiting { try await self.pod.create() }
+  func create(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.pod.create() }
   }
 
-  func startContainer(id: RustStr) -> CzOutcome {
+  func startContainer(id: RustStr, completion: RustCompletion) -> CzTask {
     let id = id.toString()
 
-    return .awaiting { try await self.pod.startContainer(id) }
+    return .awaiting(completion) { try await self.pod.startContainer(id) }
   }
 
-  func stopContainer(id: RustStr) -> CzOutcome {
+  func stopContainer(id: RustStr, completion: RustCompletion) -> CzTask {
     let id = id.toString()
 
-    return .awaiting { try await self.pod.stopContainer(id) }
+    return .awaiting(completion) { try await self.pod.stopContainer(id) }
   }
 
-  func stop() -> CzOutcome {
-    .awaiting { try await self.pod.stop() }
+  func stop(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.pod.stop() }
   }
 
-  func killContainer(id: RustStr, signal: Int32) -> CzOutcome {
+  func killContainer(id: RustStr, signal: Int32, completion: RustCompletion) -> CzTask {
     let id = id.toString()
 
-    return .awaiting { try await self.pod.killContainer(id, signal: Signal(rawValue: signal)) }
+    return .awaiting(completion) { try await self.pod.killContainer(id, signal: Signal(rawValue: signal)) }
   }
 
-  func waitContainer(id: RustStr, timeoutInSeconds: Int64?) -> CzOutcome {
+  func waitContainer(id: RustStr, timeoutInSeconds: Int64?, completion: RustCompletion) -> CzTask {
     let id = id.toString()
 
-    return .awaiting { try await self.pod.waitContainer(id, timeoutInSeconds: timeoutInSeconds) }
+    return .awaiting(completion) { try await self.pod.waitContainer(id, timeoutInSeconds: timeoutInSeconds) }
   }
 
-  func resizeContainer(id: RustStr, width: UInt16, height: UInt16) -> CzOutcome {
+  func resizeContainer(id: RustStr, width: UInt16, height: UInt16, completion: RustCompletion) -> CzTask {
     let id = id.toString()
 
-    return .awaiting { try await self.pod.resizeContainer(id, to: Terminal.Size(width: width, height: height)) }
+    return .awaiting(completion) {
+      try await self.pod.resizeContainer(id, to: Terminal.Size(width: width, height: height))
+    }
   }
 
   /// `seed` and `configuration` as in a container's `execWith`.
@@ -117,14 +120,15 @@ final class CzLinuxPod: Sendable {
     id: RustStr,
     processID: RustStr,
     seed: RustLinuxProcessConfiguration,
-    configuration: RustConfigureProcess
-  ) -> CzOutcome {
+    configuration: RustConfigureProcess,
+    completion: RustCompletion
+  ) -> CzTask {
     let id = id.toString()
     let processID = processID.toString()
     let output = Output()
     let configure = configured(seed, by: configuration, keeping: output)
 
-    return .awaiting {
+    return .awaiting(completion) {
       CzLinuxProcess(
         try await self.pod.execInContainer(id, processID: processID, configuration: configure),
         output: output
@@ -132,56 +136,67 @@ final class CzLinuxPod: Sendable {
     }
   }
 
-  func listContainers() -> RustVec<RustString> {
-    // Swift's `listContainers` doesn't throw, and `blocking` throws only
-    // `noOutcome`, which can't happen.
-    rustStrings(try! blocking { await self.pod.listContainers() })
+  /// The outcome holds a `[String]`.
+  func listContainers(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { await self.pod.listContainers() }
   }
 
-  func statistics(hasContainerIDs: Bool, containerIDs: RustVec<RustString>, categories: Int64) -> CzOutcome {
+  func statistics(
+    hasContainerIDs: Bool,
+    containerIDs: RustVec<RustString>,
+    categories: Int64,
+    completion: RustCompletion
+  ) -> CzTask {
     let containerIDs = hasContainerIDs ? strings(containerIDs) : nil
     let categories = StatCategory(rawValue: Int(categories))
 
-    return .awaiting { try await self.pod.statistics(containerIDs: containerIDs, categories: categories) }
+    return .awaiting(completion) {
+      try await self.pod.statistics(containerIDs: containerIDs, categories: categories)
+    }
   }
 
   /// The dialed handle doesn't close its descriptor, so Rust takes it.
-  func dialVsock(port: UInt32) -> CzOutcome {
-    .awaiting { try await self.pod.dialVsock(port: port).fileDescriptor }
+  func dialVsock(port: UInt32, completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.pod.dialVsock(port: port).fileDescriptor }
   }
 
   /// What `withVirtualMachineInstance` hands its closure, for Rust's closure
   /// to use.
-  func virtualMachineInstance() -> CzOutcome {
-    .awaiting { CzVirtualMachineInstance(try await self.pod.withVirtualMachineInstance { $0 }) }
+  func virtualMachineInstance(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { CzVirtualMachineInstance(try await self.pod.withVirtualMachineInstance { $0 }) }
   }
 
-  func filesystemOperation(id: RustStr, operation: FilesystemOperationKind, path: RustStr) -> CzOutcome {
+  func filesystemOperation(
+    id: RustStr,
+    operation: FilesystemOperationKind,
+    path: RustStr,
+    completion: RustCompletion
+  ) -> CzTask {
     let id = id.toString()
     let path = path.toString()
     let operation = FilesystemOperation(operation)
 
-    return .awaiting { try await self.pod.filesystemOperation(id, operation: operation, path: path) }
+    return .awaiting(completion) { try await self.pod.filesystemOperation(id, operation: operation, path: path) }
   }
 
-  func closeContainerStdin(id: RustStr) -> CzOutcome {
+  func closeContainerStdin(id: RustStr, completion: RustCompletion) -> CzTask {
     let id = id.toString()
 
-    return .awaiting { try await self.pod.closeContainerStdin(id) }
+    return .awaiting(completion) { try await self.pod.closeContainerStdin(id) }
   }
 
-  func relayUnixSocket(id: RustStr, socket: CzUnixSocketConfiguration) -> CzOutcome {
+  func relayUnixSocket(id: RustStr, socket: CzUnixSocketConfiguration, completion: RustCompletion) -> CzTask {
     let id = id.toString()
     let socket = socket.configuration
 
-    return .awaiting { try await self.pod.relayUnixSocket(id, socket: socket) }
+    return .awaiting(completion) { try await self.pod.relayUnixSocket(id, socket: socket) }
   }
 
-  func attachVolume(volume: RustPodVolume) -> CzOutcome {
-    CzOutcome {
+  func attachVolume(volume: RustPodVolume, completion: RustCompletion) -> CzTask {
+    .preparing(completion) {
       let volume = try LinuxPod.PodVolume(volume)
 
-      return try blocking { try await self.pod.attachVolume(volume) }
+      return { try await self.pod.attachVolume(volume) }
     }
   }
 }

@@ -19,8 +19,8 @@ final class CzAuthentication: Sendable {
     CzAuthentication(authentication)
   }
 
-  func token() -> CzOutcome {
-    .awaiting { try await self.authentication?.token() ?? "" }
+  func token(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.authentication?.token() ?? "" }
   }
 }
 

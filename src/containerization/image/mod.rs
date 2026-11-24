@@ -97,66 +97,75 @@ impl Image {
   }
 
   /// `Image.index()`.
-  pub fn index(&self) -> Result<containerization_oci::image::Index, Error> {
-    platform::outcome(self.handle.index(), format!("read the index of {}", self.reference()))
-      .map(|outcome| outcome.index())
+  pub async fn index(&self) -> Result<containerization_oci::image::Index, Error> {
+    platform::awaiting(
+      |completion| self.handle.index(completion),
+      format!("read the index of {}", self.reference()),
+    )
+    .map(|outcome| outcome.index())
+    .await
   }
 
   /// `Image.manifest(for:)`.
-  pub fn manifest(
+  pub async fn manifest(
     &self,
     for_platform: &containerization_oci::image::Platform,
   ) -> Result<containerization_oci::image::Manifest, Error> {
-    platform::outcome(
-      self.handle.manifest(for_platform.clone()),
+    platform::awaiting(
+      |completion| self.handle.manifest(for_platform.clone(), completion),
       format!("read the manifest of {} for {}", self.reference(), named(for_platform)),
     )
     .map(|outcome| outcome.manifest())
+    .await
   }
 
   /// `Image.descriptor(for:)`. Rust has no overloading, so the suffix names
   /// the argument label that tells it apart from [`Self::descriptor`].
-  pub fn descriptor_for(
+  pub async fn descriptor_for(
     &self,
     for_platform: &containerization_oci::image::Platform,
   ) -> Result<containerization_oci::image::Descriptor, Error> {
-    platform::outcome(
-      self.handle.descriptor_for(for_platform.clone()),
+    platform::awaiting(
+      |completion| self.handle.descriptor_for(for_platform.clone(), completion),
       format!("find the manifest of {} for {}", self.reference(), named(for_platform)),
     )
     .map(|outcome| outcome.descriptor())
+    .await
   }
 
   /// `Image.config(for:)`.
-  pub fn config(
+  pub async fn config(
     &self,
     for_platform: &containerization_oci::image::Platform,
   ) -> Result<containerization_oci::image::Image, Error> {
-    platform::outcome(
-      self.handle.config(for_platform.clone()),
+    platform::awaiting(
+      |completion| self.handle.config(for_platform.clone(), completion),
       format!("read the config of {} for {}", self.reference(), named(for_platform)),
     )
     .map(|outcome| outcome.oci_image())
+    .await
   }
 
   /// `Image.referencedDigests()`.
-  pub fn referenced_digests(&self) -> Result<Vec<String>, Error> {
-    platform::outcome(
-      self.handle.referenced_digests(),
+  pub async fn referenced_digests(&self) -> Result<Vec<String>, Error> {
+    platform::awaiting(
+      |completion| self.handle.referenced_digests(completion),
       format!("list what {} is made of", self.reference()),
     )
     .map(|outcome| outcome.strings())
+    .await
   }
 
   /// `Image.getContent(digest:)`.
-  pub fn get_content(&self, digest: &str) -> Result<containerization_oci::content::Content, Error> {
-    platform::outcome(
-      self.handle.get_content(digest),
+  pub async fn get_content(&self, digest: &str) -> Result<containerization_oci::content::Content, Error> {
+    platform::awaiting(
+      |completion| self.handle.get_content(digest, completion),
       format!("get {digest} from {}", self.reference()),
     )
     .map(|outcome| containerization_oci::content::Content {
       handle: outcome.content(),
     })
+    .await
   }
 }
 

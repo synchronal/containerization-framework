@@ -17,12 +17,14 @@
 //! in the group's module, as `Image` and `Image.Description` are in
 //! `containerization::image`.
 //!
-//! Swift's `async` methods block until they finish, and errors they throw are
-//! returned as [`Error`].
+//! Swift's `async` methods are `async fn`s, which any executor can `.await`
+//! and [`task::block_on`] waits for on the calling thread, as described in
+//! [`task`]. Errors they throw are returned as [`Error`].
 //!
 //! ```no_run
 //! use containerization_framework as cfw;
 //! use cfw::containerization as cz;
+//! use cfw::task::BlockOn;
 //! # fn main() -> Result<(), cfw::Error> {
 //! let store = cz::image::ImageStore::new("/path/to/store".as_ref())?;
 //! let kernel = cz::vm::Kernel::new("/path/to/vmlinux", cz::vm::SystemPlatform::LINUX_ARM);
@@ -31,24 +33,42 @@
 //!   cfw::versions::INIT_IMAGE,
 //!   &store,
 //!   Default::default(),
-//! )?;
-//! let image = store.get("docker.io/library/alpine:3", true)?;
+//! )
+//! .block_on()?;
+//! let image = store.get("docker.io/library/alpine:3", true).block_on()?;
 //! let options = cz::container::container_manager::CreateOptions {
 //!   networking: false,
 //!   ..Default::default()
 //! };
-//! let container = manager.create("demo", &image, options, |config| {
-//!   config.process.arguments = vec!["/bin/sleep".into(), "infinity".into()];
-//!   Ok(())
-//! })?;
-//! container.create()?;
-//! container.start()?;
-//! let process = container.exec("ls", cz::process::LinuxProcessConfiguration::new(&["/bin/ls", "/"]))?;
-//! process.start()?;
-//! let status = process.wait(None)?;
-//! process.delete()?;
-//! container.stop()?;
+//! let container = manager
+//!   .create("demo", &image, options, |config| {
+//!     config.process.arguments = vec!["/bin/sleep".into(), "infinity".into()];
+//!     Ok(())
+//!   })
+//!   .block_on()?;
+//! container.create().block_on()?;
+//! container.start().block_on()?;
+//! let process = container
+//!   .exec("ls", cz::process::LinuxProcessConfiguration::new(&["/bin/ls", "/"]))
+//!   .block_on()?;
+//! process.start().block_on()?;
+//! let status = process.wait(None).block_on()?;
+//! process.delete().block_on()?;
+//! container.stop().block_on()?;
 //! manager.delete("demo")?;
+//! # let _ = status;
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! The same calls can be awaited instead, on any executor:
+//!
+//! ```no_run
+//! # use containerization_framework as cfw;
+//! # async fn run(container: cfw::containerization::container::LinuxContainer) -> Result<(), cfw::Error> {
+//! container.create().await?;
+//! container.start().await?;
+//! let status = container.wait(None).await?;
 //! # let _ = status;
 //! # Ok(())
 //! # }
@@ -205,6 +225,7 @@ pub mod containerization_extras;
 pub mod containerization_io;
 pub mod containerization_oci;
 pub mod containerization_os;
+pub mod task;
 pub mod versions;
 
 mod error;

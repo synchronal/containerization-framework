@@ -2,7 +2,9 @@
 //! `KeychainHelper`.
 
 use super::CzOutcome;
+use super::CzTask;
 use crate::containerization_os;
+use crate::task::Completion;
 use std::convert::Infallible;
 
 taken!(
@@ -23,5 +25,5 @@ failing!(
 
 uninhabited!(CzAuthentication {
   fn duplicate() -> CzAuthentication;
-  fn token() -> CzOutcome;
+  fn token(Completion) -> CzTask;
 });

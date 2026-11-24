@@ -29,22 +29,42 @@ public final class CzOutcome: @unchecked Sendable {
   /// it from its type's file.
   let value: Any?
 
-  /// Runs `body`, keeping what it returns or the message of what it throws,
-  /// the code of a thrown `ContainerizationError`, and a thrown
-  /// `FileDescriptorOps.Error` or `VolumeSubpath.Error`.
-  init(_ body: () throws -> Any) {
+  /// Keeps `value`, or the message of `thrown`, the code of a thrown
+  /// `ContainerizationError`, and a thrown `FileDescriptorOps.Error` or
+  /// `VolumeSubpath.Error`.
+  private init(value: Any?, thrown: (any Error)?) {
+    self.value = value
+    failure = thrown.map { "\($0)" }
+    failureCode = thrown.flatMap { $0 as? ContainerizationError }?.code.description
+    fdOpsFailure = thrown.flatMap { $0 as? FileDescriptorOps.Error }
+    volumeSubpathFailure = thrown.flatMap { $0 as? VolumeSubpath.Error }
+  }
+
+  /// Runs `body`, keeping what it returns or what it throws.
+  convenience init(_ body: () throws -> Any) {
+    let value: Any?
+    let thrown: (any Error)?
     do {
       value = try body()
-      failure = nil
-      failureCode = nil
-      fdOpsFailure = nil
-      volumeSubpathFailure = nil
+      thrown = nil
     } catch {
       value = nil
-      failure = "\(error)"
-      failureCode = (error as? ContainerizationError)?.code.description
-      fdOpsFailure = error as? FileDescriptorOps.Error
-      volumeSubpathFailure = error as? VolumeSubpath.Error
+      thrown = error
+    }
+    self.init(value: value, thrown: thrown)
+  }
+
+  /// An outcome holding what `thrown` says.
+  convenience init(thrown: any Error) {
+    self.init(value: nil, thrown: thrown)
+  }
+
+  /// Runs an async `body`, keeping what it returns or what it throws.
+  static func awaited<T>(_ body: () async throws -> T) async -> CzOutcome {
+    do {
+      return CzOutcome(value: try await body(), thrown: nil)
+    } catch {
+      return CzOutcome(value: nil, thrown: error)
     }
   }
 
@@ -53,13 +73,6 @@ public final class CzOutcome: @unchecked Sendable {
   /// could bind to its `Any?`.)
   static func holding(_ part: Any?) -> CzOutcome {
     CzOutcome { absent(part) }
-  }
-
-  /// An outcome holding what an async `body` returns, or the message of what
-  /// it throws, waiting for it through `blocking`. A wrapper's `body` may
-  /// capture `self`, because each wrapper is a `Sendable` final class.
-  static func awaiting<T>(_ body: @escaping @Sendable () async throws -> T) -> CzOutcome {
-    CzOutcome { try blocking(body) }
   }
 
   func error() -> String? {

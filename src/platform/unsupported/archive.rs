@@ -2,6 +2,7 @@
 //! and entries.
 
 use super::CzOutcome;
+use super::CzTask;
 use crate::containerization::image;
 use crate::containerization_archive;
 use std::convert::Infallible;
@@ -39,8 +40,9 @@ pub(crate) fn cz_archive_reader_with_file_handle(_format: &str, _filter: &str, f
   CzOutcome
 }
 
+failing_tasks!(cz_ext4_unpack_archive(image::EXT4Unpacker, &str, &str, &str));
+
 failing!(
-  cz_ext4_unpack_archive(image::EXT4Unpacker, &str, &str, &str),
   cz_xattr_format_description(&str),
   cz_write_entry_new(),
   cz_archive_writer_new(containerization_archive::ArchiveWriterConfiguration),

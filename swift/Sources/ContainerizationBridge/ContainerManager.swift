@@ -43,18 +43,19 @@ extension CzImageStore {
     network: CzNetwork,
     rosetta: Bool,
     nestedVirtualization: Bool,
-    snapshots: CzSnapshots
-  ) -> CzOutcome {
+    snapshots: CzSnapshots,
+    completion: RustCompletion
+  ) -> CzTask {
     let reference = initfsReference.toString()
     let network = network.network
     let snapshots = snapshots.snapshots
     let store = store
 
-    return CzOutcome {
+    return .preparing(completion) {
       let kernel = try Kernel(kernel)
 
-      return CzContainerManager(
-        try blocking {
+      return {
+        CzContainerManager(
           try await ContainerManager(
             kernel: kernel,
             initfsReference: reference,
@@ -64,8 +65,8 @@ extension CzImageStore {
             nestedVirtualization: nestedVirtualization,
             snapshots: snapshots
           )
-        }
-      )
+        )
+      }
     }
   }
 }
@@ -107,18 +108,19 @@ func containerManagerAtRoot(
   network: CzNetwork,
   rosetta: Bool,
   nestedVirtualization: Bool,
-  snapshots: CzSnapshots
-) -> CzOutcome {
+  snapshots: CzSnapshots,
+  completion: RustCompletion
+) -> CzTask {
   let reference = initfsReference.toString()
   let root = root.map { URL(filePath: $0.toString()) }
   let network = network.network
   let snapshots = snapshots.snapshots
 
-  return CzOutcome {
+  return .preparing(completion) {
     let kernel = try Kernel(kernel)
 
-    return CzContainerManager(
-      try blocking {
+    return {
+      CzContainerManager(
         try await ContainerManager(
           kernel: kernel,
           initfsReference: reference,
@@ -128,8 +130,8 @@ func containerManagerAtRoot(
           nestedVirtualization: nestedVirtualization,
           snapshots: snapshots
         )
-      }
-    )
+      )
+    }
   }
 }
 
@@ -182,7 +184,8 @@ private struct Creation: Sendable {
 }
 
 /// Unchecked: `create`, `releaseNetwork` and `delete` mutate `manager`, and
-/// Rust's `&mut self` lets only one run at a time.
+/// Rust's `&mut self` lets only one run at a time. A `create` future holds
+/// that borrow until Swift returns, even when Rust drops it early.
 final class CzContainerManager: @unchecked Sendable {
   var manager: ContainerManager
 
@@ -207,13 +210,14 @@ final class CzContainerManager: @unchecked Sendable {
     options: RustCreateOptions,
     progress: RustProgressHandler,
     seed: RustLinuxContainerConfiguration,
-    configuration: RustConfigure
-  ) -> CzOutcome {
+    configuration: RustConfigure,
+    completion: RustCompletion
+  ) -> CzTask {
     let id = id.toString()
     let reference = reference.toString()
     let creation = Creation(options, progress, seed, configuration)
 
-    return .awaiting {
+    return .awaiting(completion) {
       CzLinuxContainer(
         try await self.manager.create(
           id,
@@ -241,13 +245,14 @@ final class CzContainerManager: @unchecked Sendable {
     options: RustCreateOptions,
     progress: RustProgressHandler,
     seed: RustLinuxContainerConfiguration,
-    configuration: RustConfigure
-  ) -> CzOutcome {
+    configuration: RustConfigure,
+    completion: RustCompletion
+  ) -> CzTask {
     let id = id.toString()
     let image = image.image
     let creation = Creation(options, progress, seed, configuration)
 
-    return .awaiting {
+    return .awaiting(completion) {
       CzLinuxContainer(
         try await self.manager.create(
           id,
@@ -272,8 +277,9 @@ final class CzContainerManager: @unchecked Sendable {
     rootfs: RustMount,
     options: RustRootfsCreateOptions,
     seed: RustLinuxContainerConfiguration,
-    configuration: RustConfigure
-  ) -> CzOutcome {
+    configuration: RustConfigure,
+    completion: RustCompletion
+  ) -> CzTask {
     let id = id.toString()
     let image = image.image
     let rootfs = Containerization.Mount(rootfs)
@@ -282,7 +288,7 @@ final class CzContainerManager: @unchecked Sendable {
     let vm = VMResources(options.vmCpus(), options.vmMemoryInBytes())
     let configure = configuredContainer(seed, by: configuration)
 
-    return .awaiting {
+    return .awaiting(completion) {
       CzLinuxContainer(
         try await self.manager.create(
           id,

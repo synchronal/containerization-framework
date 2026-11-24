@@ -215,7 +215,15 @@ final class CzExt4Formatter: @unchecked Sendable {
     CzOutcome { try formatter.close() }
   }
 
-  func unpack(source: RustStr, format: RustStr, compression: RustStr, progress: RustProgressHandler) -> CzOutcome {
+  /// Rust's future borrows the formatter until Swift returns, so only the
+  /// task below uses it meanwhile.
+  func unpack(
+    source: RustStr,
+    format: RustStr,
+    compression: RustStr,
+    progress: RustProgressHandler,
+    completion: RustCompletion
+  ) -> CzTask {
     // Not `Sendable`, but a class only the task below uses.
     nonisolated(unsafe) let formatter = formatter
     let source = URL(filePath: source.toString())
@@ -223,22 +231,25 @@ final class CzExt4Formatter: @unchecked Sendable {
     let compression = compression.toString()
     let progress = progressHandler(progress)
 
-    return CzOutcome {
+    return .preparing(completion) {
       let format = try archiveFormat(format)
       let filter = try archiveFilter(compression)
-      return try blocking {
+
+      return {
         try await formatter.unpack(source: source, format: format, compression: filter, progress: progress)
       }
     }
   }
 
-  func unpackReader(reader: CzArchiveReader, progress: RustProgressHandler) -> CzOutcome {
+  /// Rust's future borrows the formatter and the reader until Swift returns,
+  /// as `unpack`'s does.
+  func unpackReader(reader: CzArchiveReader, progress: RustProgressHandler, completion: RustCompletion) -> CzTask {
     // Not `Sendable`, but classes only the task below uses.
     nonisolated(unsafe) let formatter = formatter
     nonisolated(unsafe) let reader = reader.reader
     let progress = progressHandler(progress)
 
-    return CzOutcome { try blocking { try await formatter.unpack(reader: reader, progress: progress) } }
+    return .awaiting(completion) { try await formatter.unpack(reader: reader, progress: progress) }
   }
 }
 
@@ -283,8 +294,9 @@ func unpackExt4(
   image: CzImage,
   platform: RustPlatform,
   at: RustStr,
-  progress: RustProgressHandler
-) -> CzOutcome {
+  progress: RustProgressHandler,
+  completion: RustCompletion
+) -> CzTask {
   // Not `Sendable`, but a value only the task below uses.
   nonisolated(unsafe) let unpacker = EXT4Unpacker(unpacker)
   let image = image.image
@@ -292,7 +304,7 @@ func unpackExt4(
   let at = URL(filePath: at.toString())
   let progress = progressHandler(progress)
 
-  return .awaiting { try await unpacker.unpack(image, for: platform, at: at, progress: progress) }
+  return .awaiting(completion) { try await unpacker.unpack(image, for: platform, at: at, progress: progress) }
 }
 
 // For unit tests that compare Rust's copies with Swift's values.

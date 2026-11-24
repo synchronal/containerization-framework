@@ -2,8 +2,10 @@
 
 use super::CzAuthentication;
 use super::CzOutcome;
+use super::CzTask;
 use crate::containerization_oci;
 use crate::platform;
+use crate::task::Completion;
 use std::convert::Infallible;
 
 taken!(registry_client -> CzRegistryClient);
@@ -26,11 +28,11 @@ failing!(
 );
 
 uninhabited!(CzRegistryClient {
-  fn ping() -> CzOutcome;
-  fn resolve(&str, &str) -> CzOutcome;
-  fn fetch_data(&str, containerization_oci::image::Descriptor) -> CzOutcome;
-  fn fetch_blob(&str, containerization_oci::image::Descriptor, &str, platform::Progress) -> CzOutcome;
-  fn catalog(Option<String>, isize) -> CzOutcome;
-  fn tags(&str, isize) -> CzOutcome;
-  fn referrers(&str, &str, Option<String>) -> CzOutcome;
+  fn ping(Completion) -> CzTask;
+  fn resolve(&str, &str, Completion) -> CzTask;
+  fn fetch_data(&str, containerization_oci::image::Descriptor, Completion) -> CzTask;
+  fn fetch_blob(&str, containerization_oci::image::Descriptor, &str, platform::Progress, Completion) -> CzTask;
+  fn catalog(Option<String>, isize, Completion) -> CzTask;
+  fn tags(&str, isize, Completion) -> CzTask;
+  fn referrers(&str, &str, Option<String>, Completion) -> CzTask;
 });

@@ -2,10 +2,12 @@
 //! `VZVirtualMachineInstance` and `VsockListener`.
 
 use super::CzOutcome;
+use super::CzTask;
 use super::InstanceState;
 use super::VirtiofsLayoutKind;
 use crate::containerization::container;
 use crate::containerization::vm;
+use crate::task::Completion;
 use std::convert::Infallible;
 
 taken!(
@@ -16,10 +18,9 @@ taken!(
 
 handles!(CzVirtualMachineManager, CzVirtualMachineInstance, CzVsockListener);
 
-failing!(
-  cz_virtual_machine_manager_new(vm::Kernel, container::Mount, bool, bool),
-  cz_install_rosetta(),
-);
+failing!(cz_virtual_machine_manager_new(vm::Kernel, container::Mount, bool, bool));
+
+failing_tasks!(cz_install_rosetta());
 
 uninhabited!(CzVirtualMachineManager {
   fn duplicate() -> CzVirtualMachineManager;
@@ -30,17 +31,17 @@ uninhabited!(CzVirtualMachineInstance {
   fn state() -> InstanceState;
   fn mounts() -> CzOutcome;
   fn virtiofs_layout() -> VirtiofsLayoutKind;
-  fn start() -> CzOutcome;
-  fn stop() -> CzOutcome;
-  fn pause() -> CzOutcome;
-  fn resume() -> CzOutcome;
-  fn dial(u32) -> CzOutcome;
+  fn start(Completion) -> CzTask;
+  fn stop(Completion) -> CzTask;
+  fn pause(Completion) -> CzTask;
+  fn resume(Completion) -> CzTask;
+  fn dial(u32, Completion) -> CzTask;
   fn listen(u32) -> CzOutcome;
-  fn hotplug(container::Mount, &str) -> CzOutcome;
+  fn hotplug(container::Mount, &str, Completion) -> CzTask;
   fn register_mounts(&str, vm::AttachedFilesystem, Vec<container::Mount>) -> CzOutcome;
-  fn release_hotplug(&str) -> CzOutcome;
-  fn hotplug_virtio_fs(Vec<container::Mount>, &str) -> CzOutcome;
-  fn release_virtio_fs(&str) -> CzOutcome;
+  fn release_hotplug(&str, Completion) -> CzTask;
+  fn hotplug_virtio_fs(Vec<container::Mount>, &str, Completion) -> CzTask;
+  fn release_virtio_fs(&str, Completion) -> CzTask;
 });
 
 uninhabited!(CzVsockListener {

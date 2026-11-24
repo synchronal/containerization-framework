@@ -12,6 +12,14 @@ impl CzOutcome {
   }
 }
 
+/// The task of an async call, which has always failed by the time Rust holds
+/// it.
+pub(crate) struct CzTask;
+
+impl CzTask {
+  pub(crate) fn cancel(&self) {}
+}
+
 taken!(
   is_some -> bool,
   len -> usize,

@@ -8,6 +8,7 @@
 
 mod support;
 
+use cfw::task::BlockOn;
 use containerization_framework as cfw;
 
 /// [`support::store::IMAGE`]'s repository and tag.
@@ -20,13 +21,21 @@ fn resolves_and_fetches_an_index() {
     .expect("a client for the suite's registry");
   let directory = tempfile::tempdir().expect("a temporary directory");
 
-  client.ping().expect("the registry should answer");
-  let descriptor = client.resolve(NAME, TAG).expect("the tag should resolve");
+  client
+    .ping()
+    .block_on()
+    .expect("the registry should answer");
+  let descriptor = client
+    .resolve(NAME, TAG)
+    .block_on()
+    .expect("the tag should resolve");
   let data = client
     .fetch_data(NAME, &descriptor)
+    .block_on()
     .expect("the index should fetch");
   let (size, digest) = client
     .fetch_blob(NAME, &descriptor, &directory.path().join("index"), None)
+    .block_on()
     .expect("the index should fetch into a file");
 
   assert_eq!(data.len() as i64, descriptor.size);
@@ -45,6 +54,7 @@ fn resolves_and_fetches_an_index() {
   );
   client
     .referrers(NAME, &descriptor.digest, None)
+    .block_on()
     .expect("the referrers, or none");
 }
 
@@ -59,7 +69,7 @@ fn makes_a_client_for_a_host() {
   )
   .expect("a client for the host");
 
-  assert!(client.resolve(NAME, TAG).is_ok());
+  assert!(client.resolve(NAME, TAG).block_on().is_ok());
 }
 
 #[test]
@@ -72,11 +82,13 @@ fn lists_a_repositorys_tags() {
       NAME,
       cfw::containerization_oci::client::RegistryClient::DEFAULT_MAX_LIST_ENTRIES,
     )
+    .block_on()
     .expect("the tags should list");
   assert!(tags.iter().any(|tag| tag == TAG), "{TAG} should be listed: {tags:?}");
 
   let error = client
     .tags(NAME, 1)
+    .block_on()
     .expect_err("more tags than the limit should fail");
   assert!(error.to_string().contains("exceeded 1 entries"), "{error}");
 }
@@ -97,13 +109,13 @@ fn makes_a_basic_token() {
   let auth = cfw::containerization_oci::client::Authentication::basic("user", "password").expect("an authentication");
 
   assert_eq!(
-    auth.token().expect("a token"),
+    auth.token().block_on().expect("a token"),
     "Basic dXNlcjpwYXNzd29yZA==",
     "base64 of `user:password`"
   );
   assert_eq!(
-    auth.clone().token().expect("a copy's token"),
-    auth.token().expect("a token")
+    auth.clone().token().block_on().expect("a copy's token"),
+    auth.token().block_on().expect("a token")
   );
 }
 
@@ -127,6 +139,7 @@ fn saves_looks_up_lists_and_deletes_credentials() {
     looked_up
       .expect("the saved credentials")
       .token()
+      .block_on()
       .expect("a token"),
     "Basic dXNlcjpwYXNzd29yZA=="
   );

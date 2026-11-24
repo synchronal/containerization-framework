@@ -29,7 +29,7 @@ impl EXT4Unpacker {
 
   /// `EXT4Unpacker.unpack(_:for:at:progress:)`. Swift's `progress` defaults
   /// to `nil`.
-  pub fn unpack(
+  pub async fn unpack(
     &self,
     image: &Image,
     platform: &containerization_oci::image::Platform,
@@ -38,31 +38,40 @@ impl EXT4Unpacker {
   ) -> Result<container::Mount, Error> {
     let path = platform::path(at)?;
 
-    platform::outcome(
-      platform::progressing(progress, |progress| {
-        ffi::cz_ext4_unpack(*self, image.handle.duplicate(), platform.clone(), path, progress)
-      }),
-      format!("unpack {} to {}", image.reference(), at.display()),
-    )
+    platform::progressing(progress, |progress| {
+      platform::awaiting(
+        |completion| {
+          ffi::cz_ext4_unpack(
+            *self,
+            image.handle.duplicate(),
+            platform.clone(),
+            path,
+            progress,
+            completion,
+          )
+        },
+        format!("unpack {} to {}", image.reference(), at.display()),
+      )
+    })
     .map(|outcome| outcome.mount())
+    .await
   }
 
   /// `EXT4Unpacker.unpack(archive:compression:at:)`.
-  pub fn unpack_archive(
+  pub async fn unpack_archive(
     &self,
     archive: &Path,
     compression: containerization_archive::Filter,
     at: &Path,
   ) -> Result<(), Error> {
-    platform::outcome(
-      ffi::cz_ext4_unpack_archive(
-        *self,
-        platform::path(archive)?,
-        compression.raw_value(),
-        platform::path(at)?,
-      ),
+    let archive_path = platform::path(archive)?;
+    let at_path = platform::path(at)?;
+
+    platform::awaiting(
+      |completion| ffi::cz_ext4_unpack_archive(*self, archive_path, compression.raw_value(), at_path, completion),
       format!("unpack {} to {}", archive.display(), at.display()),
     )
     .map(drop)
+    .await
   }
 }

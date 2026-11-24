@@ -54,56 +54,61 @@ final class CzRegistryClient: Sendable {
     self.client = client
   }
 
-  func ping() -> CzOutcome {
-    .awaiting { try await self.client.ping() }
+  func ping(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.client.ping() }
   }
 
-  func resolve(name: RustStr, tag: RustStr) -> CzOutcome {
+  func resolve(name: RustStr, tag: RustStr, completion: RustCompletion) -> CzTask {
     let name = name.toString()
     let tag = tag.toString()
 
-    return .awaiting { try await self.client.resolve(name: name, tag: tag) }
+    return .awaiting(completion) { try await self.client.resolve(name: name, tag: tag) }
   }
 
-  func fetchData(name: RustStr, descriptor: RustDescriptor) -> CzOutcome {
+  func fetchData(name: RustStr, descriptor: RustDescriptor, completion: RustCompletion) -> CzTask {
     let name = name.toString()
     let descriptor = Descriptor(descriptor)
 
-    return .awaiting { try await self.client.fetchData(name: name, descriptor: descriptor) }
+    return .awaiting(completion) { try await self.client.fetchData(name: name, descriptor: descriptor) }
   }
 
-  func fetchBlob(name: RustStr, descriptor: RustDescriptor, into: RustStr, progress: RustProgressHandler) -> CzOutcome {
+  func fetchBlob(
+    name: RustStr,
+    descriptor: RustDescriptor,
+    into: RustStr,
+    progress: RustProgressHandler,
+    completion: RustCompletion
+  ) -> CzTask {
     let name = name.toString()
     let descriptor = Descriptor(descriptor)
     let file = URL(filePath: into.toString())
     let progress = progressHandler(progress)
-    let client = client
 
-    return CzOutcome {
-      Written(
-        try blocking { try await client.fetchBlob(name: name, descriptor: descriptor, into: file, progress: progress) }
-      )
+    return .awaiting(completion) {
+      Written(try await self.client.fetchBlob(name: name, descriptor: descriptor, into: file, progress: progress))
     }
   }
 
-  func catalog(prefix: RustString?, maxEntries: Int) -> CzOutcome {
+  func catalog(prefix: RustString?, maxEntries: Int, completion: RustCompletion) -> CzTask {
     let prefix = prefix?.toString()
 
-    return .awaiting { try await self.client.catalog(prefix: prefix, maxEntries: maxEntries) }
+    return .awaiting(completion) { try await self.client.catalog(prefix: prefix, maxEntries: maxEntries) }
   }
 
-  func tags(name: RustStr, maxEntries: Int) -> CzOutcome {
+  func tags(name: RustStr, maxEntries: Int, completion: RustCompletion) -> CzTask {
     let name = name.toString()
 
-    return .awaiting { try await self.client.tags(name: name, maxEntries: maxEntries) }
+    return .awaiting(completion) { try await self.client.tags(name: name, maxEntries: maxEntries) }
   }
 
-  func referrers(name: RustStr, digest: RustStr, artifactType: RustString?) -> CzOutcome {
+  func referrers(name: RustStr, digest: RustStr, artifactType: RustString?, completion: RustCompletion) -> CzTask {
     let name = name.toString()
     let digest = digest.toString()
     let artifactType = artifactType?.toString()
 
-    return .awaiting { try await self.client.referrers(name: name, digest: digest, artifactType: artifactType) }
+    return .awaiting(completion) {
+      try await self.client.referrers(name: name, digest: digest, artifactType: artifactType)
+    }
   }
 }
 

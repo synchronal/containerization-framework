@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Every method that binds a Swift `async` method is an `async fn`. Swift runs
+  the call on its own threads and wakes the future when it finishes, so the
+  crate can work with any async runtime. `task::block_on`, or the `block_on`
+  added to every future, waits on the calling thread, as these methods used to.
+  - Futures returned by this crate wait to call Swift until the first poll.
+    Swift duplicates a process configuration's descriptors at that point.
+  - Dropping a future after its first poll and before it finishes cancels
+    Swift's call.
+  - The futures of `ContainerManager::create`, `create_with_reference` and
+    `create_with_rootfs`, and of `ext4::Formatter::unpack` and
+    `unpack_reader`, borrow what Swift's call uses, so dropping one after its
+    first poll also blocks until that call returns.
+
+### Breaking changes
+
+- Every method that binds a Swift `async` method is an `async fn`. Await it,
+  or import `task::BlockOn` and call `.block_on()` on it to keep the old
+  behavior. `LinuxPod::list_containers`, whose Swift method is async but
+  doesn't throw, is now an `async fn` that returns a `Result`.
+- A future that is never polled never calls Swift, so
+  `let _ = container.stop();` no longer stops the container. Write
+  `let _ = container.stop().block_on();` instead.
+
 ## v0.13.0
 
 - Update Containerization to 0.57.0. Use the matching init image,

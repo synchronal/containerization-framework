@@ -43,34 +43,36 @@ final class CzImageStore: Sendable {
     store.path.path(percentEncoded: false)
   }
 
-  func get(reference: RustStr, pull: Bool) -> CzOutcome {
+  func get(reference: RustStr, pull: Bool, completion: RustCompletion) -> CzTask {
     let reference = reference.toString()
 
-    return .awaiting { CzImage(try await self.store.get(reference: reference, pull: pull)) }
+    return .awaiting(completion) { CzImage(try await self.store.get(reference: reference, pull: pull)) }
   }
 
   /// Holds a `CzImage`, or `Absent` for `nil`.
-  func getOrNil(reference: RustStr) -> CzOutcome {
+  func getOrNil(reference: RustStr, completion: RustCompletion) -> CzTask {
     let reference = reference.toString()
 
-    return .awaiting { absent(try await self.store.getOrNil(reference: reference).map(CzImage.init)) }
+    return .awaiting(completion) { absent(try await self.store.getOrNil(reference: reference).map(CzImage.init)) }
   }
 
-  func list() -> CzOutcome {
-    .awaiting { CzImages(try await self.store.list()) }
+  func list(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { CzImages(try await self.store.list()) }
   }
 
-  func delete(reference: RustStr, performCleanup: Bool) -> CzOutcome {
+  func delete(reference: RustStr, performCleanup: Bool, completion: RustCompletion) -> CzTask {
     let reference = reference.toString()
 
-    return .awaiting { try await self.store.delete(reference: reference, performCleanup: performCleanup) }
+    return .awaiting(completion) {
+      try await self.store.delete(reference: reference, performCleanup: performCleanup)
+    }
   }
 
-  func tag(existing: RustStr, new: RustStr) -> CzOutcome {
+  func tag(existing: RustStr, new: RustStr, completion: RustCompletion) -> CzTask {
     let existing = existing.toString()
     let new = new.toString()
 
-    return .awaiting { CzImage(try await self.store.tag(existing: existing, new: new)) }
+    return .awaiting(completion) { CzImage(try await self.store.tag(existing: existing, new: new)) }
   }
 
   func pull(
@@ -80,18 +82,20 @@ final class CzImageStore: Sendable {
     insecure: Bool,
     auth: CzAuthentication,
     progress: RustProgressHandler,
-    maxConcurrentDownloads: UInt
-  ) -> CzOutcome {
+    maxConcurrentDownloads: UInt,
+    completion: RustCompletion
+  ) -> CzTask {
     let reference = reference.toString()
     let platform = hasPlatform ? Platform(platform) : nil
     let auth = auth.authentication
     let progress = progressHandler(progress)
     let store = store
 
-    return CzOutcome {
+    return .preparing(completion) {
       let maxConcurrentDownloads = try int(maxConcurrentDownloads, "maximum concurrent downloads")
-      return CzImage(
-        try blocking {
+
+      return {
+        CzImage(
           try await store.pull(
             reference: reference,
             platform: platform,
@@ -100,16 +104,19 @@ final class CzImageStore: Sendable {
             progress: progress,
             maxConcurrentDownloads: maxConcurrentDownloads
           )
-        })
+        )
+      }
     }
   }
 
   /// Holds a `[Platform]`.
-  func platforms(reference: RustStr, insecure: Bool, auth: CzAuthentication) -> CzOutcome {
+  func platforms(reference: RustStr, insecure: Bool, auth: CzAuthentication, completion: RustCompletion) -> CzTask {
     let reference = reference.toString()
     let auth = auth.authentication
 
-    return .awaiting { try await self.store.platforms(reference: reference, insecure: insecure, auth: auth) }
+    return .awaiting(completion) {
+      try await self.store.platforms(reference: reference, insecure: insecure, auth: auth)
+    }
   }
 
   func push(
@@ -118,14 +125,15 @@ final class CzImageStore: Sendable {
     platform: RustPlatform,
     insecure: Bool,
     auth: CzAuthentication,
-    progress: RustProgressHandler
-  ) -> CzOutcome {
+    progress: RustProgressHandler,
+    completion: RustCompletion
+  ) -> CzTask {
     let reference = reference.toString()
     let platform = hasPlatform ? Platform(platform) : nil
     let auth = auth.authentication
     let progress = progressHandler(progress)
 
-    return .awaiting {
+    return .awaiting(completion) {
       try await self.store.push(
         reference: reference, platform: platform, insecure: insecure, auth: auth, progress: progress)
     }
@@ -138,17 +146,19 @@ final class CzImageStore: Sendable {
     insecure: Bool,
     auth: CzAuthentication,
     maxConcurrentUploads: UInt,
-    progress: RustProgressHandler
-  ) -> CzOutcome {
+    progress: RustProgressHandler,
+    completion: RustCompletion
+  ) -> CzTask {
     let references = strings(references)
     let platform = hasPlatform ? Platform(platform) : nil
     let auth = auth.authentication
     let progress = progressHandler(progress)
     let store = store
 
-    return CzOutcome {
+    return .preparing(completion) {
       let maxConcurrentUploads = try int(maxConcurrentUploads, "maximum concurrent uploads")
-      return try blocking {
+
+      return {
         try await store.push(
           references: references,
           platform: platform,
@@ -161,50 +171,59 @@ final class CzImageStore: Sendable {
     }
   }
 
-  func getInitImage(reference: RustStr, auth: CzAuthentication, progress: RustProgressHandler) -> CzOutcome {
+  func getInitImage(
+    reference: RustStr,
+    auth: CzAuthentication,
+    progress: RustProgressHandler,
+    completion: RustCompletion
+  ) -> CzTask {
     let reference = reference.toString()
     let auth = auth.authentication
     let progress = progressHandler(progress)
 
-    return .awaiting {
+    return .awaiting(completion) {
       CzInitImage(try await self.store.getInitImage(reference: reference, auth: auth, progress: progress))
     }
   }
 
-  func save(references: RustVec<RustString>, out: RustStr, hasPlatform: Bool, platform: RustPlatform) -> CzOutcome {
+  func save(
+    references: RustVec<RustString>,
+    out: RustStr,
+    hasPlatform: Bool,
+    platform: RustPlatform,
+    completion: RustCompletion
+  ) -> CzTask {
     let references = strings(references)
     let out = URL(filePath: out.toString())
     let platform = hasPlatform ? Platform(platform) : nil
 
-    return .awaiting { try await self.store.save(references: references, out: out, platform: platform) }
+    return .awaiting(completion) { try await self.store.save(references: references, out: out, platform: platform) }
   }
 
-  func cleanUpOrphanedBlobs() -> CzOutcome {
-    let store = store
-
-    return CzOutcome {
+  func cleanUpOrphanedBlobs(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) {
       // Rebuilt without its labels, as the exact `([String], UInt64)` of a
       // content store's delete, which `strings` and `number` cast to.
-      let (deleted, freed) = try blocking { try await store.cleanUpOrphanedBlobs() }
+      let (deleted, freed) = try await self.store.cleanUpOrphanedBlobs()
       return (deleted, freed)
     }
   }
 
-  func calculateOrphanedBlobsSize() -> CzOutcome {
-    .awaiting { try await self.store.calculateOrphanedBlobsSize() }
+  func calculateOrphanedBlobsSize(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.store.calculateOrphanedBlobsSize() }
   }
 
-  func create(description: RustImageDescription) -> CzOutcome {
+  func create(description: RustImageDescription, completion: RustCompletion) -> CzTask {
     let description = Image.Description(description)
 
-    return .awaiting { CzImage(try await self.store.create(description: description)) }
+    return .awaiting(completion) { CzImage(try await self.store.create(description: description)) }
   }
 
-  func load(from: RustStr, progress: RustProgressHandler) -> CzOutcome {
+  func load(from: RustStr, progress: RustProgressHandler, completion: RustCompletion) -> CzTask {
     let directory = URL(filePath: from.toString())
     let progress = progressHandler(progress)
 
-    return .awaiting { CzImages(try await self.store.load(from: directory, progress: progress)) }
+    return .awaiting(completion) { CzImages(try await self.store.load(from: directory, progress: progress)) }
   }
 
   func createInitImage(
@@ -213,15 +232,16 @@ final class CzImageStore: Sendable {
     platform: RustPlatform,
     labelKeys: RustVec<RustString>,
     labelValues: RustVec<RustString>,
-    contentStore: CzLocalContentStore
-  ) -> CzOutcome {
+    contentStore: CzLocalContentStore,
+    completion: RustCompletion
+  ) -> CzTask {
     let reference = reference.toString()
     let rootfs = URL(filePath: rootfs.toString())
     let platform = Platform(platform)
     let labels = dictionary(labelKeys, labelValues)
     let contentStore = contentStore.store
 
-    return .awaiting {
+    return .awaiting(completion) {
       CzInitImage(
         try await InitImage.create(
           reference: reference,
@@ -240,18 +260,19 @@ final class CzImageStore: Sendable {
     binaries: RustVec<RustKernel>,
     labelKeys: RustVec<RustString>,
     labelValues: RustVec<RustString>,
-    contentStore: CzLocalContentStore
-  ) -> CzOutcome {
+    contentStore: CzLocalContentStore,
+    completion: RustCompletion
+  ) -> CzTask {
     let reference = reference.toString()
     let labels = dictionary(labelKeys, labelValues)
     let contentStore = contentStore.store
     let store = store
 
-    return CzOutcome {
+    return .preparing(completion) {
       let binaries = try binaries.map { try Kernel($0) }
 
-      return CzKernelImage(
-        try blocking {
+      return {
+        CzKernelImage(
           try await KernelImage.create(
             reference: reference,
             binaries: binaries,
@@ -259,7 +280,8 @@ final class CzImageStore: Sendable {
             imageStore: store,
             contentStore: contentStore
           )
-        })
+        )
+      }
     }
   }
 }
@@ -310,36 +332,36 @@ final class CzImage: Sendable {
     CzOutcome.holding(image.descriptor)
   }
 
-  func index() -> CzOutcome {
-    .awaiting { try await self.image.index() }
+  func index(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.image.index() }
   }
 
-  func manifest(platform: RustPlatform) -> CzOutcome {
+  func manifest(platform: RustPlatform, completion: RustCompletion) -> CzTask {
     let platform = Platform(platform)
 
-    return .awaiting { try await self.image.manifest(for: platform) }
+    return .awaiting(completion) { try await self.image.manifest(for: platform) }
   }
 
-  func descriptorFor(platform: RustPlatform) -> CzOutcome {
+  func descriptorFor(platform: RustPlatform, completion: RustCompletion) -> CzTask {
     let platform = Platform(platform)
 
-    return .awaiting { try await self.image.descriptor(for: platform) }
+    return .awaiting(completion) { try await self.image.descriptor(for: platform) }
   }
 
-  func config(platform: RustPlatform) -> CzOutcome {
+  func config(platform: RustPlatform, completion: RustCompletion) -> CzTask {
     let platform = Platform(platform)
 
-    return .awaiting { try await self.image.config(for: platform) }
+    return .awaiting(completion) { try await self.image.config(for: platform) }
   }
 
-  func referencedDigests() -> CzOutcome {
-    .awaiting { try await self.image.referencedDigests() }
+  func referencedDigests(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.image.referencedDigests() }
   }
 
-  func getContent(digest: RustStr) -> CzOutcome {
+  func getContent(digest: RustStr, completion: RustCompletion) -> CzTask {
     let digest = digest.toString()
 
-    return .awaiting { CzContent(try await self.image.getContent(digest: digest)) }
+    return .awaiting(completion) { CzContent(try await self.image.getContent(digest: digest)) }
   }
 
   func initImage() -> CzInitImage {
@@ -367,13 +389,13 @@ final class CzKernelImage: Sendable {
     image.name
   }
 
-  func kernel(platform: RustSystemPlatform) -> CzOutcome {
+  func kernel(platform: RustSystemPlatform, completion: RustCompletion) -> CzTask {
     let image = image
 
-    return CzOutcome {
+    return .preparing(completion) {
       let platform = try SystemPlatform(platform)
 
-      return try blocking { try await image.kernel(for: platform) }
+      return { try await image.kernel(for: platform) }
     }
   }
 }
@@ -434,14 +456,14 @@ final class CzInitImage: Sendable {
     image.name
   }
 
-  func initBlock(at: RustStr, platform: RustSystemPlatform) -> CzOutcome {
+  func initBlock(at: RustStr, platform: RustSystemPlatform, completion: RustCompletion) -> CzTask {
     let at = URL(filePath: at.toString())
     let image = image
 
-    return CzOutcome {
+    return .preparing(completion) {
       let platform = try SystemPlatform(platform)
 
-      return try blocking { try await image.initBlock(at: at, for: platform) }
+      return { try await image.initBlock(at: at, for: platform) }
     }
   }
 }

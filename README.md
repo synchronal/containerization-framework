@@ -13,6 +13,7 @@ for example `containerization::container::linux_container::Configuration`.
 use containerization_framework as cfw;
 use cfw::containerization as cz;
 use cfw::containerization_extras as cz_extras;
+use cfw::task::BlockOn;
 
 let store = cz::image::ImageStore::new("/Users/me/.cache/containers".as_ref())?;
 let kernel = cz::vm::Kernel::new("/Users/me/.cache/vmlinux", cz::vm::SystemPlatform::LINUX_ARM);
@@ -21,35 +22,78 @@ let mut manager = cz::container::ContainerManager::with_initfs_reference(
     cfw::versions::INIT_IMAGE,
     &store,
     Default::default(),
-)?;
+)
+.block_on()?;
 
-let image = store.get("docker.io/library/alpine:3", true)?;
+let image = store.get("docker.io/library/alpine:3", true).block_on()?;
 let address = cz_extras::address::CIDRv4::parse("192.168.64.7/24")?;
 let gateway = cz_extras::address::IPv4Address::parse("192.168.64.1")?;
 let options = cz::container::container_manager::CreateOptions { networking: false, ..Default::default() };
-let container = manager.create("example", &image, options, move |config| {
-    config.process.arguments = vec!["/bin/sleep".into(), "infinity".into()];
-    config.interfaces = vec![cz::network::Interface::Nat(cz::network::NATInterface::new(address, Some(gateway)))];
-    config.dns = Some(cz::network::DNS { nameservers: vec!["192.168.64.1".into()], ..Default::default() });
-    Ok(())
-})?;
-container.create()?;
-container.start()?;
+let container = manager
+    .create("example", &image, options, move |config| {
+        config.process.arguments = vec!["/bin/sleep".into(), "infinity".into()];
+        config.interfaces = vec![cz::network::Interface::Nat(cz::network::NATInterface::new(address, Some(gateway)))];
+        config.dns = Some(cz::network::DNS { nameservers: vec!["192.168.64.1".into()], ..Default::default() });
+        Ok(())
+    })
+    .block_on()?;
+container.create().block_on()?;
+container.start().block_on()?;
 
-let process = container.exec("hello", cz::process::LinuxProcessConfiguration::new(&["/bin/echo", "hello"]))?;
-process.start()?;
-let status = process.wait(None)?;
-process.delete()?;
+let process = container
+    .exec("hello", cz::process::LinuxProcessConfiguration::new(&["/bin/echo", "hello"]))
+    .block_on()?;
+process.start().block_on()?;
+let status = process.wait(None).block_on()?;
+process.delete().block_on()?;
 
-container.stop()?;
+container.stop().block_on()?;
 manager.delete("example")?;
 println!("{status:?}");
 Ok::<(), cfw::Error>(())
 ```
 
-Swift's `async` methods block until finished, and thrown errors are returned
-as `cfw::Error`. A container belongs to the process that created it, and
-stops when that process exits.
+Thrown errors are returned as `cfw::Error`. A container belongs to the
+process that created it, and stops when that process exits.
+
+## Async
+
+Each of Swift's `async` methods is an `async fn` in Rust. Swift runs the call
+on its own threads and wakes the future when the call finishes, so they may be
+used with any async executor. `cfw::task::block_on`, or the `block_on` method
+that `cfw::task::BlockOn` adds to every future, waits for it on the calling
+thread instead, as in the above example.
+
+```rust,no_run
+use containerization_framework as cfw;
+
+async fn run(container: &cfw::containerization::container::LinuxContainer) -> Result<i32, cfw::Error> {
+    container.create().await?;
+    container.start().await?;
+    let status = container.wait(None).await?;
+    Ok(status.exit_code)
+}
+```
+
+Like any Rust future, one does nothing until it is polled: Swift's call starts
+on the first poll. The future borrows its arguments, and it is `Send` when
+what it borrows is `Sync`. Swift duplicates the descriptors in a process
+configuration when the call starts, so keep them open until the future has
+been polled.
+
+Dropping a future after its first poll and before it finishes cancels Swift's
+call. Swift's cancellation is cooperative, so the call may go on for a while,
+and a call cancelled partway leaves whatever Swift leaves. A few calls are safe
+only while Rust's borrow keeps everything else isolated:
+`ContainerManager::create` and its siblings, which take `&mut self` for Swift's
+`mutating` methods, and `ext4::Formatter::unpack` and `unpack_reader`, whose
+Swift values aren't `Sendable`. Dropping one of their futures after its first
+poll cancels Swift's call and then blocks until it returns.
+
+Calling `block_on` on a thread of an async runtime blocks that thread, as any
+blocking call does. Calling it inside a closure that Swift runs on its own
+threads can leave Swift with no thread to finish the call on, so each
+closure's docs say whether it may.
 
 ## Requirements
 
@@ -153,12 +197,16 @@ does:
   `LinuxContainer.exec`, the one taking a closure ends in `_with`.
 - Where Swift takes a `ReaderStream` or `Writer` for a process's `stdin`,
   `stdout` and `stderr`, Rust takes a file descriptor. Swift uses a duplicate
-  of it, so you keep yours open and close it yourself.
+  of it, made when the call starts on the future's first poll, so you keep
+  yours open until then and close it yourself.
 - `ContainerManager.create` takes a Rust closure. It receives the
   configuration the manager has prepared and runs on a Swift thread, so it
   must be `Send + 'static`. So must `LocalContentStore.ingest`'s body and a
   `ProgressHandler`, and a `ProgressHandler` must also be `Sync`. Each
-  method's docs say whether its closure may call back into this crate.
+  method's docs say whether its closure may call back into this crate. A
+  closure that Swift awaits, such as `ingest`'s body, runs off Swift's pool
+  and may block on a future. A configuration closure runs on the pool and
+  must not.
 - Swift's configuration closures can throw, so Rust's return
   `Result<(), Error>`. To throw, return `Err(Error::failed(...))`. An error
   the closure returns is the one the call returns.

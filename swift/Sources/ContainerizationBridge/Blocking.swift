@@ -1,5 +1,6 @@
 //===----------------------------------------------------------------------===//
-// Containerization is async throughout; the bridge is not.
+// Waiting synchronously, for the iterators whose `next` blocks, and running
+// the Rust closures Swift awaits off the cooperative pool.
 //===----------------------------------------------------------------------===//
 
 import Foundation
@@ -10,7 +11,7 @@ import Foundation
 /// the body. Rust calls in on its own threads, and Swift calls the Rust
 /// closures it awaits through `offPool`, so neither blocks the pool. Swift
 /// calls Rust's synchronous configuration closures on the pool, which is why
-/// their docs say not to make calls that go through `blocking`.
+/// their docs say not to block on a future or call a blocking `next`.
 ///
 /// The task releases `body` before it signals, so nothing holds it after this
 /// returns and a caller may pass a closure from `withoutActuallyEscaping`.

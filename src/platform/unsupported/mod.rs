@@ -116,6 +116,17 @@ macro_rules! failing {
   };
 }
 
+/// Declares async free functions, by their argument types before the
+/// completion, whose tasks fail at once here.
+macro_rules! failing_tasks {
+  ($($name:ident($($type:ty),* $(,)?)),* $(,)?) => {
+    $(pub(crate) fn $name($(_: $type,)* completion: $crate::task::Completion) -> CzTask {
+      completion.call(CzOutcome);
+      CzTask
+    })*
+  };
+}
+
 /// Declares a handle's methods, by their argument types after `&self`. None
 /// of them runs, since the handle is uninhabited.
 macro_rules! uninhabited {

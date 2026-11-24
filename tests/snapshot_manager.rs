@@ -5,6 +5,7 @@
 
 mod support;
 
+use cfw::task::BlockOn;
 use containerization_framework as cfw;
 
 #[test]
@@ -21,9 +22,12 @@ fn unpacks_an_image_once_clones_it_and_deletes_it_unless_kept() {
   assert!(path.is_dir(), "the manager creates its directory");
   assert_eq!(snapshots.path(), path);
 
-  let key = cfw::containerization::image::SnapshotManager::key(&image, None).expect("Swift keys the image's snapshot");
+  let key = cfw::containerization::image::SnapshotManager::key(&image, None)
+    .block_on()
+    .expect("Swift keys the image's snapshot");
   assert_eq!(
     cfw::containerization::image::SnapshotManager::key(&image, Some(&platform))
+      .block_on()
       .expect("Swift keys the image's snapshot for a platform"),
     key,
     "no platform is the current platform"
@@ -31,6 +35,7 @@ fn unpacks_an_image_once_clones_it_and_deletes_it_unless_kept() {
   assert_eq!(
     snapshots
       .get(&image, None)
+      .block_on()
       .expect("Swift looks for the snapshot"),
     None,
     "nothing is unpacked yet"
@@ -45,6 +50,7 @@ fn unpacks_an_image_once_clones_it_and_deletes_it_unless_kept() {
         ..Default::default()
       },
     )
+    .block_on()
     .expect("the image should unpack");
 
   assert_eq!(unpacked, path.join(format!("{}.ext4", key.encoded())));
@@ -56,6 +62,7 @@ fn unpacks_an_image_once_clones_it_and_deletes_it_unless_kept() {
   assert_eq!(
     snapshots
       .get(&image, Some(&platform))
+      .block_on()
       .expect("Swift looks for the snapshot"),
     Some(unpacked.clone())
   );
@@ -71,6 +78,7 @@ fn unpacks_an_image_once_clones_it_and_deletes_it_unless_kept() {
           progress: Some(handler),
         },
       )
+      .block_on()
       .expect("an unpacked image returns its snapshot"),
     unpacked
   );
@@ -82,6 +90,7 @@ fn unpacks_an_image_once_clones_it_and_deletes_it_unless_kept() {
   let destination = directory.path().join("rootfs.ext4");
   let mount = snapshots
     .clone_to(&image, None, &destination)
+    .block_on()
     .expect("the snapshot should clone");
 
   assert_eq!(mount.source, destination.display().to_string());
@@ -90,12 +99,14 @@ fn unpacks_an_image_once_clones_it_and_deletes_it_unless_kept() {
 
   let error = snapshots
     .clone_to(&image, None, &destination)
+    .block_on()
     .expect_err("a clone doesn't replace a file");
   assert!(error.is_code(cfw::containerization_error::Code::Exists), "{error}");
 
   assert_eq!(
     snapshots
       .delete(std::slice::from_ref(&image))
+      .block_on()
       .expect("the snapshots should be pruned")
       .0,
     Vec::<String>::new(),
@@ -104,12 +115,14 @@ fn unpacks_an_image_once_clones_it_and_deletes_it_unless_kept() {
 
   let (deleted, freed) = snapshots
     .delete(&[])
+    .block_on()
     .expect("the snapshots should be pruned");
   assert_eq!(deleted, [format!("sha256:{}", key.encoded())]);
   assert!(freed > 0, "deleting a snapshot frees its blocks");
   assert_eq!(
     snapshots
       .get(&image, None)
+      .block_on()
       .expect("Swift looks for the snapshot"),
     None
   );

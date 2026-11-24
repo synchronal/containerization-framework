@@ -30,7 +30,7 @@ impl InitImage {
 
   /// `InitImage.create(reference:rootfs:platform:labels:imageStore:contentStore:)`.
   /// `rootfs` is a `.tar.gz` file. Swift's `labels` defaults to `[:]`.
-  pub fn create(
+  pub async fn create(
     reference: &str,
     rootfs: &Path,
     platform: &containerization_oci::image::Platform,
@@ -38,20 +38,26 @@ impl InitImage {
     image_store: &ImageStore,
     content_store: &containerization_oci::content::LocalContentStore,
   ) -> Result<Self, Error> {
-    platform::outcome(
-      image_store.handle.create_init_image(
-        reference,
-        platform::path(rootfs)?,
-        platform.clone(),
-        labels.keys().cloned().collect(),
-        labels.values().cloned().collect(),
-        content_store.handle.duplicate(),
-      ),
+    let rootfs = platform::path(rootfs)?;
+
+    platform::awaiting(
+      |completion| {
+        image_store.handle.create_init_image(
+          reference,
+          rootfs,
+          platform.clone(),
+          labels.keys().cloned().collect(),
+          labels.values().cloned().collect(),
+          content_store.handle.duplicate(),
+          completion,
+        )
+      },
       format!("create init image {reference}"),
     )
     .map(|outcome| Self {
       handle: outcome.init_image(),
     })
+    .await
   }
 
   /// `InitImage.name`.
@@ -60,12 +66,15 @@ impl InitImage {
   }
 
   /// `InitImage.initBlock(at:for:)`.
-  pub fn init_block(&self, at: &Path, platform: vm::SystemPlatform) -> Result<container::Mount, Error> {
-    platform::outcome(
-      self.handle.init_block(platform::path(at)?, platform),
+  pub async fn init_block(&self, at: &Path, platform: vm::SystemPlatform) -> Result<container::Mount, Error> {
+    let path = platform::path(at)?;
+
+    platform::awaiting(
+      |completion| self.handle.init_block(path, platform, completion),
       format!("unpack {} to {}", self.name(), at.display()),
     )
     .map(|outcome| outcome.mount())
+    .await
   }
 }
 

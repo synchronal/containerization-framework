@@ -5,6 +5,7 @@
 
 mod support;
 
+use cfw::task::BlockOn;
 use containerization_framework as cfw;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -21,6 +22,7 @@ fn unpacks_an_image_and_reports_its_progress() {
 
   let mount = cfw::containerization::image::EXT4Unpacker::new(CAPACITY_IN_BYTES, None)
     .unpack(&image, &platform, &at, Some(handler))
+    .block_on()
     .expect("the image should unpack");
 
   assert_eq!(mount.r#type, "ext4");
@@ -63,10 +65,12 @@ fn unpacks_with_handlers_that_call_back_into_swift_while_the_pool_is_full() {
       let handler: cfw::containerization_extras::ProgressHandler = Box::new(move |_| {
         store
           .get(support::store::IMAGE, false)
+          .block_on()
           .expect("the image from inside the handler");
       });
       let unpacked = cfw::containerization::image::EXT4Unpacker::new(CAPACITY_IN_BYTES, None)
         .unpack(&image, &platform, &at, Some(handler))
+        .block_on()
         .map(drop);
 
       finished.send(unpacked).expect("the test is listening");
@@ -95,12 +99,9 @@ fn finishes_unpacking_then_resumes_a_panic_in_its_progress_handler() {
   });
 
   let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-    cfw::containerization::image::EXT4Unpacker::new(CAPACITY_IN_BYTES, None).unpack(
-      &image,
-      &platform,
-      &at,
-      Some(handler),
-    )
+    cfw::containerization::image::EXT4Unpacker::new(CAPACITY_IN_BYTES, None)
+      .unpack(&image, &platform, &at, Some(handler))
+      .block_on()
   }))
   .expect_err("the handler's panic should reach the caller");
 
@@ -125,6 +126,7 @@ fn unpacks_with_a_journal() {
 
   cfw::containerization::image::EXT4Unpacker::new(CAPACITY_IN_BYTES, Some(journal))
     .unpack(&image, &platform, &at, None)
+    .block_on()
     .expect("the image should unpack");
 
   let super_block = cfw::containerization_ext4::ext4::EXT4Reader::new(&at)
@@ -177,6 +179,7 @@ fn unpacks_an_archive_into_a_filesystem() {
 
   cfw::containerization::image::EXT4Unpacker::new(64 * 1024 * 1024, None)
     .unpack_archive(&archive, cfw::containerization_archive::Filter::Gzip, &at)
+    .block_on()
     .expect("the archive should unpack");
 
   assert_unpacked(&at);
@@ -498,6 +501,7 @@ fn unpacks_an_archive_and_reports_its_progress() {
         ..Default::default()
       },
     )
+    .block_on()
     .expect("the archive should unpack");
   formatter.close().expect("the filesystem should close");
 
@@ -525,6 +529,7 @@ fn unpacks_an_archive_from_a_reader() {
   let formatter = cfw::containerization_ext4::ext4::Formatter::new(&at, Default::default()).expect("a formatter");
   formatter
     .unpack_reader(&reader, None)
+    .block_on()
     .expect("the archive should unpack");
   formatter.close().expect("the filesystem should close");
 

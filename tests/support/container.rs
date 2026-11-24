@@ -2,6 +2,7 @@
 
 use super::network;
 use super::store;
+use cfw::task::BlockOn;
 use containerization_framework as cfw;
 use std::io::Read;
 use std::os::fd::AsRawFd;
@@ -42,12 +43,14 @@ impl Container {
     configure: impl FnOnce(&mut cfw::containerization::container::linux_container::Configuration) + Send + 'static,
   ) -> Result<Self, cfw::Error> {
     let (image, mut manager) = prepare(name, store::manager);
-    let container = manager.create(
-      name,
-      &image,
-      create_options(false),
-      suite_configuration(name, configure),
-    )?;
+    let container = manager
+      .create(
+        name,
+        &image,
+        create_options(false),
+        suite_configuration(name, configure),
+      )
+      .block_on()?;
 
     Self::start(manager, container)
   }
@@ -65,8 +68,11 @@ impl Container {
       )
     });
 
-    manager
+    let created = manager
       .create(name, &image, create_options(true), keep_alive)
+      .block_on();
+
+    created
       .and_then(|container| Self::start(manager, container))
       .unwrap_or_else(|error| panic!("{name} should boot: {error}"))
   }
@@ -85,7 +91,7 @@ impl Container {
       ..Default::default()
     };
 
-    manager
+    let created = manager
       .create_with_rootfs(
         name,
         &image,
@@ -95,6 +101,9 @@ impl Container {
           configuration.boot_log = Some(cfw::containerization::vm::BootLog::file(boot_log));
         }),
       )
+      .block_on();
+
+    created
       .and_then(|container| Self::start(manager, container))
       .unwrap_or_else(|error| panic!("{name} should boot: {error}"))
   }
@@ -105,8 +114,8 @@ impl Container {
   ) -> Result<Self, cfw::Error> {
     let booted = Self { manager, container };
 
-    booted.container.create()?;
-    booted.container.start()?;
+    booted.container.create().block_on()?;
+    booted.container.start().block_on()?;
 
     Ok(booted)
   }
@@ -127,6 +136,7 @@ impl Container {
     let process = self
       .container
       .exec(id, configuration)
+      .block_on()
       .unwrap_or_else(|error| panic!("{arguments:?} should exec in {name}: {error}"));
 
     finish(&process, &format!("{arguments:?} in {name}"))
@@ -162,13 +172,16 @@ impl Container {
     let name = self.container.id();
 
     let (code, output) = captured(&format!("{arguments:?} in {name}"), |stdout| {
-      self.container.exec(
-        id,
-        cfw::containerization::process::LinuxProcessConfiguration {
-          stdout: Some(stdout),
-          ..configuration
-        },
-      )
+      self
+        .container
+        .exec(
+          id,
+          cfw::containerization::process::LinuxProcessConfiguration {
+            stdout: Some(stdout),
+            ..configuration
+          },
+        )
+        .block_on()
     });
 
     assert_eq!(code, 0, "{arguments:?} failed in {name}");
@@ -250,13 +263,15 @@ pub fn captured(
 pub fn finish(process: &cfw::containerization::process::LinuxProcess, what: &str) -> i32 {
   process
     .start()
+    .block_on()
     .unwrap_or_else(|error| panic!("{what} should start: {error}"));
 
   let status = process
     .wait(None)
+    .block_on()
     .unwrap_or_else(|error| panic!("{what} should finish: {error}"));
 
-  let _ = process.delete();
+  let _ = process.delete().block_on();
 
   status.exit_code
 }
@@ -312,7 +327,7 @@ pub fn read_to_end(read: &mut std::io::PipeReader) -> String {
 
 impl Drop for Container {
   fn drop(&mut self) {
-    let _ = self.container.stop();
+    let _ = self.container.stop().block_on();
     let _ = self.manager.delete(&self.container.id());
   }
 }

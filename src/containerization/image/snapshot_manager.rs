@@ -68,88 +68,100 @@ impl SnapshotManager {
 
   /// `SnapshotManager.unpack(_:for:progress:)`, which returns the path of the
   /// image's snapshot and unpacks the image first if it has none.
-  pub fn unpack(&self, image: &Image, options: UnpackOptions) -> Result<PathBuf, Error> {
+  pub async fn unpack(&self, image: &Image, options: UnpackOptions) -> Result<PathBuf, Error> {
     let (has_platform, platform) = containerization_oci::image::Platform::crossing(options.platform.as_ref());
 
-    platform::outcome(
-      platform::progressing(options.progress, |progress| {
-        self
-          .handle
-          .unpack(image.handle.duplicate(), has_platform, platform, progress)
-      }),
-      format!("unpack a snapshot of {}", image.reference()),
-    )
+    platform::progressing(options.progress, |progress| {
+      platform::awaiting(
+        |completion| {
+          self
+            .handle
+            .unpack(image.handle.duplicate(), has_platform, platform, progress, completion)
+        },
+        format!("unpack a snapshot of {}", image.reference()),
+      )
+    })
     .map(|outcome| PathBuf::from(outcome.text()))
+    .await
   }
 
   /// `SnapshotManager.get(_:for:)`, the path of the image's snapshot if it
   /// has one. A `None` platform uses Swift's default, `Platform.current`.
-  pub fn get(
+  pub async fn get(
     &self,
     image: &Image,
     platform: Option<&containerization_oci::image::Platform>,
   ) -> Result<Option<PathBuf>, Error> {
     let (has_platform, platform) = containerization_oci::image::Platform::crossing(platform);
 
-    platform::outcome(
-      self
-        .handle
-        .get(image.handle.duplicate(), has_platform, platform),
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .get(image.handle.duplicate(), has_platform, platform, completion)
+      },
       format!("find the snapshot of {}", image.reference()),
     )
     .map(|outcome| outcome.is_some().then(|| PathBuf::from(outcome.text())))
+    .await
   }
 
   /// `SnapshotManager.key(of:for:)`, the key of the image's snapshot whether
   /// or not the snapshot exists. A `None` platform uses Swift's default,
   /// `Platform.current`.
-  pub fn key(
+  pub async fn key(
     image: &Image,
     platform: Option<&containerization_oci::image::Platform>,
   ) -> Result<containerization_oci::content::ParsedDigest, Error> {
     let (has_platform, platform) = containerization_oci::image::Platform::crossing(platform);
 
-    platform::outcome(
-      ffi::cz_snapshot_manager_key(image.handle.duplicate(), has_platform, platform),
+    platform::awaiting(
+      |completion| ffi::cz_snapshot_manager_key(image.handle.duplicate(), has_platform, platform, completion),
       format!("key the snapshot of {}", image.reference()),
     )
     .map(|outcome| containerization_oci::content::ParsedDigest {
       encoded: outcome.parsed_digest_encoded(),
     })
+    .await
   }
 
   /// `SnapshotManager.clone(_:for:to:)`, which clones the image's snapshot
   /// to `to` and returns its mount. It isn't named `clone` because that would
   /// hide [`Clone::clone`]. A `None` platform uses Swift's default,
   /// `Platform.current`.
-  pub fn clone_to(
+  pub async fn clone_to(
     &self,
     image: &Image,
     platform: Option<&containerization_oci::image::Platform>,
     to: &Path,
   ) -> Result<container::Mount, Error> {
     let (has_platform, platform) = containerization_oci::image::Platform::crossing(platform);
+    let path = platform::path(to)?;
 
-    platform::outcome(
-      self
-        .handle
-        .clone_to(image.handle.duplicate(), has_platform, platform, platform::path(to)?),
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .clone_to(image.handle.duplicate(), has_platform, platform, path, completion)
+      },
       format!("clone the snapshot of {} to {}", image.reference(), to.display()),
     )
     .map(|outcome| outcome.mount())
+    .await
   }
 
   /// `SnapshotManager.delete(keeping:)`, which deletes every snapshot that
   /// none of `keeping` references. It returns the keys of the snapshots it
   /// deleted and the bytes it freed, which Swift labels `deleted` and `freed`.
-  pub fn delete(&self, keeping: &[Image]) -> Result<(Vec<String>, u64), Error> {
+  pub async fn delete(&self, keeping: &[Image]) -> Result<(Vec<String>, u64), Error> {
     let images = ffi::cz_image_list_new();
     for image in keeping {
       images.push(image.handle.duplicate());
     }
-    let outcome = platform::outcome(self.handle.delete(images), "delete snapshots")?;
 
-    Ok((outcome.strings(), outcome.number()))
+    platform::awaiting(|completion| self.handle.delete(images, completion), "delete snapshots")
+      .map(|outcome| (outcome.strings(), outcome.number()))
+      .await
   }
 }
 

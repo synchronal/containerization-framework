@@ -11,6 +11,7 @@
 
 mod support;
 
+use cfw::task::BlockOn;
 use containerization_framework as cfw;
 use std::io::Write;
 use std::os::fd::AsRawFd;
@@ -134,6 +135,7 @@ fn lets_go_of_the_callers_descriptors_once_a_process_is_deleted() {
         ..cfw::containerization::process::LinuxProcessConfiguration::new(&["/bin/sh", "-c", "echo out; echo err >&2"])
       },
     )
+    .block_on()
     .expect("the process should exec");
   assert_eq!(support::container::finish(&process, "both"), 0);
 
@@ -206,6 +208,7 @@ fn ends_input_when_reading_stdin_fails() {
         ])
       },
     )
+    .block_on()
     .expect("the process should exec");
   assert_eq!(support::container::finish(&process, "unreadable"), 0);
 
@@ -226,18 +229,23 @@ fn execs_with_a_closure_on_swifts_defaults() {
       configuration.arguments = vec!["/bin/true".into()];
       Ok(())
     })
+    .block_on()
     .expect("exec_with should exec");
 
   assert_eq!(process.owning_container(), Some(container.id()));
-  process.start().expect("the process should start");
+  process
+    .start()
+    .block_on()
+    .expect("the process should start");
   assert_eq!(
     process
       .wait(None)
+      .block_on()
       .expect("the process should finish")
       .exit_code,
     0
   );
-  let _ = process.delete();
+  let _ = process.delete().block_on();
 
   assert_eq!(
     seen.lock().expect("the slot").take(),
@@ -251,6 +259,7 @@ fn execs_with_a_closure_on_swifts_defaults() {
       let thrown = thrown.clone();
       move |_| Err(thrown)
     })
+    .block_on()
     .expect_err("a closure that throws should fail the exec");
 
   assert_eq!(returned, thrown, "the closure's own error should come back");
@@ -263,6 +272,7 @@ fn reports_statistics_and_refuses_a_port_nothing_listens_on() {
 
   let statistics = container
     .statistics(cfw::containerization::container::StatCategory::MEMORY)
+    .block_on()
     .expect("the container should report statistics");
 
   assert_eq!(statistics.id, container.id());
@@ -271,6 +281,7 @@ fn reports_statistics_and_refuses_a_port_nothing_listens_on() {
 
   let statistics = container
     .statistics(cfw::containerization::container::StatCategory::ALL)
+    .block_on()
     .expect("the container should report every category");
 
   assert!(statistics.process.is_some());
@@ -284,6 +295,7 @@ fn reports_statistics_and_refuses_a_port_nothing_listens_on() {
   booted.sh("ping", "ping -c 1 -W 1 127.0.0.1 >/dev/null 2>&1; true");
   let protocols = container
     .statistics(cfw::containerization::container::StatCategory::NETWORK)
+    .block_on()
     .expect("the container should report network statistics")
     .network_protocols
     .expect("the network category should report protocol traffic");
@@ -305,7 +317,7 @@ fn reports_statistics_and_refuses_a_port_nothing_listens_on() {
   );
 
   assert!(
-    container.dial_vsock(9999).is_err(),
+    container.dial_vsock(9999).block_on().is_err(),
     "nothing in the guest listens on the port"
   );
 }
@@ -325,6 +337,7 @@ fn copies_files_in_and_out_and_freezes_the_filesystem() {
       std::path::Path::new("/tmp/copied.txt"),
       cfw::containerization::container::linux_container::CopyInOptions::default(),
     )
+    .block_on()
     .expect("the file should copy in");
   assert_eq!(booted.sh("cat", "cat /tmp/copied.txt"), "copied across\n");
 
@@ -334,6 +347,7 @@ fn copies_files_in_and_out_and_freezes_the_filesystem() {
       &destination,
       cfw::containerization::container::linux_container::CopyOutOptions::default(),
     )
+    .block_on()
     .expect("the file should copy out, creating its parent");
   assert_eq!(
     std::fs::read_to_string(&destination).expect("the copy should read"),
@@ -342,8 +356,10 @@ fn copies_files_in_and_out_and_freezes_the_filesystem() {
 
   container
     .filesystem_operation(cfw::containerization::vm::FilesystemOperation::Freeze, "/")
+    .block_on()
     .expect("the root filesystem should freeze");
   container
     .filesystem_operation(cfw::containerization::vm::FilesystemOperation::Thaw, "/")
+    .block_on()
     .expect("the root filesystem should thaw");
 }

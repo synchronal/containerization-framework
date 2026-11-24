@@ -4,10 +4,12 @@
 use super::CzAuthentication;
 use super::CzLocalContentStore;
 use super::CzOutcome;
+use super::CzTask;
 use crate::containerization::image;
 use crate::containerization::vm;
 use crate::containerization_oci;
 use crate::platform;
+use crate::task::Completion;
 use std::convert::Infallible;
 
 taken!(
@@ -38,13 +40,21 @@ uninhabited!(CzImageStore {
     Vec<String>,
     Vec<String>,
     CzLocalContentStore,
-  ) -> CzOutcome;
-  fn create_kernel_image(&str, Vec<vm::Kernel>, Vec<String>, Vec<String>, CzLocalContentStore) -> CzOutcome;
-  fn get(&str, bool) -> CzOutcome;
-  fn get_or_nil(&str) -> CzOutcome;
-  fn list() -> CzOutcome;
-  fn delete(&str, bool) -> CzOutcome;
-  fn tag(&str, &str) -> CzOutcome;
+    Completion,
+  ) -> CzTask;
+  fn create_kernel_image(
+    &str,
+    Vec<vm::Kernel>,
+    Vec<String>,
+    Vec<String>,
+    CzLocalContentStore,
+    Completion,
+  ) -> CzTask;
+  fn get(&str, bool, Completion) -> CzTask;
+  fn get_or_nil(&str, Completion) -> CzTask;
+  fn list(Completion) -> CzTask;
+  fn delete(&str, bool, Completion) -> CzTask;
+  fn tag(&str, &str, Completion) -> CzTask;
   fn pull(
     &str,
     bool,
@@ -53,8 +63,9 @@ uninhabited!(CzImageStore {
     CzAuthentication,
     platform::Progress,
     usize,
-  ) -> CzOutcome;
-  fn platforms(&str, bool, CzAuthentication) -> CzOutcome;
+    Completion,
+  ) -> CzTask;
+  fn platforms(&str, bool, CzAuthentication, Completion) -> CzTask;
   fn push(
     &str,
     bool,
@@ -62,7 +73,8 @@ uninhabited!(CzImageStore {
     bool,
     CzAuthentication,
     platform::Progress,
-  ) -> CzOutcome;
+    Completion,
+  ) -> CzTask;
   fn push_all(
     Vec<String>,
     bool,
@@ -71,13 +83,14 @@ uninhabited!(CzImageStore {
     CzAuthentication,
     usize,
     platform::Progress,
-  ) -> CzOutcome;
-  fn get_init_image(&str, CzAuthentication, platform::Progress) -> CzOutcome;
-  fn save(Vec<String>, &str, bool, containerization_oci::image::Platform) -> CzOutcome;
-  fn clean_up_orphaned_blobs() -> CzOutcome;
-  fn calculate_orphaned_blobs_size() -> CzOutcome;
-  fn create(image::Description) -> CzOutcome;
-  fn load(&str, platform::Progress) -> CzOutcome;
+    Completion,
+  ) -> CzTask;
+  fn get_init_image(&str, CzAuthentication, platform::Progress, Completion) -> CzTask;
+  fn save(Vec<String>, &str, bool, containerization_oci::image::Platform, Completion) -> CzTask;
+  fn clean_up_orphaned_blobs(Completion) -> CzTask;
+  fn calculate_orphaned_blobs_size(Completion) -> CzTask;
+  fn create(image::Description, Completion) -> CzTask;
+  fn load(&str, platform::Progress, Completion) -> CzTask;
 });
 
 uninhabited!(CzImages {
@@ -93,22 +106,22 @@ uninhabited!(CzImage {
   fn digest() -> String;
   fn media_type() -> String;
   fn descriptor() -> CzOutcome;
-  fn index() -> CzOutcome;
-  fn manifest(containerization_oci::image::Platform) -> CzOutcome;
-  fn descriptor_for(containerization_oci::image::Platform) -> CzOutcome;
-  fn config(containerization_oci::image::Platform) -> CzOutcome;
-  fn referenced_digests() -> CzOutcome;
-  fn get_content(&str) -> CzOutcome;
+  fn index(Completion) -> CzTask;
+  fn manifest(containerization_oci::image::Platform, Completion) -> CzTask;
+  fn descriptor_for(containerization_oci::image::Platform, Completion) -> CzTask;
+  fn config(containerization_oci::image::Platform, Completion) -> CzTask;
+  fn referenced_digests(Completion) -> CzTask;
+  fn get_content(&str, Completion) -> CzTask;
 });
 
 uninhabited!(CzKernelImage {
   fn duplicate() -> CzKernelImage;
   fn name() -> String;
-  fn kernel(vm::SystemPlatform) -> CzOutcome;
+  fn kernel(vm::SystemPlatform, Completion) -> CzTask;
 });
 
 uninhabited!(CzInitImage {
   fn duplicate() -> CzInitImage;
   fn name() -> String;
-  fn init_block(&str, vm::SystemPlatform) -> CzOutcome;
+  fn init_block(&str, vm::SystemPlatform, Completion) -> CzTask;
 });

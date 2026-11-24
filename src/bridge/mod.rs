@@ -84,8 +84,10 @@ use crate::platform::ConfigurePod as RustConfigurePod;
 use crate::platform::ConfigurePodContainer as RustConfigurePodContainer;
 use crate::platform::ConfigureProcess as RustConfigureProcess;
 use crate::platform::Enumerate as RustEnumerate;
+use crate::platform::Ingest as RustIngest;
 use crate::platform::Progress as RustProgressHandler;
 use crate::platform::WithDescriptor as RustWithDescriptor;
+use crate::task::Completion as RustCompletion;
 
 #[swift_bridge::bridge]
 pub(crate) mod ffi {
@@ -383,6 +385,13 @@ pub(crate) mod ffi {
     type RustWithDescriptor;
     #[swift_bridge(already_declared)]
     type RustEnumerate;
+    #[swift_bridge(already_declared)]
+    type RustIngest;
+
+    // An async call's completion. Swift calls it once, from the task, with
+    // the call's outcome. It is declared here because it takes a Swift type.
+    type RustCompletion;
+    fn call(self: &RustCompletion, outcome: CzOutcome);
 
     // The configurations that hold Swift objects stay with the Swift types:
     // swift-bridge can't declare a Swift type in a second module.
@@ -787,6 +796,15 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "hasBytes")]
     fn has_bytes(self: &CzOutcome) -> bool;
     fn bytes(self: &CzOutcome) -> Vec<u8>;
+  }
+
+  extern "Swift" {
+    // Awaiting.swift
+    //
+    // An async method takes a `RustCompletion` and returns its task, which
+    // Rust cancels if it stops waiting before the task finishes.
+    type CzTask;
+    fn cancel(self: &CzTask);
   }
 
   extern "Swift" {
@@ -1694,10 +1712,16 @@ pub(crate) mod ffi {
       format: &str,
       compression: &str,
       progress: RustProgressHandler,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     // `unpack(reader:progress:)`, with the reader as a `duplicate()`.
     #[swift_bridge(swift_name = "unpackReader")]
-    fn unpack_reader(self: &CzExt4Formatter, reader: CzArchiveReader, progress: RustProgressHandler) -> CzOutcome;
+    fn unpack_reader(
+      self: &CzExt4Formatter,
+      reader: CzArchiveReader,
+      progress: RustProgressHandler,
+      completion: RustCompletion,
+    ) -> CzTask;
     // The outcome holds the size and the number of items.
     #[swift_bridge(swift_name = "scanArchiveHeaders")]
     fn cz_ext4_formatter_scan_archive_headers(format: &str, filter: &str, file: &str) -> CzOutcome;
@@ -1733,7 +1757,8 @@ pub(crate) mod ffi {
       platform: RustPlatform,
       at: &str,
       progress: RustProgressHandler,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
   }
 
   extern "Swift" {
@@ -1765,7 +1790,13 @@ pub(crate) mod ffi {
     // `EXT4Unpacker.unpack(archive:compression:at:)`, with the filter as its
     // `rawValue`.
     #[swift_bridge(swift_name = "unpackExt4Archive")]
-    fn cz_ext4_unpack_archive(unpacker: RustExt4Unpacker, archive: &str, compression: &str, at: &str) -> CzOutcome;
+    fn cz_ext4_unpack_archive(
+      unpacker: RustExt4Unpacker,
+      archive: &str,
+      compression: &str,
+      at: &str,
+      completion: RustCompletion,
+    ) -> CzTask;
 
     // ContainerizationArchive. Enums cross as their `rawValue`s, and a
     // `WriteEntry` argument as a `duplicate()`.
@@ -2393,22 +2424,21 @@ pub(crate) mod ffi {
     fn cz_local_content_store_new(path: &str) -> CzOutcome;
     #[swift_bridge(swift_name = "localContentStore")]
     fn local_content_store(self: &CzOutcome) -> CzLocalContentStore;
-    fn get(self: &CzLocalContentStore, digest: &str) -> CzOutcome;
+    fn get(self: &CzLocalContentStore, digest: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "deleteDigests")]
-    fn delete_digests(self: &CzLocalContentStore, digests: Vec<String>) -> CzOutcome;
+    fn delete_digests(self: &CzLocalContentStore, digests: Vec<String>, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "deleteKeeping")]
-    fn delete_keeping(self: &CzLocalContentStore, keeping: Vec<String>) -> CzOutcome;
+    fn delete_keeping(self: &CzLocalContentStore, keeping: Vec<String>, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "totalAllocatedSize")]
-    fn total_allocated_size(self: &CzLocalContentStore) -> CzOutcome;
+    fn total_allocated_size(self: &CzLocalContentStore, completion: RustCompletion) -> CzTask;
     fn duplicate(self: &CzLocalContentStore) -> CzLocalContentStore;
-    // `body` gets the ingest directory, and returns whether it threw.
-    fn ingest(self: &CzLocalContentStore, body: Box<dyn FnOnce(String) -> bool>) -> CzOutcome;
+    fn ingest(self: &CzLocalContentStore, body: RustIngest, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "newIngestSession")]
-    fn new_ingest_session(self: &CzLocalContentStore) -> CzOutcome;
+    fn new_ingest_session(self: &CzLocalContentStore, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "completeIngestSession")]
-    fn complete_ingest_session(self: &CzLocalContentStore, id: &str) -> CzOutcome;
+    fn complete_ingest_session(self: &CzLocalContentStore, id: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "cancelIngestSession")]
-    fn cancel_ingest_session(self: &CzLocalContentStore, id: &str) -> CzOutcome;
+    fn cancel_ingest_session(self: &CzLocalContentStore, id: &str, completion: RustCompletion) -> CzTask;
     // What `newIngestSession` returned.
     #[swift_bridge(swift_name = "ingestSessionId")]
     fn ingest_session_id(self: &CzOutcome) -> String;
@@ -2464,7 +2494,7 @@ pub(crate) mod ffi {
     fn cz_no_authentication() -> CzOutcome;
     fn authentication(self: &CzOutcome) -> CzAuthentication;
     fn duplicate(self: &CzAuthentication) -> CzAuthentication;
-    fn token(self: &CzAuthentication) -> CzOutcome;
+    fn token(self: &CzAuthentication, completion: RustCompletion) -> CzTask;
 
     // `KeychainHelper`, as its security domain and access group. `list`'s
     // outcome holds a `[RegistryInfo]`, its dates as seconds since 1970.
@@ -2525,10 +2555,15 @@ pub(crate) mod ffi {
     ) -> CzOutcome;
     #[swift_bridge(swift_name = "registryClient")]
     fn registry_client(self: &CzOutcome) -> CzRegistryClient;
-    fn ping(self: &CzRegistryClient) -> CzOutcome;
-    fn resolve(self: &CzRegistryClient, name: &str, tag: &str) -> CzOutcome;
+    fn ping(self: &CzRegistryClient, completion: RustCompletion) -> CzTask;
+    fn resolve(self: &CzRegistryClient, name: &str, tag: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "fetchData")]
-    fn fetch_data(self: &CzRegistryClient, name: &str, descriptor: RustDescriptor) -> CzOutcome;
+    fn fetch_data(
+      self: &CzRegistryClient,
+      name: &str,
+      descriptor: RustDescriptor,
+      completion: RustCompletion,
+    ) -> CzTask;
     // The outcome holds the size and the digest, as `ContentWriter`'s do.
     #[swift_bridge(swift_name = "fetchBlob")]
     fn fetch_blob(
@@ -2537,14 +2572,20 @@ pub(crate) mod ffi {
       descriptor: RustDescriptor,
       into: &str,
       progress: RustProgressHandler,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     fn catalog(
       self: &CzRegistryClient,
       prefix: Option<String>,
       #[swift_bridge(label = "maxEntries")] max_entries: isize,
-    ) -> CzOutcome;
-    fn tags(self: &CzRegistryClient, name: &str, #[swift_bridge(label = "maxEntries")] max_entries: isize)
-    -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
+    fn tags(
+      self: &CzRegistryClient,
+      name: &str,
+      #[swift_bridge(label = "maxEntries")] max_entries: isize,
+      completion: RustCompletion,
+    ) -> CzTask;
     // For a test that compares Rust's copy with it.
     #[swift_bridge(swift_name = "registryClientDefaultMaxListEntries")]
     fn cz_registry_client_default_max_list_entries() -> isize;
@@ -2553,7 +2594,8 @@ pub(crate) mod ffi {
       name: &str,
       digest: &str,
       #[swift_bridge(label = "artifactType")] artifact_type: Option<String>,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
   }
 
   extern "Swift" {
@@ -2571,17 +2613,18 @@ pub(crate) mod ffi {
     fn image_store(self: &CzLocalContentStore, path: &str) -> CzOutcome;
     fn image(self: &CzLocalContentStore, description: RustImageDescription) -> CzImage;
     fn path(self: &CzImageStore) -> String;
-    fn get(self: &CzImageStore, reference: &str, pull: bool) -> CzOutcome;
+    fn get(self: &CzImageStore, reference: &str, pull: bool, completion: RustCompletion) -> CzTask;
     // Its outcome holds an image, or `Absent`.
     #[swift_bridge(swift_name = "getOrNil")]
-    fn get_or_nil(self: &CzImageStore, reference: &str) -> CzOutcome;
-    fn list(self: &CzImageStore) -> CzOutcome;
+    fn get_or_nil(self: &CzImageStore, reference: &str, completion: RustCompletion) -> CzTask;
+    fn list(self: &CzImageStore, completion: RustCompletion) -> CzTask;
     fn delete(
       self: &CzImageStore,
       reference: &str,
       #[swift_bridge(label = "performCleanup")] perform_cleanup: bool,
-    ) -> CzOutcome;
-    fn tag(self: &CzImageStore, existing: &str, new: &str) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
+    fn tag(self: &CzImageStore, existing: &str, new: &str, completion: RustCompletion) -> CzTask;
     // In these, `platform` stands for `nil` when `has_platform` is false.
     fn pull(
       self: &CzImageStore,
@@ -2592,9 +2635,16 @@ pub(crate) mod ffi {
       auth: CzAuthentication,
       progress: RustProgressHandler,
       #[swift_bridge(label = "maxConcurrentDownloads")] max_concurrent_downloads: usize,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     // Its outcome holds a list of platforms.
-    fn platforms(self: &CzImageStore, reference: &str, insecure: bool, auth: CzAuthentication) -> CzOutcome;
+    fn platforms(
+      self: &CzImageStore,
+      reference: &str,
+      insecure: bool,
+      auth: CzAuthentication,
+      completion: RustCompletion,
+    ) -> CzTask;
     fn push(
       self: &CzImageStore,
       reference: &str,
@@ -2603,7 +2653,8 @@ pub(crate) mod ffi {
       insecure: bool,
       auth: CzAuthentication,
       progress: RustProgressHandler,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "pushAll")]
     fn push_all(
       self: &CzImageStore,
@@ -2614,27 +2665,30 @@ pub(crate) mod ffi {
       auth: CzAuthentication,
       #[swift_bridge(label = "maxConcurrentUploads")] max_concurrent_uploads: usize,
       progress: RustProgressHandler,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "getInitImage")]
     fn get_init_image(
       self: &CzImageStore,
       reference: &str,
       auth: CzAuthentication,
       progress: RustProgressHandler,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     fn save(
       self: &CzImageStore,
       references: Vec<String>,
       out: &str,
       #[swift_bridge(label = "hasPlatform")] has_platform: bool,
       platform: RustPlatform,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "cleanUpOrphanedBlobs")]
-    fn clean_up_orphaned_blobs(self: &CzImageStore) -> CzOutcome;
+    fn clean_up_orphaned_blobs(self: &CzImageStore, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "calculateOrphanedBlobsSize")]
-    fn calculate_orphaned_blobs_size(self: &CzImageStore) -> CzOutcome;
-    fn create(self: &CzImageStore, description: RustImageDescription) -> CzOutcome;
-    fn load(self: &CzImageStore, from: &str, progress: RustProgressHandler) -> CzOutcome;
+    fn calculate_orphaned_blobs_size(self: &CzImageStore, completion: RustCompletion) -> CzTask;
+    fn create(self: &CzImageStore, description: RustImageDescription, completion: RustCompletion) -> CzTask;
+    fn load(self: &CzImageStore, from: &str, progress: RustProgressHandler, completion: RustCompletion) -> CzTask;
     // `InitImage.create` and `KernelImage.create`, as methods on the image
     // store they take. The content store crosses as a `duplicate()`, and
     // `labels` as its keys and values.
@@ -2647,7 +2701,8 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "labelKeys")] label_keys: Vec<String>,
       #[swift_bridge(label = "labelValues")] label_values: Vec<String>,
       #[swift_bridge(label = "contentStore")] content_store: CzLocalContentStore,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "createKernelImage")]
     fn create_kernel_image(
       self: &CzImageStore,
@@ -2656,7 +2711,8 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "labelKeys")] label_keys: Vec<String>,
       #[swift_bridge(label = "labelValues")] label_values: Vec<String>,
       #[swift_bridge(label = "contentStore")] content_store: CzLocalContentStore,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
 
     type CzImages;
     fn images(self: &CzOutcome) -> CzImages;
@@ -2671,15 +2727,15 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "mediaType")]
     fn media_type(self: &CzImage) -> String;
     fn descriptor(self: &CzImage) -> CzOutcome;
-    fn index(self: &CzImage) -> CzOutcome;
-    fn manifest(self: &CzImage, platform: RustPlatform) -> CzOutcome;
+    fn index(self: &CzImage, completion: RustCompletion) -> CzTask;
+    fn manifest(self: &CzImage, platform: RustPlatform, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "descriptorFor")]
-    fn descriptor_for(self: &CzImage, platform: RustPlatform) -> CzOutcome;
-    fn config(self: &CzImage, platform: RustPlatform) -> CzOutcome;
+    fn descriptor_for(self: &CzImage, platform: RustPlatform, completion: RustCompletion) -> CzTask;
+    fn config(self: &CzImage, platform: RustPlatform, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "referencedDigests")]
-    fn referenced_digests(self: &CzImage) -> CzOutcome;
+    fn referenced_digests(self: &CzImage, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "getContent")]
-    fn get_content(self: &CzImage, digest: &str) -> CzOutcome;
+    fn get_content(self: &CzImage, digest: &str, completion: RustCompletion) -> CzTask;
     // `InitImage(image:)` and `KernelImage(image:)`.
     #[swift_bridge(swift_name = "initImage")]
     fn init_image(self: &CzImage) -> CzInitImage;
@@ -2691,7 +2747,7 @@ pub(crate) mod ffi {
     fn kernel_image(self: &CzOutcome) -> CzKernelImage;
     fn duplicate(self: &CzKernelImage) -> CzKernelImage;
     fn name(self: &CzKernelImage) -> String;
-    fn kernel(self: &CzKernelImage, platform: RustSystemPlatform) -> CzOutcome;
+    fn kernel(self: &CzKernelImage, platform: RustSystemPlatform, completion: RustCompletion) -> CzTask;
     // For a test that compares Rust's copy with it.
     #[swift_bridge(swift_name = "kernelImageMediaType")]
     fn cz_kernel_image_media_type() -> String;
@@ -2713,7 +2769,7 @@ pub(crate) mod ffi {
     fn duplicate(self: &CzInitImage) -> CzInitImage;
     fn name(self: &CzInitImage) -> String;
     #[swift_bridge(swift_name = "initBlock")]
-    fn init_block(self: &CzInitImage, at: &str, platform: RustSystemPlatform) -> CzOutcome;
+    fn init_block(self: &CzInitImage, at: &str, platform: RustSystemPlatform, completion: RustCompletion) -> CzTask;
 
     // An `[Image]` that Rust fills, for `SnapshotManager.delete(keeping:)`:
     // swift-bridge 0.1.59 can't pass a `Vec` of a Swift type.
@@ -2747,19 +2803,22 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "hasPlatform")] has_platform: bool,
       platform: RustPlatform,
       progress: RustProgressHandler,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     fn get(
       self: &CzSnapshotManager,
       image: CzImage,
       #[swift_bridge(label = "hasPlatform")] has_platform: bool,
       platform: RustPlatform,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "snapshotKey")]
     fn cz_snapshot_manager_key(
       image: CzImage,
       #[swift_bridge(label = "hasPlatform")] has_platform: bool,
       platform: RustPlatform,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "clone")]
     fn clone_to(
       self: &CzSnapshotManager,
@@ -2767,8 +2826,9 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "hasPlatform")] has_platform: bool,
       platform: RustPlatform,
       to: &str,
-    ) -> CzOutcome;
-    fn delete(self: &CzSnapshotManager, keeping: CzImageList) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
+    fn delete(self: &CzSnapshotManager, keeping: CzImageList, completion: RustCompletion) -> CzTask;
 
     // A `SnapshotManager?`, for the container manager's inits, as a
     // `CzNetwork` is a `Network?`.
@@ -2810,7 +2870,8 @@ pub(crate) mod ffi {
       rosetta: bool,
       #[swift_bridge(label = "nestedVirtualization")] nested_virtualization: bool,
       snapshots: CzSnapshots,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "containerManagerAtRoot")]
     fn cz_container_manager_at_root(
       kernel: RustKernel,
@@ -2830,7 +2891,8 @@ pub(crate) mod ffi {
       rosetta: bool,
       #[swift_bridge(label = "nestedVirtualization")] nested_virtualization: bool,
       snapshots: CzSnapshots,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "imageStore")]
     fn image_store(self: &CzContainerManager) -> CzImageStore;
     // Holds a `CzSnapshotManager`, or `Absent` for `nil`.
@@ -2844,7 +2906,8 @@ pub(crate) mod ffi {
       progress: RustProgressHandler,
       seed: RustLinuxContainerConfiguration,
       configuration: RustConfigure,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     fn create(
       self: &CzContainerManager,
       id: &str,
@@ -2853,7 +2916,8 @@ pub(crate) mod ffi {
       progress: RustProgressHandler,
       seed: RustLinuxContainerConfiguration,
       configuration: RustConfigure,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "createWithRootfs")]
     fn create_with_rootfs(
       self: &CzContainerManager,
@@ -2863,7 +2927,8 @@ pub(crate) mod ffi {
       options: RustRootfsCreateOptions,
       seed: RustLinuxContainerConfiguration,
       configuration: RustConfigure,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "containerManager")]
     fn cz_container_manager_with_vmm(
       vmm: CzVirtualMachineManager,
@@ -2901,13 +2966,13 @@ pub(crate) mod ffi {
     fn mounts(self: &CzVirtualMachineInstance) -> CzOutcome;
     #[swift_bridge(swift_name = "virtiofsLayout")]
     fn virtiofs_layout(self: &CzVirtualMachineInstance) -> VirtiofsLayoutKind;
-    fn start(self: &CzVirtualMachineInstance) -> CzOutcome;
-    fn stop(self: &CzVirtualMachineInstance) -> CzOutcome;
-    fn pause(self: &CzVirtualMachineInstance) -> CzOutcome;
-    fn resume(self: &CzVirtualMachineInstance) -> CzOutcome;
-    fn dial(self: &CzVirtualMachineInstance, port: u32) -> CzOutcome;
+    fn start(self: &CzVirtualMachineInstance, completion: RustCompletion) -> CzTask;
+    fn stop(self: &CzVirtualMachineInstance, completion: RustCompletion) -> CzTask;
+    fn pause(self: &CzVirtualMachineInstance, completion: RustCompletion) -> CzTask;
+    fn resume(self: &CzVirtualMachineInstance, completion: RustCompletion) -> CzTask;
+    fn dial(self: &CzVirtualMachineInstance, port: u32, completion: RustCompletion) -> CzTask;
     fn listen(self: &CzVirtualMachineInstance, port: u32) -> CzOutcome;
-    fn hotplug(self: &CzVirtualMachineInstance, block: RustMount, id: &str) -> CzOutcome;
+    fn hotplug(self: &CzVirtualMachineInstance, block: RustMount, id: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "registerMounts")]
     fn register_mounts(
       self: &CzVirtualMachineInstance,
@@ -2916,13 +2981,18 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "additionalMounts")] additional_mounts: Vec<RustMount>,
     ) -> CzOutcome;
     #[swift_bridge(swift_name = "releaseHotplug")]
-    fn release_hotplug(self: &CzVirtualMachineInstance, id: &str) -> CzOutcome;
+    fn release_hotplug(self: &CzVirtualMachineInstance, id: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "hotplugVirtioFS")]
-    fn hotplug_virtio_fs(self: &CzVirtualMachineInstance, mounts: Vec<RustMount>, id: &str) -> CzOutcome;
+    fn hotplug_virtio_fs(
+      self: &CzVirtualMachineInstance,
+      mounts: Vec<RustMount>,
+      id: &str,
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "releaseVirtioFS")]
-    fn release_virtio_fs(self: &CzVirtualMachineInstance, id: &str) -> CzOutcome;
+    fn release_virtio_fs(self: &CzVirtualMachineInstance, id: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "installRosetta")]
-    fn cz_install_rosetta() -> CzOutcome;
+    fn cz_install_rosetta(completion: RustCompletion) -> CzTask;
 
     // `next` blocks for a connection, and its outcome holds the descriptor,
     // which Rust then owns, or `Absent` once the listener is finished.
@@ -2939,11 +3009,11 @@ pub(crate) mod ffi {
     //
     // The outcome holds the `Vminitd`.
     #[swift_bridge(swift_name = "dialAgent")]
-    fn dial_agent(self: &CzVirtualMachineInstance) -> CzOutcome;
+    fn dial_agent(self: &CzVirtualMachineInstance, completion: RustCompletion) -> CzTask;
 
-    // `Vminitd`. `createProcess` treats `options` as `nil` when
-    // `has_options` is false. `sysctl`'s settings cross as their keys and
-    // their values in the same order.
+    // `Vminitd`, whose methods are all async. `createProcess` treats
+    // `options` as `nil` when `has_options` is false. `sysctl`'s settings
+    // cross as their keys and their values in the same order.
     // `kill`'s and `startProcess`'s outcomes hold an `Int32`, `getenv`'s a
     // `String`, `waitProcess`'s an `ExitStatus`, `containerStatistics`' a
     // `[ContainerStatistics]` and `stat`'s a `Stat`.
@@ -2951,22 +3021,23 @@ pub(crate) mod ffi {
     fn vminitd(self: &CzOutcome) -> CzVminitd;
     fn duplicate(self: &CzVminitd) -> CzVminitd;
     #[swift_bridge(swift_name = "standardSetup")]
-    fn standard_setup(self: &CzVminitd) -> CzOutcome;
-    fn close(self: &CzVminitd) -> CzOutcome;
+    fn standard_setup(self: &CzVminitd, completion: RustCompletion) -> CzTask;
+    fn close(self: &CzVminitd, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "filesystemOperation")]
     fn filesystem_operation(
       self: &CzVminitd,
       operation: FilesystemOperationKind,
       path: &str,
       #[swift_bridge(label = "containerID")] container_id: Option<String>,
-    ) -> CzOutcome;
-    fn getenv(self: &CzVminitd, key: &str) -> CzOutcome;
-    fn setenv(self: &CzVminitd, key: &str, value: &str) -> CzOutcome;
-    fn mount(self: &CzVminitd, mount: RustOciMount) -> CzOutcome;
-    fn umount(self: &CzVminitd, path: &str, flags: i32) -> CzOutcome;
-    fn mkdir(self: &CzVminitd, path: &str, all: bool, perms: u32) -> CzOutcome;
-    fn kill(self: &CzVminitd, pid: i32, signal: i32) -> CzOutcome;
-    fn sync(self: &CzVminitd) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
+    fn getenv(self: &CzVminitd, key: &str, completion: RustCompletion) -> CzTask;
+    fn setenv(self: &CzVminitd, key: &str, value: &str, completion: RustCompletion) -> CzTask;
+    fn mount(self: &CzVminitd, mount: RustOciMount, completion: RustCompletion) -> CzTask;
+    fn umount(self: &CzVminitd, path: &str, flags: i32, completion: RustCompletion) -> CzTask;
+    fn mkdir(self: &CzVminitd, path: &str, all: bool, perms: u32, completion: RustCompletion) -> CzTask;
+    fn kill(self: &CzVminitd, pid: i32, signal: i32, completion: RustCompletion) -> CzTask;
+    fn sync(self: &CzVminitd, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "createProcess")]
     fn create_process(
       self: &CzVminitd,
@@ -2979,20 +3050,23 @@ pub(crate) mod ffi {
       configuration: RustSpec,
       #[swift_bridge(label = "hasOptions")] has_options: bool,
       options: Vec<u8>,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "startProcess")]
     fn start_process(
       self: &CzVminitd,
       id: &str,
       #[swift_bridge(label = "containerID")] container_id: Option<String>,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "signalProcess")]
     fn signal_process(
       self: &CzVminitd,
       id: &str,
       #[swift_bridge(label = "containerID")] container_id: Option<String>,
       signal: i32,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "resizeProcess")]
     fn resize_process(
       self: &CzVminitd,
@@ -3000,61 +3074,76 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "containerID")] container_id: Option<String>,
       columns: u32,
       rows: u32,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "waitProcess")]
     fn wait_process(
       self: &CzVminitd,
       id: &str,
       #[swift_bridge(label = "containerID")] container_id: Option<String>,
       #[swift_bridge(label = "timeoutInSeconds")] timeout_in_seconds: Option<i64>,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "deleteProcess")]
     fn delete_process(
       self: &CzVminitd,
       id: &str,
       #[swift_bridge(label = "containerID")] container_id: Option<String>,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "closeProcessStdin")]
     fn close_process_stdin(
       self: &CzVminitd,
       id: &str,
       #[swift_bridge(label = "containerID")] container_id: Option<String>,
-    ) -> CzOutcome;
-    fn up(self: &CzVminitd, name: &str, mtu: Option<u32>) -> CzOutcome;
-    fn down(self: &CzVminitd, name: &str) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
+    fn up(self: &CzVminitd, name: &str, mtu: Option<u32>, completion: RustCompletion) -> CzTask;
+    fn down(self: &CzVminitd, name: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "addressAdd")]
-    fn address_add(self: &CzVminitd, name: &str, address: RustInterfaceAddress) -> CzOutcome;
+    fn address_add(self: &CzVminitd, name: &str, address: RustInterfaceAddress, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "routeAddLink")]
-    fn route_add_link(self: &CzVminitd, name: &str, route: RustLinkRoute) -> CzOutcome;
+    fn route_add_link(self: &CzVminitd, name: &str, route: RustLinkRoute, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "routeAddDefault")]
-    fn route_add_default(self: &CzVminitd, name: &str, route: RustDefaultRoute) -> CzOutcome;
+    fn route_add_default(self: &CzVminitd, name: &str, route: RustDefaultRoute, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "configureDNS")]
-    fn configure_dns(self: &CzVminitd, config: RustDns, location: &str) -> CzOutcome;
+    fn configure_dns(self: &CzVminitd, config: RustDns, location: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "configureHosts")]
-    fn configure_hosts(self: &CzVminitd, config: RustHosts, location: &str) -> CzOutcome;
+    fn configure_hosts(self: &CzVminitd, config: RustHosts, location: &str, completion: RustCompletion) -> CzTask;
     // `categories` is a `StatCategory`'s raw value.
     #[swift_bridge(swift_name = "containerStatistics")]
     fn container_statistics(
       self: &CzVminitd,
       #[swift_bridge(label = "containerIDs")] container_ids: Vec<String>,
       categories: i64,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "setupEmulator")]
     fn setup_emulator(
       self: &CzVminitd,
       #[swift_bridge(label = "binaryPath")] binary_path: &str,
       configuration: RustBinfmtEntry,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "setTime")]
-    fn set_time(self: &CzVminitd, sec: i64, usec: i32) -> CzOutcome;
-    fn sysctl(self: &CzVminitd, keys: Vec<String>, values: Vec<String>) -> CzOutcome;
-    fn stat(self: &CzVminitd, root: &str, path: &str) -> CzOutcome;
+    fn set_time(self: &CzVminitd, sec: i64, usec: i32, completion: RustCompletion) -> CzTask;
+    fn sysctl(self: &CzVminitd, keys: Vec<String>, values: Vec<String>, completion: RustCompletion) -> CzTask;
+    fn stat(self: &CzVminitd, root: &str, path: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "enableRosetta")]
-    fn enable_rosetta(self: &CzVminitd) -> CzOutcome;
+    fn enable_rosetta(self: &CzVminitd, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "relaySocket")]
-    fn relay_socket(self: &CzVminitd, port: u32, configuration: CzUnixSocketConfiguration) -> CzOutcome;
+    fn relay_socket(
+      self: &CzVminitd,
+      port: u32,
+      configuration: CzUnixSocketConfiguration,
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "stopSocketRelay")]
-    fn stop_socket_relay(self: &CzVminitd, configuration: CzUnixSocketConfiguration) -> CzOutcome;
+    fn stop_socket_relay(
+      self: &CzVminitd,
+      configuration: CzUnixSocketConfiguration,
+      completion: RustCompletion,
+    ) -> CzTask;
   }
 
   extern "Swift" {
@@ -3175,35 +3264,47 @@ pub(crate) mod ffi {
     fn vm_cpus(self: &CzLinuxContainer) -> u32;
     #[swift_bridge(swift_name = "vmMemoryInBytes")]
     fn vm_memory_in_bytes(self: &CzLinuxContainer) -> u64;
-    fn create(self: &CzLinuxContainer) -> CzOutcome;
-    fn start(self: &CzLinuxContainer) -> CzOutcome;
-    fn stop(self: &CzLinuxContainer) -> CzOutcome;
-    fn kill(self: &CzLinuxContainer, signal: i32) -> CzOutcome;
+    fn create(self: &CzLinuxContainer, completion: RustCompletion) -> CzTask;
+    fn start(self: &CzLinuxContainer, completion: RustCompletion) -> CzTask;
+    fn stop(self: &CzLinuxContainer, completion: RustCompletion) -> CzTask;
+    fn kill(self: &CzLinuxContainer, signal: i32, completion: RustCompletion) -> CzTask;
     fn wait(
       self: &CzLinuxContainer,
       #[swift_bridge(label = "timeoutInSeconds")] timeout_in_seconds: Option<i64>,
-    ) -> CzOutcome;
-    fn resize(self: &CzLinuxContainer, width: u16, height: u16) -> CzOutcome;
-    fn exec(self: &CzLinuxContainer, id: &str, configuration: RustLinuxProcessConfiguration) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
+    fn resize(self: &CzLinuxContainer, width: u16, height: u16, completion: RustCompletion) -> CzTask;
+    fn exec(
+      self: &CzLinuxContainer,
+      id: &str,
+      configuration: RustLinuxProcessConfiguration,
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "execWith")]
     fn exec_with(
       self: &CzLinuxContainer,
       id: &str,
       seed: RustLinuxProcessConfiguration,
       configuration: RustConfigureProcess,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     // The outcome holds the connection's descriptor, which Rust then owns.
     #[swift_bridge(swift_name = "dialVsock")]
-    fn dial_vsock(self: &CzLinuxContainer, port: u32) -> CzOutcome;
+    fn dial_vsock(self: &CzLinuxContainer, port: u32, completion: RustCompletion) -> CzTask;
     // The outcome holds the instance `withVirtualMachineInstance` hands out.
     #[swift_bridge(swift_name = "virtualMachineInstance")]
-    fn virtual_machine_instance(self: &CzLinuxContainer) -> CzOutcome;
+    fn virtual_machine_instance(self: &CzLinuxContainer, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "closeStdin")]
-    fn close_stdin(self: &CzLinuxContainer) -> CzOutcome;
+    fn close_stdin(self: &CzLinuxContainer, completion: RustCompletion) -> CzTask;
     // `categories` is a `StatCategory`'s raw value.
-    fn statistics(self: &CzLinuxContainer, categories: i64) -> CzOutcome;
+    fn statistics(self: &CzLinuxContainer, categories: i64, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "filesystemOperation")]
-    fn filesystem_operation(self: &CzLinuxContainer, operation: FilesystemOperationKind, path: &str) -> CzOutcome;
+    fn filesystem_operation(
+      self: &CzLinuxContainer,
+      operation: FilesystemOperationKind,
+      path: &str,
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "copyIn")]
     fn copy_in(
       self: &CzLinuxContainer,
@@ -3212,7 +3313,8 @@ pub(crate) mod ffi {
       mode: u32,
       #[swift_bridge(label = "createParents")] create_parents: bool,
       #[swift_bridge(label = "chunkSize")] chunk_size: usize,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "copyOut")]
     fn copy_out(
       self: &CzLinuxContainer,
@@ -3220,7 +3322,8 @@ pub(crate) mod ffi {
       destination: &str,
       #[swift_bridge(label = "createParents")] create_parents: bool,
       #[swift_bridge(label = "chunkSize")] chunk_size: usize,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
 
     // For unit tests: `LinuxContainer.defaultMounts()` and
     // `defaultOCIMounts()`, as a list of the two, and `defaultCopyChunkSize`.
@@ -3254,16 +3357,17 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "owningContainer")]
     fn owning_container(self: &CzLinuxProcess) -> Option<String>;
     fn pid(self: &CzLinuxProcess) -> i32;
-    fn start(self: &CzLinuxProcess) -> CzOutcome;
-    fn kill(self: &CzLinuxProcess, signal: i32) -> CzOutcome;
-    fn resize(self: &CzLinuxProcess, width: u16, height: u16) -> CzOutcome;
+    fn start(self: &CzLinuxProcess, completion: RustCompletion) -> CzTask;
+    fn kill(self: &CzLinuxProcess, signal: i32, completion: RustCompletion) -> CzTask;
+    fn resize(self: &CzLinuxProcess, width: u16, height: u16, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "closeStdin")]
-    fn close_stdin(self: &CzLinuxProcess) -> CzOutcome;
+    fn close_stdin(self: &CzLinuxProcess, completion: RustCompletion) -> CzTask;
     fn wait(
       self: &CzLinuxProcess,
       #[swift_bridge(label = "timeoutInSeconds")] timeout_in_seconds: Option<i64>,
-    ) -> CzOutcome;
-    fn delete(self: &CzLinuxProcess) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
+    fn delete(self: &CzLinuxProcess, completion: RustCompletion) -> CzTask;
   }
 
   extern "Swift" {
@@ -3298,23 +3402,25 @@ pub(crate) mod ffi {
       rootfs: RustMount,
       seed: RustPodContainerConfiguration,
       configuration: RustConfigurePodContainer,
-    ) -> CzOutcome;
-    fn create(self: &CzLinuxPod) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
+    fn create(self: &CzLinuxPod, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "startContainer")]
-    fn start_container(self: &CzLinuxPod, id: &str) -> CzOutcome;
+    fn start_container(self: &CzLinuxPod, id: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "stopContainer")]
-    fn stop_container(self: &CzLinuxPod, id: &str) -> CzOutcome;
-    fn stop(self: &CzLinuxPod) -> CzOutcome;
+    fn stop_container(self: &CzLinuxPod, id: &str, completion: RustCompletion) -> CzTask;
+    fn stop(self: &CzLinuxPod, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "killContainer")]
-    fn kill_container(self: &CzLinuxPod, id: &str, signal: i32) -> CzOutcome;
+    fn kill_container(self: &CzLinuxPod, id: &str, signal: i32, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "waitContainer")]
     fn wait_container(
       self: &CzLinuxPod,
       id: &str,
       #[swift_bridge(label = "timeoutInSeconds")] timeout_in_seconds: Option<i64>,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "resizeContainer")]
-    fn resize_container(self: &CzLinuxPod, id: &str, width: u16, height: u16) -> CzOutcome;
+    fn resize_container(self: &CzLinuxPod, id: &str, width: u16, height: u16, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "execInContainer")]
     fn exec_in_container(
       self: &CzLinuxPod,
@@ -3322,26 +3428,39 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "processID")] process_id: &str,
       seed: RustLinuxProcessConfiguration,
       configuration: RustConfigureProcess,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "listContainers")]
-    fn list_containers(self: &CzLinuxPod) -> Vec<String>;
+    fn list_containers(self: &CzLinuxPod, completion: RustCompletion) -> CzTask;
     fn statistics(
       self: &CzLinuxPod,
       #[swift_bridge(label = "hasContainerIDs")] has_container_ids: bool,
       #[swift_bridge(label = "containerIDs")] container_ids: Vec<String>,
       categories: i64,
-    ) -> CzOutcome;
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "dialVsock")]
-    fn dial_vsock(self: &CzLinuxPod, port: u32) -> CzOutcome;
+    fn dial_vsock(self: &CzLinuxPod, port: u32, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "virtualMachineInstance")]
-    fn virtual_machine_instance(self: &CzLinuxPod) -> CzOutcome;
+    fn virtual_machine_instance(self: &CzLinuxPod, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "filesystemOperation")]
-    fn filesystem_operation(self: &CzLinuxPod, id: &str, operation: FilesystemOperationKind, path: &str) -> CzOutcome;
+    fn filesystem_operation(
+      self: &CzLinuxPod,
+      id: &str,
+      operation: FilesystemOperationKind,
+      path: &str,
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "closeContainerStdin")]
-    fn close_container_stdin(self: &CzLinuxPod, id: &str) -> CzOutcome;
+    fn close_container_stdin(self: &CzLinuxPod, id: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "relayUnixSocket")]
-    fn relay_unix_socket(self: &CzLinuxPod, id: &str, socket: CzUnixSocketConfiguration) -> CzOutcome;
+    fn relay_unix_socket(
+      self: &CzLinuxPod,
+      id: &str,
+      socket: CzUnixSocketConfiguration,
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "attachVolume")]
-    fn attach_volume(self: &CzLinuxPod, volume: RustPodVolume) -> CzOutcome;
+    fn attach_volume(self: &CzLinuxPod, volume: RustPodVolume, completion: RustCompletion) -> CzTask;
   }
 }

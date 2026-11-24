@@ -5,10 +5,12 @@ use super::CzImageStore;
 use super::CzNetwork;
 use super::CzOutcome;
 use super::CzSnapshots;
+use super::CzTask;
 use super::CzVirtualMachineManager;
 use crate::containerization::container;
 use crate::containerization::vm;
 use crate::platform;
+use crate::task::Completion;
 use std::convert::Infallible;
 
 taken!(container_manager -> CzContainerManager);
@@ -17,6 +19,10 @@ handles!(CzContainerManager);
 
 failing!(
   cz_container_manager_at_root(vm::Kernel, container::Mount, Option<String>, CzNetwork, bool, bool, CzSnapshots),
+  cz_container_manager_with_vmm(CzVirtualMachineManager, CzNetwork, CzSnapshots),
+);
+
+failing_tasks!(
   cz_container_manager_at_root_with_initfs_reference(
     vm::Kernel,
     &str,
@@ -25,14 +31,21 @@ failing!(
     bool,
     bool,
     CzSnapshots,
-  ),
-  cz_container_manager_with_vmm(CzVirtualMachineManager, CzNetwork, CzSnapshots),
+  )
 );
 
 // `ContainerManager`'s inits that take an image store.
 uninhabited!(CzImageStore {
   fn container_manager(vm::Kernel, container::Mount, CzNetwork, bool, bool, CzSnapshots) -> CzOutcome;
-  fn container_manager_with_initfs_reference(vm::Kernel, &str, CzNetwork, bool, bool, CzSnapshots) -> CzOutcome;
+  fn container_manager_with_initfs_reference(
+    vm::Kernel,
+    &str,
+    CzNetwork,
+    bool,
+    bool,
+    CzSnapshots,
+    Completion,
+  ) -> CzTask;
 });
 
 uninhabited!(CzContainerManager {
@@ -45,7 +58,8 @@ uninhabited!(CzContainerManager {
     platform::Progress,
     container::linux_container::Configuration,
     platform::ConfigureContainer,
-  ) -> CzOutcome;
+    Completion,
+  ) -> CzTask;
   fn create(
     &str,
     CzImage,
@@ -53,7 +67,8 @@ uninhabited!(CzContainerManager {
     platform::Progress,
     container::linux_container::Configuration,
     platform::ConfigureContainer,
-  ) -> CzOutcome;
+    Completion,
+  ) -> CzTask;
   fn create_with_rootfs(
     &str,
     CzImage,
@@ -61,7 +76,8 @@ uninhabited!(CzContainerManager {
     container::container_manager::CreateWithRootfsOptions,
     container::linux_container::Configuration,
     platform::ConfigureContainer,
-  ) -> CzOutcome;
+    Completion,
+  ) -> CzTask;
   fn release_network(&str) -> CzOutcome;
   fn delete(&str) -> CzOutcome;
 });

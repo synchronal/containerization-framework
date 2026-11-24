@@ -8,6 +8,7 @@
 
 mod support;
 
+use cfw::task::BlockOn;
 use containerization_framework as cfw;
 use support::container::Container;
 
@@ -129,6 +130,7 @@ fn reaches_its_store_and_creates_from_a_reference() {
 
   let container = manager
     .create_with_reference(name, support::store::IMAGE, options, |_| Ok(()))
+    .block_on()
     .expect("the manager should create from a reference it has");
 
   assert_eq!(container.id(), name);
@@ -185,12 +187,14 @@ fn creates_a_container_from_its_snapshots() {
       },
       |_| Ok(()),
     )
+    .block_on()
     .expect("the manager should create from a snapshot");
 
   assert_eq!(container.id(), name);
   assert!(
     snapshots
       .get(&image, None)
+      .block_on()
       .expect("Swift looks for the snapshot")
       .is_some(),
     "creating the container unpacked the image into the snapshots"
@@ -210,6 +214,7 @@ fn opens_a_store_at_its_root() {
     Some(&support::store::root()),
     Default::default(),
   )
+  .block_on()
   .expect("a manager should open the suite's store");
 
   assert_eq!(manager.image_store().path(), support::store::image_store().path());

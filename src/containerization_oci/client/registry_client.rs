@@ -131,28 +131,35 @@ impl RegistryClient {
   }
 
   /// `RegistryClient.ping()`.
-  pub fn ping(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.ping(), "ping the registry").map(drop)
+  pub async fn ping(&self) -> Result<(), Error> {
+    platform::awaiting(|completion| self.handle.ping(completion), "ping the registry")
+      .map(drop)
+      .await
   }
 
   /// `RegistryClient.resolve(name:tag:)`.
-  pub fn resolve(&self, name: &str, tag: &str) -> Result<image::Descriptor, Error> {
-    platform::outcome(self.handle.resolve(name, tag), format!("resolve {name}:{tag}"))
-      .map(|outcome| outcome.descriptor())
+  pub async fn resolve(&self, name: &str, tag: &str) -> Result<image::Descriptor, Error> {
+    platform::awaiting(
+      |completion| self.handle.resolve(name, tag, completion),
+      format!("resolve {name}:{tag}"),
+    )
+    .map(|outcome| outcome.descriptor())
+    .await
   }
 
   /// `RegistryClient.fetchData(name:descriptor:)`.
-  pub fn fetch_data(&self, name: &str, descriptor: &image::Descriptor) -> Result<Vec<u8>, Error> {
-    platform::outcome(
-      self.handle.fetch_data(name, descriptor.clone()),
+  pub async fn fetch_data(&self, name: &str, descriptor: &image::Descriptor) -> Result<Vec<u8>, Error> {
+    platform::awaiting(
+      |completion| self.handle.fetch_data(name, descriptor.clone(), completion),
       format!("fetch {} from {name}", descriptor.digest),
     )
     .map(|outcome| outcome.bytes())
+    .await
   }
 
   /// `RegistryClient.fetchBlob(name:descriptor:into:progress:)`: the size,
   /// and the digest as its `digestString`.
-  pub fn fetch_blob(
+  pub async fn fetch_blob(
     &self,
     name: &str,
     descriptor: &image::Descriptor,
@@ -160,45 +167,58 @@ impl RegistryClient {
     progress: Option<containerization_extras::ProgressHandler>,
   ) -> Result<(i64, String), Error> {
     let path = platform::path(into)?;
-    let outcome = platform::outcome(
-      platform::progressing(progress, |progress| {
-        self
-          .handle
-          .fetch_blob(name, descriptor.clone(), path, progress)
-      }),
-      format!("fetch {} from {name} into {}", descriptor.digest, into.display()),
-    )?;
 
-    Ok((outcome.written_size(), outcome.written_digest()))
+    platform::progressing(progress, |progress| {
+      platform::awaiting(
+        |completion| {
+          self
+            .handle
+            .fetch_blob(name, descriptor.clone(), path, progress, completion)
+        },
+        format!("fetch {} from {name} into {}", descriptor.digest, into.display()),
+      )
+    })
+    .map(|outcome| (outcome.written_size(), outcome.written_digest()))
+    .await
   }
 
   /// `RegistryClient.catalog(prefix:maxEntries:)`.
-  pub fn catalog(&self, options: CatalogOptions<'_>) -> Result<Vec<String>, Error> {
-    platform::outcome(
-      self
-        .handle
-        .catalog(options.prefix.map(str::to_string), options.max_entries),
+  pub async fn catalog(&self, options: CatalogOptions<'_>) -> Result<Vec<String>, Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .catalog(options.prefix.map(str::to_string), options.max_entries, completion)
+      },
       "list the registry's repositories",
     )
     .map(|outcome| outcome.strings())
+    .await
   }
 
   /// `RegistryClient.tags(name:maxEntries:)`. Swift's `maxEntries` defaults
   /// to [`Self::DEFAULT_MAX_LIST_ENTRIES`].
-  pub fn tags(&self, name: &str, max_entries: isize) -> Result<Vec<String>, Error> {
-    platform::outcome(self.handle.tags(name, max_entries), format!("list the tags of {name}"))
-      .map(|outcome| outcome.strings())
+  pub async fn tags(&self, name: &str, max_entries: isize) -> Result<Vec<String>, Error> {
+    platform::awaiting(
+      |completion| self.handle.tags(name, max_entries, completion),
+      format!("list the tags of {name}"),
+    )
+    .map(|outcome| outcome.strings())
+    .await
   }
 
   /// `RegistryClient.referrers(name:digest:artifactType:)`. Swift's
   /// `artifactType` defaults to `nil`.
-  pub fn referrers(&self, name: &str, digest: &str, artifact_type: Option<&str>) -> Result<image::Index, Error> {
-    platform::outcome(
-      self
-        .handle
-        .referrers(name, digest, artifact_type.map(str::to_string)),
+  pub async fn referrers(&self, name: &str, digest: &str, artifact_type: Option<&str>) -> Result<image::Index, Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .referrers(name, digest, artifact_type.map(str::to_string), completion)
+      },
       format!("list what refers to {digest} in {name}"),
     )
     .map(|outcome| outcome.index())
+    .await
   }
 }

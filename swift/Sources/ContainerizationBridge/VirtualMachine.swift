@@ -80,36 +80,36 @@ final class CzVirtualMachineInstance: Sendable {
     }
   }
 
-  func start() -> CzOutcome {
-    .awaiting { try await self.instance.start() }
+  func start(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.instance.start() }
   }
 
-  func stop() -> CzOutcome {
-    .awaiting { try await self.instance.stop() }
+  func stop(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.instance.stop() }
   }
 
-  func pause() -> CzOutcome {
-    .awaiting { try await self.instance.pause() }
+  func pause(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.instance.pause() }
   }
 
-  func resume() -> CzOutcome {
-    .awaiting { try await self.instance.resume() }
+  func resume(completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.instance.resume() }
   }
 
   /// The dialed handle doesn't close its descriptor, so Rust takes it.
-  func dial(port: UInt32) -> CzOutcome {
-    .awaiting { try await self.instance.dial(port).fileDescriptor }
+  func dial(port: UInt32, completion: RustCompletion) -> CzTask {
+    .awaiting(completion) { try await self.instance.dial(port).fileDescriptor }
   }
 
   func listen(port: UInt32) -> CzOutcome {
     CzOutcome { CzVsockListener(try instance.listen(port)) }
   }
 
-  func hotplug(block: RustMount, id: RustStr) -> CzOutcome {
+  func hotplug(block: RustMount, id: RustStr, completion: RustCompletion) -> CzTask {
     let block = Containerization.Mount(block)
     let id = id.toString()
 
-    return .awaiting { try await self.instance.hotplug(block, id: id) }
+    return .awaiting(completion) { try await self.instance.hotplug(block, id: id) }
   }
 
   func registerMounts(id: RustStr, rootfs: RustAttachedFilesystem, additionalMounts: RustVec<RustMount>) -> CzOutcome {
@@ -120,28 +120,28 @@ final class CzVirtualMachineInstance: Sendable {
     return CzOutcome { try instance.registerMounts(id: id, rootfs: rootfs, additionalMounts: additionalMounts) }
   }
 
-  func releaseHotplug(id: RustStr) -> CzOutcome {
+  func releaseHotplug(id: RustStr, completion: RustCompletion) -> CzTask {
     let id = id.toString()
 
-    return .awaiting { try await self.instance.releaseHotplug(id: id) }
+    return .awaiting(completion) { try await self.instance.releaseHotplug(id: id) }
   }
 
-  func hotplugVirtioFS(mounts: RustVec<RustMount>, id: RustStr) -> CzOutcome {
+  func hotplugVirtioFS(mounts: RustVec<RustMount>, id: RustStr, completion: RustCompletion) -> CzTask {
     let mounts = mounts.map { Containerization.Mount($0) }
     let id = id.toString()
 
-    return .awaiting { try await self.instance.hotplugVirtioFS(mounts, id: id) }
+    return .awaiting(completion) { try await self.instance.hotplugVirtioFS(mounts, id: id) }
   }
 
-  func releaseVirtioFS(id: RustStr) -> CzOutcome {
+  func releaseVirtioFS(id: RustStr, completion: RustCompletion) -> CzTask {
     let id = id.toString()
 
-    return .awaiting { try await self.instance.releaseVirtioFS(id: id) }
+    return .awaiting(completion) { try await self.instance.releaseVirtioFS(id: id) }
   }
 }
 
-func installRosetta() -> CzOutcome {
-  .awaiting { try await VZVirtualMachineInstance.Configuration.installRosetta() }
+func installRosetta(completion: RustCompletion) -> CzTask {
+  .awaiting(completion) { try await VZVirtualMachineInstance.Configuration.installRosetta() }
 }
 
 /// Unchecked: `next` advances `iterator` only while it holds `advancing`.

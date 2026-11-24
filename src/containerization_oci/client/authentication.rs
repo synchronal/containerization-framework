@@ -32,8 +32,13 @@ impl Authentication {
   }
 
   /// `Authentication.token()`.
-  pub fn token(&self) -> Result<String, Error> {
-    platform::outcome(self.handle.token(), "make an authentication token").map(|outcome| outcome.text())
+  pub async fn token(&self) -> Result<String, Error> {
+    platform::awaiting(
+      |completion| self.handle.token(completion),
+      "make an authentication token",
+    )
+    .map(|outcome| outcome.text())
+    .await
   }
 
   /// An `Authentication?`, as it crosses to Swift.
