@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.14.0
+
 - Every method that binds a Swift `async` method is an `async fn`. Swift runs
   the call on its own threads and wakes the future when it finishes, so the
   crate can work with any async runtime. `task::block_on`, or the `block_on`
