@@ -88,6 +88,22 @@ pub(crate) enum VirtiofsLayoutKind {
   PerTag,
 }
 
+/// `ContainerizationError.Code`. Only Swift makes one.
+#[allow(dead_code)]
+pub(crate) enum ContainerizationErrorCode {
+  Unknown,
+  InvalidArgument,
+  InternalError,
+  Exists,
+  NotFound,
+  Cancelled,
+  InvalidState,
+  Empty,
+  Timeout,
+  Unsupported,
+  Interrupted,
+}
+
 macro_rules! taken {
   ($($name:ident -> $type:ty),* $(,)?) => {
     impl CzOutcome {

@@ -397,3 +397,37 @@ func macAddressIPv6Address(value: UInt64, network: RustIPv6Address) -> CzOutcome
 func macAddressLessThan(lhs: UInt64, rhs: UInt64) -> CzOutcome {
   CzOutcome { MACAddress(lhs) < MACAddress(rhs) }
 }
+
+extension CzOutcome {
+  /// The static property an `AddressError` equals.
+  func addressErrorCase() -> AddressErrorCase {
+    let error = taken() as AddressError
+
+    switch error {
+    case .unableToParse: return .UnableToParse
+    case .invalidZoneIdentifier: return .InvalidZoneIdentifier
+    case .invalidIPv4SuffixInIPv6Address: return .InvalidIPv4SuffixInIPv6Address
+    case .multipleEllipsis: return .MultipleEllipsis
+    case .invalidHexGroup: return .InvalidHexGroup
+    case .malformedAddress: return .MalformedAddress
+    case .incompleteAddress: return .IncompleteAddress
+    default: preconditionFailure("Swift's AddressError has a value Rust lacks: \(error)")
+    }
+  }
+
+  // A `CIDR.Error`: its case, and a list of what the case carries.
+
+  func cidrErrorCase() -> CIDRErrorCase {
+    switch taken() as CIDR.Error {
+    case .invalidCIDR: .InvalidCIDR
+    case .invalidAddressRange: .InvalidAddressRange
+    }
+  }
+
+  func cidrErrorPayload() -> CzOutcome {
+    switch taken() as CIDR.Error {
+    case .invalidCIDR(let cidr): .holding([cidr] as [Any])
+    case .invalidAddressRange(let lower, let upper): .holding([lower, upper] as [Any])
+    }
+  }
+}

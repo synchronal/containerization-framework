@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
-// What the bridge itself fails with. Containerization's own errors pass through
-// unchanged; `bridged` hands either to Rust as a message.
+// What the bridge itself fails with. Rust reads one only as its message, and
+// reads what Containerization throws through the getters in `Errors.swift`.
 //===----------------------------------------------------------------------===//
 
 enum BridgeError: Error, CustomStringConvertible {

@@ -267,4 +267,10 @@ extension CzOutcome {
   func hostsEntryComment() -> String? {
     (taken() as Hosts.Entry).comment
   }
+
+  func signalErrorSignal() -> String {
+    switch taken() as SignalError {
+    case .invalidSignal(let signal): signal
+    }
+  }
 }

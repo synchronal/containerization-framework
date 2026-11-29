@@ -262,6 +262,209 @@ pub(crate) mod ffi {
     Resolve,
   }
 
+  // The Swift type of a thrown error, as `error::SwiftError`'s cases name it.
+  enum ErrorType {
+    Containerization,
+    FileDescriptorOps,
+    VolumeSubpath,
+    RegistryClient,
+    Archive,
+    LibArchive,
+    EXT4,
+    PathIO,
+    Formatter,
+    FileXattrsState,
+    Unpack,
+    Address,
+    CIDR,
+    BasicAuthentication,
+    KeychainHelper,
+    KeychainQuery,
+    ReadStream,
+    File,
+    Terminal,
+    Signal,
+    CapabilityParsing,
+    Allocator,
+    UnixType,
+    Socket,
+    Other,
+  }
+
+  // `AllocatorError`, less what its cases carry.
+  enum AllocatorErrorCase {
+    AllocatorDisabled,
+    AllocatorFull,
+    AlreadyAllocated,
+    InvalidAddress,
+    InvalidArgument,
+    InvalidIndex,
+    NotAllocated,
+    RangeExceeded,
+  }
+
+  // `SocketError`, less what its cases carry.
+  enum SocketErrorCase {
+    Closed,
+    AcceptStreamExists,
+    InvalidOperationOnSocket,
+    MissingBaseAddress,
+    WithErrno,
+    InvalidFileDescriptor,
+  }
+
+  // `AddressError`'s static properties.
+  enum AddressErrorCase {
+    UnableToParse,
+    InvalidZoneIdentifier,
+    InvalidIPv4SuffixInIPv6Address,
+    MultipleEllipsis,
+    InvalidHexGroup,
+    MalformedAddress,
+    IncompleteAddress,
+  }
+
+  // `CIDR.Error`, less what its cases carry.
+  enum CIDRErrorCase {
+    InvalidCIDR,
+    InvalidAddressRange,
+  }
+
+  // `KeychainHelper.Error`, less what its cases carry.
+  enum KeychainHelperErrorCase {
+    KeyNotFound,
+    InvalidInput,
+    QueryError,
+  }
+
+  // `KeychainQuery.Error`, less what its cases carry.
+  enum KeychainQueryErrorCase {
+    UnhandledError,
+    UnexpectedDataFetched,
+    KeyNotPresent,
+    InvalidPasswordConversion,
+  }
+
+  // `ReadStream.Error`, less what its cases carry.
+  enum ReadStreamErrorCase {
+    FailedToCreateStream,
+    NoSuchFileOrDirectory,
+  }
+
+  // `CapabilityParsingError`, less the value each case carries.
+  enum CapabilityParsingErrorCase {
+    InvalidCapabilitySet,
+    InvalidCapabilityName,
+  }
+
+  // `EXT4.Error`, less what its cases carry.
+  enum EXT4ErrorCase {
+    NotFound,
+    CouldNotReadSuperBlock,
+    InvalidSuperBlock,
+    DeepExtentsUnimplemented,
+    InvalidExtents,
+    InvalidXattrEntry,
+    CouldNotReadBlock,
+    InvalidPathEncoding,
+    CouldNotReadInode,
+    CouldNotReadGroup,
+  }
+
+  // `EXT4.PathIOError`, less the path each case carries.
+  enum PathIOErrorCase {
+    NotFound,
+    NotAFile,
+    IsDirectory,
+    NotADirectory,
+    SymlinkLoop,
+    InvalidPath,
+  }
+
+  // `EXT4.Formatter.Error`, less what its cases carry.
+  enum FormatterErrorCase {
+    NotDirectory,
+    NotFile,
+    NotFound,
+    AlreadyExists,
+    UnsupportedFiletype,
+    MaximumLinksExceeded,
+    FileTooBig,
+    InvalidLink,
+    InvalidName,
+    NoSpaceForTrailingDEntry,
+    InsufficientSpaceForGroupDescriptorBlocks,
+    CannotCreateHardlinksToDirTarget,
+    CannotTruncateFile,
+    CannotCreateSparseFile,
+    CannotResizeFS,
+    InternalInconsistency,
+    InvalidBlockSize,
+    JournalTooSmall,
+    JournalTooLarge,
+  }
+
+  // `EXT4.FileXattrsState.Error`, less what its cases carry.
+  enum FileXattrsStateErrorCase {
+    InsufficientSpace,
+    MalformedXattrBuffer,
+    ConvertAsciiString,
+    NonAsciiXattrName,
+    MissingXAttrHeader,
+    InvalidXAttr,
+  }
+
+  // `UnpackError`, less what its cases carry.
+  enum UnpackErrorCase {
+    InvalidName,
+    CircularLinks,
+    PathTraversal,
+  }
+
+  // `RegistryClient.Error`, less what its cases carry.
+  enum RegistryClientErrorCase {
+    InvalidStatus,
+    InsecureCredentialExchange,
+  }
+
+  // `ArchiveError`, less what its cases carry.
+  enum ArchiveErrorCase {
+    UnableToCreateArchive,
+    NoUnderlyingArchive,
+    NoArchiveInCallback,
+    NoDelegateConfigured,
+    DelegateFreedBeforeCallback,
+    UnableToSetFormat,
+    UnableToAddFilter,
+    UnableToWriteEntryHeader,
+    UnableToWriteData,
+    UnableToCloseArchive,
+    UnableToOpenArchive,
+    UnableToSetOption,
+    FailedToSetLocale,
+    FailedToGetProperty,
+    FailedToDetectFilter,
+    FailedToDetectFormat,
+    FailedToExtractArchive,
+    FailedToCreateArchive,
+    InvalidBaseAddressArchiveWrite,
+  }
+
+  // `ContainerizationError.Code`.
+  enum ContainerizationErrorCode {
+    Unknown,
+    InvalidArgument,
+    InternalError,
+    Exists,
+    NotFound,
+    Cancelled,
+    InvalidState,
+    Empty,
+    Timeout,
+    Unsupported,
+    Interrupted,
+  }
+
   // vmnet's `operating_modes_t`.
   enum VmnetMode {
     Shared,
@@ -756,15 +959,11 @@ pub(crate) mod ffi {
     // first, then takes the one value the call makes, once. These getters
     // read a shape rather than a type.
     type CzOutcome;
+    // What was thrown, as Swift describes it.
     fn error(self: &CzOutcome) -> Option<String>;
-    #[swift_bridge(swift_name = "errorCode")]
-    fn error_code(self: &CzOutcome) -> Option<String>;
-    // A failed outcome's thrown `FileDescriptorOps.Error`, or `Absent`.
-    #[swift_bridge(swift_name = "thrownFdOpsError")]
-    fn thrown_fd_ops_error_outcome(self: &CzOutcome) -> CzOutcome;
-    // A failed outcome's thrown `VolumeSubpath.Error`, or `Absent`.
-    #[swift_bridge(swift_name = "thrownVolumeSubpathError")]
-    fn thrown_volume_subpath_error_outcome(self: &CzOutcome) -> CzOutcome;
+    // An outcome holding what Containerization threw, for the getters in
+    // Errors.swift, or `Absent` when the bridge itself failed.
+    fn thrown(self: &CzOutcome) -> CzOutcome;
     // Whether an optional result is there.
     #[swift_bridge(swift_name = "isSome")]
     fn is_some(self: &CzOutcome) -> bool;
@@ -796,6 +995,25 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "hasBytes")]
     fn has_bytes(self: &CzOutcome) -> bool;
     fn bytes(self: &CzOutcome) -> Vec<u8>;
+  }
+
+  extern "Swift" {
+    // Errors.swift
+    //
+    // An error's Swift type and description, and a `ContainerizationError`'s
+    // fields. Each other type's fields are read through getters in the block
+    // of the file that binds its module.
+    #[swift_bridge(swift_name = "errorType")]
+    fn error_type(self: &CzOutcome) -> ErrorType;
+    #[swift_bridge(swift_name = "errorDescription")]
+    fn error_description(self: &CzOutcome) -> String;
+    #[swift_bridge(swift_name = "containerizationErrorCode")]
+    fn containerization_error_code(self: &CzOutcome) -> ContainerizationErrorCode;
+    #[swift_bridge(swift_name = "containerizationErrorMessage")]
+    fn containerization_error_message(self: &CzOutcome) -> String;
+    // The `cause`, or `Absent`.
+    #[swift_bridge(swift_name = "containerizationErrorCause")]
+    fn containerization_error_cause(self: &CzOutcome) -> CzOutcome;
   }
 
   extern "Swift" {
@@ -1422,6 +1640,12 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "envKeys")] env_keys: Vec<String>,
       #[swift_bridge(label = "envValues")] env_values: Vec<String>,
     ) -> CzOutcome;
+    // An `AllocatorError`'s case, and an outcome holding a list of what the
+    // case carries.
+    #[swift_bridge(swift_name = "allocatorErrorCase")]
+    fn allocator_error_case(self: &CzOutcome) -> AllocatorErrorCase;
+    #[swift_bridge(swift_name = "allocatorErrorPayload")]
+    fn allocator_error_payload(self: &CzOutcome) -> CzOutcome;
   }
 
   extern "Swift" {
@@ -1612,6 +1836,14 @@ pub(crate) mod ffi {
     fn cz_mac_address_ipv6_address(value: u64, network: RustIPv6Address) -> CzOutcome;
     #[swift_bridge(swift_name = "macAddressLessThan")]
     fn cz_mac_address_less_than(lhs: u64, rhs: u64) -> CzOutcome;
+    // An `AddressError`'s static property, and a `CIDR.Error`'s case and an
+    // outcome holding a list of what the case carries.
+    #[swift_bridge(swift_name = "addressErrorCase")]
+    fn address_error_case(self: &CzOutcome) -> AddressErrorCase;
+    #[swift_bridge(swift_name = "cidrErrorCase")]
+    fn cidr_error_case(self: &CzOutcome) -> CIDRErrorCase;
+    #[swift_bridge(swift_name = "cidrErrorPayload")]
+    fn cidr_error_payload(self: &CzOutcome) -> CzOutcome;
   }
 
   extern "Swift" {
@@ -1759,6 +1991,29 @@ pub(crate) mod ffi {
       progress: RustProgressHandler,
       completion: RustCompletion,
     ) -> CzTask;
+
+    // Each error's case, and an outcome holding a list of what the case
+    // carries. Every `PathIOError` case carries only a path.
+    #[swift_bridge(swift_name = "ext4ErrorCase")]
+    fn ext4_error_case(self: &CzOutcome) -> EXT4ErrorCase;
+    #[swift_bridge(swift_name = "ext4ErrorPayload")]
+    fn ext4_error_payload(self: &CzOutcome) -> CzOutcome;
+    #[swift_bridge(swift_name = "pathIOErrorCase")]
+    fn path_io_error_case(self: &CzOutcome) -> PathIOErrorCase;
+    #[swift_bridge(swift_name = "pathIOErrorPath")]
+    fn path_io_error_path(self: &CzOutcome) -> String;
+    #[swift_bridge(swift_name = "formatterErrorCase")]
+    fn formatter_error_case(self: &CzOutcome) -> FormatterErrorCase;
+    #[swift_bridge(swift_name = "formatterErrorPayload")]
+    fn formatter_error_payload(self: &CzOutcome) -> CzOutcome;
+    #[swift_bridge(swift_name = "fileXattrsStateErrorCase")]
+    fn file_xattrs_state_error_case(self: &CzOutcome) -> FileXattrsStateErrorCase;
+    #[swift_bridge(swift_name = "fileXattrsStateErrorPayload")]
+    fn file_xattrs_state_error_payload(self: &CzOutcome) -> CzOutcome;
+    #[swift_bridge(swift_name = "unpackErrorCase")]
+    fn unpack_error_case(self: &CzOutcome) -> UnpackErrorCase;
+    #[swift_bridge(swift_name = "unpackErrorPayload")]
+    fn unpack_error_payload(self: &CzOutcome) -> CzOutcome;
   }
 
   extern "Swift" {
@@ -1782,6 +2037,11 @@ pub(crate) mod ffi {
     // For a unit test: `ReadStream.bufferSize`.
     #[swift_bridge(swift_name = "readStreamBufferSize")]
     fn cz_read_stream_buffer_size() -> isize;
+    // A `ReadStream.Error`'s case, and a `noSuchFileOrDirectory`'s path.
+    #[swift_bridge(swift_name = "readStreamErrorCase")]
+    fn read_stream_error_case(self: &CzOutcome) -> ReadStreamErrorCase;
+    #[swift_bridge(swift_name = "readStreamErrorPath")]
+    fn read_stream_error_path(self: &CzOutcome) -> String;
   }
 
   extern "Swift" {
@@ -1978,6 +2238,18 @@ pub(crate) mod ffi {
     // Swift's call returns `-1`.
     type CzArchiveEntryReader;
     fn read(self: &CzArchiveEntryReader, #[swift_bridge(label = "maxLength")] max_length: usize) -> CzOutcome;
+
+    // An `ArchiveError`'s case, and an outcome holding a list of what the
+    // case carries.
+    #[swift_bridge(swift_name = "archiveErrorCase")]
+    fn archive_error_case(self: &CzOutcome) -> ArchiveErrorCase;
+    #[swift_bridge(swift_name = "archiveErrorPayload")]
+    fn archive_error_payload(self: &CzOutcome) -> CzOutcome;
+    // A `LibArchiveError`'s fields, its source as an outcome holding it.
+    #[swift_bridge(swift_name = "libArchiveErrorSource")]
+    fn lib_archive_error_source(self: &CzOutcome) -> CzOutcome;
+    #[swift_bridge(swift_name = "libArchiveErrorDescription")]
+    fn lib_archive_error_description(self: &CzOutcome) -> String;
   }
 
   extern "Swift" {
@@ -2144,6 +2416,27 @@ pub(crate) mod ffi {
     fn cz_binfmt_path() -> String;
     #[swift_bridge(swift_name = "binfmtEntryAmd64")]
     fn cz_binfmt_entry_amd64() -> Vec<String>;
+    // A `KeychainQuery.Error`'s case and an outcome holding a list of what the
+    // case carries, a `File.Error`'s errno, and a `CapabilityParsingError`'s
+    // case and value.
+    #[swift_bridge(swift_name = "keychainQueryErrorCase")]
+    fn keychain_query_error_case(self: &CzOutcome) -> KeychainQueryErrorCase;
+    #[swift_bridge(swift_name = "keychainQueryErrorPayload")]
+    fn keychain_query_error_payload(self: &CzOutcome) -> CzOutcome;
+    #[swift_bridge(swift_name = "fileErrorNumber")]
+    fn file_error_number(self: &CzOutcome) -> i32;
+    #[swift_bridge(swift_name = "capabilityParsingErrorCase")]
+    fn capability_parsing_error_case(self: &CzOutcome) -> CapabilityParsingErrorCase;
+    #[swift_bridge(swift_name = "capabilityParsingErrorValue")]
+    fn capability_parsing_error_value(self: &CzOutcome) -> String;
+    // A `UnixType.Error`'s name, and a `SocketError`'s case and an outcome
+    // holding a list of what the case carries.
+    #[swift_bridge(swift_name = "unixTypeErrorName")]
+    fn unix_type_error_name(self: &CzOutcome) -> String;
+    #[swift_bridge(swift_name = "socketErrorCase")]
+    fn socket_error_case(self: &CzOutcome) -> SocketErrorCase;
+    #[swift_bridge(swift_name = "socketErrorPayload")]
+    fn socket_error_payload(self: &CzOutcome) -> CzOutcome;
   }
 
   extern "Swift" {
@@ -2415,6 +2708,9 @@ pub(crate) mod ffi {
     fn cz_signal_darwin_values() -> Vec<i32>;
     #[swift_bridge(swift_name = "systemPlatformRawValues")]
     fn cz_system_platform_raw_values() -> Vec<String>;
+    // A `SignalError`'s signal.
+    #[swift_bridge(swift_name = "signalErrorSignal")]
+    fn signal_error_signal(self: &CzOutcome) -> String;
   }
 
   extern "Swift" {
@@ -2531,6 +2827,11 @@ pub(crate) mod ffi {
     fn registry_info_modified_date(self: &CzOutcome) -> f64;
     #[swift_bridge(swift_name = "registryInfoCreatedDate")]
     fn registry_info_created_date(self: &CzOutcome) -> f64;
+    // A `KeychainHelper.Error`'s case, and a `queryError`'s message.
+    #[swift_bridge(swift_name = "keychainHelperErrorCase")]
+    fn keychain_helper_error_case(self: &CzOutcome) -> KeychainHelperErrorCase;
+    #[swift_bridge(swift_name = "keychainHelperErrorMessage")]
+    fn keychain_helper_error_message(self: &CzOutcome) -> String;
   }
 
   extern "Swift" {
@@ -2596,6 +2897,12 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "artifactType")] artifact_type: Option<String>,
       completion: RustCompletion,
     ) -> CzTask;
+    // A `RegistryClient.Error`'s case, and an outcome holding a list of what
+    // the case carries.
+    #[swift_bridge(swift_name = "registryClientErrorCase")]
+    fn registry_client_error_case(self: &CzOutcome) -> RegistryClientErrorCase;
+    #[swift_bridge(swift_name = "registryClientErrorPayload")]
+    fn registry_client_error_payload(self: &CzOutcome) -> CzOutcome;
   }
 
   extern "Swift" {

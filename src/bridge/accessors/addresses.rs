@@ -97,6 +97,55 @@ impl containerization_extras::DefaultRoute {
 }
 
 impl ffi::CzOutcome {
+  /// The `AddressError` an outcome holds.
+  pub(crate) fn address_error(&self) -> address::AddressError {
+    type Case = ffi::AddressErrorCase;
+
+    match self.address_error_case() {
+      Case::UnableToParse => address::AddressError::UnableToParse,
+      Case::InvalidZoneIdentifier => address::AddressError::InvalidZoneIdentifier,
+      Case::InvalidIPv4SuffixInIPv6Address => address::AddressError::InvalidIPv4SuffixInIPv6Address,
+      Case::MultipleEllipsis => address::AddressError::MultipleEllipsis,
+      Case::InvalidHexGroup => address::AddressError::InvalidHexGroup,
+      Case::MalformedAddress => address::AddressError::MalformedAddress,
+      Case::IncompleteAddress => address::AddressError::IncompleteAddress,
+    }
+  }
+
+  /// The `AllocatorError` an outcome holds.
+  pub(crate) fn allocator_error(&self) -> containerization_extras::AllocatorError {
+    type AllocatorError = containerization_extras::AllocatorError;
+    type Case = ffi::AllocatorErrorCase;
+    let payload = self.allocator_error_payload();
+    let text = || payload.at(0).text();
+
+    match self.allocator_error_case() {
+      Case::AllocatorDisabled => AllocatorError::AllocatorDisabled,
+      Case::AllocatorFull => AllocatorError::AllocatorFull,
+      Case::AlreadyAllocated => AllocatorError::AlreadyAllocated(text()),
+      Case::InvalidAddress => AllocatorError::InvalidAddress(text()),
+      Case::InvalidArgument => AllocatorError::InvalidArgument(text()),
+      Case::InvalidIndex => AllocatorError::InvalidIndex(payload.at(0).integer() as isize),
+      Case::NotAllocated => AllocatorError::NotAllocated(text()),
+      Case::RangeExceeded => AllocatorError::RangeExceeded,
+    }
+  }
+
+  /// The `CIDR.Error` an outcome holds.
+  pub(crate) fn cidr_error(&self) -> address::cidr::Error {
+    let payload = self.cidr_error_payload();
+
+    match self.cidr_error_case() {
+      ffi::CIDRErrorCase::InvalidCIDR => address::cidr::Error::InvalidCIDR {
+        cidr: payload.at(0).text(),
+      },
+      ffi::CIDRErrorCase::InvalidAddressRange => address::cidr::Error::InvalidAddressRange {
+        lower: payload.at(0).text(),
+        upper: payload.at(1).text(),
+      },
+    }
+  }
+
   pub(crate) fn ipv4_address(&self) -> address::IPv4Address {
     address::IPv4Address::new(self.ipv4_value())
   }

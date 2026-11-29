@@ -82,3 +82,29 @@ func proxyFromEnvironment(
     return absent(proxy?.absoluteString)
   }
 }
+
+extension CzOutcome {
+  // An `AllocatorError`: its case, and a list of what the case carries.
+
+  func allocatorErrorCase() -> AllocatorErrorCase {
+    switch taken() as AllocatorError {
+    case .allocatorDisabled: .AllocatorDisabled
+    case .allocatorFull: .AllocatorFull
+    case .alreadyAllocated: .AlreadyAllocated
+    case .invalidAddress: .InvalidAddress
+    case .invalidArgument: .InvalidArgument
+    case .invalidIndex: .InvalidIndex
+    case .notAllocated: .NotAllocated
+    case .rangeExceeded: .RangeExceeded
+    }
+  }
+
+  func allocatorErrorPayload() -> CzOutcome {
+    switch taken() as AllocatorError {
+    case .alreadyAllocated(let text), .invalidAddress(let text), .invalidArgument(let text), .notAllocated(let text):
+      .holding([text] as [Any])
+    case .invalidIndex(let index): .holding([Int64(index)] as [Any])
+    case .allocatorDisabled, .allocatorFull, .rangeExceeded: .holding([] as [Any])
+    }
+  }
+}

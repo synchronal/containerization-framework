@@ -1,13 +1,35 @@
-//! `ReadStream`, and the stream its `dataStream` becomes.
+//! `ReadStream`, the stream its `dataStream` becomes, and the [`Error`] it
+//! throws.
 
-use crate::error::Error;
+use crate::error;
 use crate::platform;
 use crate::platform::ffi;
 use crate::task;
 use futures_core::Stream;
+use std::fmt;
 use std::future::Future;
 use std::marker::PhantomData;
 use std::path::Path;
+use std::path::PathBuf;
+
+/// `ReadStream.Error`. Its [`fmt::Display`] is Swift's `description`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Error {
+  FailedToCreateStream,
+  /// The path of the URL.
+  NoSuchFileOrDirectory(PathBuf),
+}
+
+impl fmt::Display for Error {
+  fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match self {
+      Self::FailedToCreateStream => formatter.write_str("failed to create stream"),
+      Self::NoSuchFileOrDirectory(path) => write!(formatter, "no such file or directory: {}", path.display()),
+    }
+  }
+}
+
+impl std::error::Error for Error {}
 use std::pin::Pin;
 use std::task::Context;
 use std::task::Poll;
@@ -29,13 +51,13 @@ impl ReadStream {
   pub const BUFFER_SIZE: usize = 1024 * 1024;
 
   /// `ReadStream()`, which reads nothing.
-  pub fn new() -> Result<Self, Error> {
+  pub fn new() -> Result<Self, error::Error> {
     Self::opened(ffi::cz_read_stream_new(), "make an empty read stream")
   }
 
   /// `ReadStream(url:bufferSize:)`. Swift's `bufferSize` defaults to
   /// [`ReadStream::BUFFER_SIZE`].
-  pub fn with_url(url: &Path, buffer_size: usize) -> Result<Self, Error> {
+  pub fn with_url(url: &Path, buffer_size: usize) -> Result<Self, error::Error> {
     Self::opened(
       ffi::cz_read_stream_with_url(platform::path(url)?, buffer_size),
       format!("read {}", url.display()),
@@ -44,21 +66,21 @@ impl ReadStream {
 
   /// `ReadStream(data:bufferSize:)`. Swift's `bufferSize` defaults to
   /// [`ReadStream::BUFFER_SIZE`].
-  pub fn with_data(data: &[u8], buffer_size: usize) -> Result<Self, Error> {
+  pub fn with_data(data: &[u8], buffer_size: usize) -> Result<Self, error::Error> {
     Self::opened(
       ffi::cz_read_stream_with_data(data.to_vec(), buffer_size),
       "read bytes as a stream",
     )
   }
 
-  fn opened(outcome: ffi::CzOutcome, action: impl Into<String>) -> Result<Self, Error> {
+  fn opened(outcome: ffi::CzOutcome, action: impl Into<String>) -> Result<Self, error::Error> {
     platform::outcome(outcome, action).map(|outcome| Self {
       handle: outcome.read_stream(),
     })
   }
 
   /// `ReadStream.reset()`.
-  pub fn reset(&self) -> Result<(), Error> {
+  pub fn reset(&self) -> Result<(), error::Error> {
     platform::outcome(self.handle.reset(), "reset a read stream").map(drop)
   }
 

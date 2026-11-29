@@ -5,5 +5,7 @@
 
 pub mod ext4;
 mod file_timestamps;
+mod unpack_error;
 
 pub use self::file_timestamps::FileTimestamps;
+pub use self::unpack_error::UnpackError;

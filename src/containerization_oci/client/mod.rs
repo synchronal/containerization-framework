@@ -1,7 +1,7 @@
 //! Registry clients, and the credentials they authenticate with.
 
-mod authentication;
-mod keychain_helper;
+pub mod authentication;
+pub mod keychain_helper;
 pub mod registry_client;
 mod retry_options;
 

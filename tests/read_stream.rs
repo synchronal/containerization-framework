@@ -95,5 +95,13 @@ fn says_which_file_it_could_not_stream() {
   )
   .expect_err("a file that doesn't exist");
 
-  assert!(error.to_string().contains("/nowhere/data.bin"), "{error}");
+  let cfw::Error::Swift { error: thrown, .. } = &error else {
+    panic!("Swift should have thrown, not {error:?}");
+  };
+  assert_eq!(
+    *thrown,
+    cfw::error::SwiftError::ReadStream(cfw::containerization_io::read_stream::Error::NoSuchFileOrDirectory(
+      "/nowhere/data.bin".into()
+    ))
+  );
 }

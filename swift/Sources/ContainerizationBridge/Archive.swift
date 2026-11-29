@@ -543,4 +543,60 @@ extension CzOutcome {
   func dataMapValue(key: RustStr) -> RustVec<UInt8> {
     rustVec((taken() as [String: Data])[key.toString()] ?? Data())
   }
+
+  // An `ArchiveError`: its case, and a list of what the case carries.
+
+  func archiveErrorCase() -> ArchiveErrorCase {
+    switch taken() as ArchiveError {
+    case .unableToCreateArchive: .UnableToCreateArchive
+    case .noUnderlyingArchive: .NoUnderlyingArchive
+    case .noArchiveInCallback: .NoArchiveInCallback
+    case .noDelegateConfigured: .NoDelegateConfigured
+    case .delegateFreedBeforeCallback: .DelegateFreedBeforeCallback
+    case .unableToSetFormat: .UnableToSetFormat
+    case .unableToAddFilter: .UnableToAddFilter
+    case .unableToWriteEntryHeader: .UnableToWriteEntryHeader
+    case .unableToWriteData: .UnableToWriteData
+    case .unableToCloseArchive: .UnableToCloseArchive
+    case .unableToOpenArchive: .UnableToOpenArchive
+    case .unableToSetOption: .UnableToSetOption
+    case .failedToSetLocale: .FailedToSetLocale
+    case .failedToGetProperty: .FailedToGetProperty
+    case .failedToDetectFilter: .FailedToDetectFilter
+    case .failedToDetectFormat: .FailedToDetectFormat
+    case .failedToExtractArchive: .FailedToExtractArchive
+    case .failedToCreateArchive: .FailedToCreateArchive
+    case .invalidBaseAddressArchiveWrite: .InvalidBaseAddressArchiveWrite
+    }
+  }
+
+  /// A code as an `Int32`, or an `Int64` for `unableToWriteData`, then a
+  /// format's or filter's `rawValue`; the locales; a path and a resource
+  /// key's `rawValue`; or a reason.
+  func archiveErrorPayload() -> CzOutcome {
+    switch taken() as ArchiveError {
+    case .unableToSetFormat(let code, let format): .holding([code, format.rawValue] as [Any])
+    case .unableToAddFilter(let code, let filter): .holding([code, filter.rawValue] as [Any])
+    case .unableToWriteEntryHeader(let code), .unableToCloseArchive(let code), .unableToOpenArchive(let code),
+      .unableToSetOption(let code):
+      .holding([code] as [Any])
+    case .unableToWriteData(let code): .holding([Int64(code)] as [Any])
+    case .failedToSetLocale(let locales): .holding([locales] as [Any])
+    case .failedToGetProperty(let path, let key): .holding([path, key.rawValue] as [Any])
+    case .failedToExtractArchive(let reason), .failedToCreateArchive(let reason): .holding([reason] as [Any])
+    case .unableToCreateArchive, .noUnderlyingArchive, .noArchiveInCallback, .noDelegateConfigured,
+      .delegateFreedBeforeCallback, .failedToDetectFilter, .failedToDetectFormat, .invalidBaseAddressArchiveWrite:
+      .holding([] as [Any])
+    }
+  }
+
+  // A `LibArchiveError`, field by field.
+
+  func libArchiveErrorSource() -> CzOutcome {
+    .holding((taken() as LibArchiveError).source)
+  }
+
+  func libArchiveErrorDescription() -> String {
+    (taken() as LibArchiveError).description
+  }
 }

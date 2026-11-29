@@ -324,3 +324,72 @@ func binfmtEntryAmd64() -> RustVec<RustString> {
 
   return rustStrings([entry.name, entry.type, entry.offset, entry.magic, entry.mask, entry.flags])
 }
+
+extension CzOutcome {
+  // A `KeychainQuery.Error`: its case, and a list of what the case carries.
+
+  func keychainQueryErrorCase() -> KeychainQueryErrorCase {
+    switch taken() as KeychainQuery.Error {
+    case .unhandledError: .UnhandledError
+    case .unexpectedDataFetched: .UnexpectedDataFetched
+    case .keyNotPresent: .KeyNotPresent
+    case .invalidPasswordConversion: .InvalidPasswordConversion
+    }
+  }
+
+  func keychainQueryErrorPayload() -> CzOutcome {
+    switch taken() as KeychainQuery.Error {
+    case .unhandledError(let status): .holding([status] as [Any])
+    case .keyNotPresent(let key): .holding([key] as [Any])
+    case .unexpectedDataFetched, .invalidPasswordConversion: .holding([] as [Any])
+    }
+  }
+
+  func fileErrorNumber() -> Int32 {
+    switch taken() as File.Error {
+    case .errno(let number): number
+    }
+  }
+
+  // A `CapabilityParsingError`: its case, and the value it carries.
+
+  func capabilityParsingErrorCase() -> CapabilityParsingErrorCase {
+    switch taken() as CapabilityParsingError {
+    case .invalidCapabilitySet: .InvalidCapabilitySet
+    case .invalidCapabilityName: .InvalidCapabilityName
+    }
+  }
+
+  func capabilityParsingErrorValue() -> String {
+    switch taken() as CapabilityParsingError {
+    case .invalidCapabilitySet(let value), .invalidCapabilityName(let value): value
+    }
+  }
+
+  func unixTypeErrorName() -> String {
+    switch taken() as UnixType.Error {
+    case .nameTooLong(let name): name
+    }
+  }
+
+  // A `SocketError`: its case, and a list of what the case carries.
+
+  func socketErrorCase() -> SocketErrorCase {
+    switch taken() as SocketError {
+    case .closed: .Closed
+    case .acceptStreamExists: .AcceptStreamExists
+    case .invalidOperationOnSocket: .InvalidOperationOnSocket
+    case .missingBaseAddress: .MissingBaseAddress
+    case .withErrno: .WithErrno
+    case .invalidFileDescriptor: .InvalidFileDescriptor
+    }
+  }
+
+  func socketErrorPayload() -> CzOutcome {
+    switch taken() as SocketError {
+    case .invalidOperationOnSocket(let operation): .holding([operation] as [Any])
+    case .withErrno(let message, let errno): .holding([message, errno] as [Any])
+    case .closed, .acceptStreamExists, .missingBaseAddress, .invalidFileDescriptor: .holding([] as [Any])
+    }
+  }
+}

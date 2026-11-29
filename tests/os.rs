@@ -31,7 +31,15 @@ fn parses_capability_names_as_swift_does() {
   );
 
   let error = parse("CAP_NOPE").expect_err("an unknown name");
-  assert!(error.to_string().contains("CAP_NOPE"), "{error}");
+  let cfw::Error::Swift { error: thrown, .. } = &error else {
+    panic!("Swift should have thrown, not {error:?}");
+  };
+  assert_eq!(
+    *thrown,
+    cfw::error::SwiftError::CapabilityParsing(
+      cfw::containerization_os::linux::CapabilityParsingError::InvalidCapabilityName("CAP_NOPE".to_string())
+    )
+  );
 }
 
 #[test]
@@ -61,7 +69,15 @@ fn parses_capability_sets_as_swift_does() {
   );
 
   let error = parse("everything").expect_err("an unknown set");
-  assert!(error.to_string().contains("everything"), "{error}");
+  let cfw::Error::Swift { error: thrown, .. } = &error else {
+    panic!("Swift should have thrown, not {error:?}");
+  };
+  assert_eq!(
+    *thrown,
+    cfw::error::SwiftError::CapabilityParsing(
+      cfw::containerization_os::linux::CapabilityParsingError::InvalidCapabilitySet("everything".to_string())
+    )
+  );
 }
 
 #[test]

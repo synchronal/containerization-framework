@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- Swift errors now reach Rust as typed values. `Error::Swift { action, error }`
+  carries an `error::SwiftError`, which has a case for each Swift error type
+  that can be thrown. An error of any other type, such as one from Foundation
+  or SwiftNIO, arrives as `SwiftError::Other`, with a description.
+  - `ContainerizationError` keeps its `code`, `message` and `cause` as
+    separate fields of `containerization_error::ContainerizationError`, with
+    its `cause` as a `SwiftError`.
+  - These Swift error types are now bound: `RegistryClient.Error` (with
+    swift-nio's `HTTPResponseStatus`), `BasicAuthentication.Error`,
+    `KeychainHelper.Error`, `KeychainQuery.Error`, `ArchiveError`,
+    `LibArchiveError`, `EXT4.Error`, `EXT4.PathIOError`,
+    `EXT4.Formatter.Error`, `EXT4.FileXattrsState.Error`, `UnpackError`,
+    `AddressError`, `CIDR.Error`, `AllocatorError`, `SignalError`,
+    `ReadStream.Error`, `File.Error`, `Terminal.Error`,
+    `CapabilityParsingError`, `UnixType.Error` and `SocketError`. Each one's
+    `Display` matches Swift's description.
+
+### Breaking changes
+
+- `Error::Failed` no longer carries a Swift error, and its `code` field has
+  been removed. Swift's errors arrive as `Error::Swift` instead;
+  `Error::is_code` checks `ContainerizationError`. `Error::Failed` now means
+  that a Rust closure failed or that a value could not cross the ffi bridge.
+- `Error::FileDescriptorOps` and `Error::VolumeSubpath` are removed. Their
+  errors arrive as `SwiftError::FileDescriptorOps` and
+  `SwiftError::VolumeSubpath` inside `Error::Swift`.
+
 ## v0.14.0
 
 - Every method that binds a Swift `async` method is an `async fn`. Swift runs

@@ -351,3 +351,125 @@ func fileTimestampsAccess(seconds: Double) -> RustVec<UInt32> {
   let timestamps = FileTimestamps(access: Date(timeIntervalSince1970: seconds), modification: nil, creation: nil)
   return rustVec([timestamps.accessLo, timestamps.accessHi])
 }
+
+// Each error's case, and a list of what the case carries. A number crosses as
+// a `UInt64`, or an `Int64` where Swift's is signed, and a path as its string.
+
+extension CzOutcome {
+  func ext4ErrorCase() -> EXT4ErrorCase {
+    switch taken() as EXT4.Error {
+    case .notFound: .NotFound
+    case .couldNotReadSuperBlock: .CouldNotReadSuperBlock
+    case .invalidSuperBlock: .InvalidSuperBlock
+    case .deepExtentsUnimplemented: .DeepExtentsUnimplemented
+    case .invalidExtents: .InvalidExtents
+    case .invalidXattrEntry: .InvalidXattrEntry
+    case .couldNotReadBlock: .CouldNotReadBlock
+    case .invalidPathEncoding: .InvalidPathEncoding
+    case .couldNotReadInode: .CouldNotReadInode
+    case .couldNotReadGroup: .CouldNotReadGroup
+    }
+  }
+
+  func ext4ErrorPayload() -> CzOutcome {
+    switch taken() as EXT4.Error {
+    case .notFound(let path), .invalidPathEncoding(let path): .holding([path] as [Any])
+    case .couldNotReadSuperBlock(let path, let offset, let size): .holding([path, offset, Int64(size)] as [Any])
+    case .couldNotReadBlock(let number), .couldNotReadInode(let number), .couldNotReadGroup(let number):
+      .holding([UInt64(number)] as [Any])
+    case .invalidSuperBlock, .deepExtentsUnimplemented, .invalidExtents, .invalidXattrEntry: .holding([] as [Any])
+    }
+  }
+
+  func pathIOErrorCase() -> PathIOErrorCase {
+    switch taken() as EXT4.PathIOError {
+    case .notFound: .NotFound
+    case .notAFile: .NotAFile
+    case .isDirectory: .IsDirectory
+    case .notADirectory: .NotADirectory
+    case .symlinkLoop: .SymlinkLoop
+    case .invalidPath: .InvalidPath
+    }
+  }
+
+  func pathIOErrorPath() -> String {
+    switch taken() as EXT4.PathIOError {
+    case .notFound(let path), .notAFile(let path), .isDirectory(let path), .notADirectory(let path),
+      .symlinkLoop(let path), .invalidPath(let path):
+      path
+    }
+  }
+
+  func formatterErrorCase() -> FormatterErrorCase {
+    switch taken() as EXT4.Formatter.Error {
+    case .notDirectory: .NotDirectory
+    case .notFile: .NotFile
+    case .notFound: .NotFound
+    case .alreadyExists: .AlreadyExists
+    case .unsupportedFiletype: .UnsupportedFiletype
+    case .maximumLinksExceeded: .MaximumLinksExceeded
+    case .fileTooBig: .FileTooBig
+    case .invalidLink: .InvalidLink
+    case .invalidName: .InvalidName
+    case .noSpaceForTrailingDEntry: .NoSpaceForTrailingDEntry
+    case .insufficientSpaceForGroupDescriptorBlocks: .InsufficientSpaceForGroupDescriptorBlocks
+    case .cannotCreateHardlinksToDirTarget: .CannotCreateHardlinksToDirTarget
+    case .cannotTruncateFile: .CannotTruncateFile
+    case .cannotCreateSparseFile: .CannotCreateSparseFile
+    case .cannotResizeFS: .CannotResizeFS
+    case .internalInconsistency: .InternalInconsistency
+    case .invalidBlockSize: .InvalidBlockSize
+    case .journalTooSmall: .JournalTooSmall
+    case .journalTooLarge: .JournalTooLarge
+    }
+  }
+
+  func formatterErrorPayload() -> CzOutcome {
+    switch taken() as EXT4.Formatter.Error {
+    case .notDirectory(let path), .notFile(let path), .notFound(let path), .alreadyExists(let path),
+      .maximumLinksExceeded(let path), .invalidLink(let path), .cannotCreateHardlinksToDirTarget(let path),
+      .cannotTruncateFile(let path), .cannotCreateSparseFile(let path):
+      .holding([path.string] as [Any])
+    case .invalidName(let text), .internalInconsistency(let text): .holding([text] as [Any])
+    case .fileTooBig(let size), .cannotResizeFS(let size), .journalTooSmall(let size), .journalTooLarge(let size):
+      .holding([size] as [Any])
+    case .invalidBlockSize(let size): .holding([UInt64(size)] as [Any])
+    case .unsupportedFiletype, .noSpaceForTrailingDEntry, .insufficientSpaceForGroupDescriptorBlocks:
+      .holding([] as [Any])
+    }
+  }
+
+  func fileXattrsStateErrorCase() -> FileXattrsStateErrorCase {
+    switch taken() as EXT4.FileXattrsState.Error {
+    case .insufficientSpace: .InsufficientSpace
+    case .malformedXattrBuffer: .MalformedXattrBuffer
+    case .convertAsciiString: .ConvertAsciiString
+    case .nonAsciiXattrName: .NonAsciiXattrName
+    case .missingXAttrHeader: .MissingXAttrHeader
+    case .invalidXAttr: .InvalidXAttr
+    }
+  }
+
+  func fileXattrsStateErrorPayload() -> CzOutcome {
+    switch taken() as EXT4.FileXattrsState.Error {
+    case .insufficientSpace(let inode): .holding([Int64(inode)] as [Any])
+    case .convertAsciiString(let text), .invalidXAttr(let text): .holding([text] as [Any])
+    case .malformedXattrBuffer, .nonAsciiXattrName, .missingXAttrHeader: .holding([] as [Any])
+    }
+  }
+
+  func unpackErrorCase() -> UnpackErrorCase {
+    switch taken() as UnpackError {
+    case .invalidName: .InvalidName
+    case .circularLinks: .CircularLinks
+    case .pathTraversal: .PathTraversal
+    }
+  }
+
+  func unpackErrorPayload() -> CzOutcome {
+    switch taken() as UnpackError {
+    case .invalidName(let text), .pathTraversal(let text): .holding([text] as [Any])
+    case .circularLinks: .holding([] as [Any])
+    }
+  }
+}

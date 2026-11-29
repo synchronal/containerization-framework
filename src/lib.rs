@@ -19,7 +19,9 @@
 //!
 //! Swift's `async` methods are `async fn`s, which any executor can `.await`
 //! and [`task::block_on`] waits for on the calling thread, as described in
-//! [`task`]. Errors they throw are returned as [`Error`].
+//! [`task`]. Errors they throw are returned as [`Error`]. What Swift threw is
+//! in [`Error::Swift`], as an [`error::SwiftError`] with a case for each Swift
+//! error type.
 //!
 //! ```no_run
 //! use containerization_framework as cfw;
@@ -228,7 +230,7 @@ pub mod containerization_os;
 pub mod task;
 pub mod versions;
 
-mod error;
+pub mod error;
 mod platform;
 
 // The bridge's functions take Swift's arguments, however many there are.

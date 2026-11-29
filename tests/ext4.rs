@@ -168,7 +168,15 @@ fn says_which_block_device_it_could_not_read() {
   let error = cfw::containerization_ext4::ext4::EXT4Reader::new("/nowhere/rootfs.ext4".as_ref())
     .expect_err("a filesystem that doesn't exist");
 
-  assert!(error.to_string().contains("/nowhere/rootfs.ext4"), "{error}");
+  let cfw::Error::Swift { error: thrown, .. } = &error else {
+    panic!("Swift should have thrown, not {error:?}");
+  };
+  assert_eq!(
+    *thrown,
+    cfw::error::SwiftError::EXT4(cfw::containerization_ext4::ext4::Error::NotFound(
+      "/nowhere/rootfs.ext4".to_string()
+    ))
+  );
 }
 
 #[test]
@@ -409,6 +417,16 @@ fn says_which_path_it_could_not_read() {
     .expect_err("a file that doesn't exist");
 
   assert!(error.to_string().contains("/nowhere.txt"), "{error}");
+  assert!(
+    matches!(
+      &error,
+      cfw::Error::Swift {
+        error: cfw::error::SwiftError::PathIO(cfw::containerization_ext4::ext4::PathIOError::NotFound(_)),
+        ..
+      }
+    ),
+    "{error:?}"
+  );
 }
 
 #[test]
@@ -451,7 +469,15 @@ fn rejects_a_block_size_it_cannot_format() {
   let error = cfw::containerization_ext4::ext4::Formatter::new(&directory.path().join("bad.ext4"), options)
     .expect_err("a block size that isn't a power of two");
 
-  assert!(error.to_string().contains("3000"), "{error}");
+  let cfw::Error::Swift { error: thrown, .. } = &error else {
+    panic!("Swift should have thrown, not {error:?}");
+  };
+  assert_eq!(
+    *thrown,
+    cfw::error::SwiftError::Formatter(cfw::containerization_ext4::ext4::formatter::Error::InvalidBlockSize(
+      3000
+    ))
+  );
 }
 
 #[test]
@@ -574,5 +600,13 @@ fn rejects_extended_attributes_without_a_header() {
   let error = cfw::containerization_ext4::ext4::EXT4Reader::read_block_extended_attributes(&[0; 32])
     .expect_err("a buffer with no header");
 
-  assert!(error.to_string().contains("header"), "{error}");
+  let cfw::Error::Swift { error: thrown, .. } = &error else {
+    panic!("Swift should have thrown, not {error:?}");
+  };
+  assert_eq!(
+    *thrown,
+    cfw::error::SwiftError::FileXattrsState(
+      cfw::containerization_ext4::ext4::file_xattrs_state::Error::MissingXAttrHeader
+    )
+  );
 }

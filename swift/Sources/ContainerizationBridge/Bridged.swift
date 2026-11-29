@@ -3,8 +3,8 @@
 //
 // swift-bridge 0.1.59's `Result<_, String>` from Swift miscompiles with most
 // argument and value types, so a throwing method returns a `CzOutcome`
-// instead: the value it made, or the message of what it threw. Rust asks
-// `error`, then takes the value it expects, once.
+// instead: the value it made, or what it threw. Rust asks `error`, then takes
+// the value it expects, once.
 //
 // This file holds the outcome and the getters that read a shape rather than
 // a type. Each type's getters are in an `extension CzOutcome` in its own file.
@@ -14,30 +14,20 @@
 // with them, so they are part of the contract.
 //===----------------------------------------------------------------------===//
 
-import ContainerizationError
-import ContainerizationOS
 import Foundation
 
 /// Unchecked: Rust reads an outcome once, on the thread it was returned to.
 /// Public because swift-bridge's glue for a Rust method that takes one is.
 public final class CzOutcome: @unchecked Sendable {
-  private let failure: String?
-  private let failureCode: String?
-  private let fdOpsFailure: FileDescriptorOps.Error?
-  private let volumeSubpathFailure: VolumeSubpath.Error?
+  private let failure: (any Error)?
   /// Internal so that a getter that reads more than one shape can switch on
   /// it from its type's file.
   let value: Any?
 
-  /// Keeps `value`, or the message of `thrown`, the code of a thrown
-  /// `ContainerizationError`, and a thrown `FileDescriptorOps.Error` or
-  /// `VolumeSubpath.Error`.
+  /// Keeps `value`, or what was thrown.
   private init(value: Any?, thrown: (any Error)?) {
     self.value = value
-    failure = thrown.map { "\($0)" }
-    failureCode = thrown.flatMap { $0 as? ContainerizationError }?.code.description
-    fdOpsFailure = thrown.flatMap { $0 as? FileDescriptorOps.Error }
-    volumeSubpathFailure = thrown.flatMap { $0 as? VolumeSubpath.Error }
+    failure = thrown
   }
 
   /// Runs `body`, keeping what it returns or what it throws.
@@ -75,23 +65,15 @@ public final class CzOutcome: @unchecked Sendable {
     CzOutcome { absent(part) }
   }
 
+  /// What was thrown, as Swift describes it.
   func error() -> String? {
-    failure
+    failure.map { "\($0)" }
   }
 
-  /// A thrown `ContainerizationError`'s `code.description`.
-  func errorCode() -> String? {
-    failureCode
-  }
-
-  /// A thrown `FileDescriptorOps.Error`, or `Absent`.
-  func thrownFdOpsError() -> CzOutcome {
-    CzOutcome.holding(fdOpsFailure)
-  }
-
-  /// A thrown `VolumeSubpath.Error`, or `Absent`.
-  func thrownVolumeSubpathError() -> CzOutcome {
-    CzOutcome.holding(volumeSubpathFailure)
+  /// An outcome holding what Containerization threw, for the getters in
+  /// `Errors.swift`, or `Absent` when the bridge itself failed.
+  func thrown() -> CzOutcome {
+    CzOutcome.holding(failure.flatMap { $0 is BridgeError ? nil : $0 })
   }
 
   func taken<T>() -> T {

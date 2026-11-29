@@ -511,5 +511,14 @@ fn says_which_file_is_not_in_an_archive() {
     .extract_file("two.txt")
     .expect_err("a file the archive lacks");
 
-  assert!(error.to_string().contains("two.txt"), "{error}");
+  assert!(
+    matches!(
+      &error,
+      cfw::Error::Swift {
+        error: cfw::error::SwiftError::Archive(cfw::containerization_archive::ArchiveError::FailedToExtractArchive(reason)),
+        ..
+      } if reason.contains("two.txt")
+    ),
+    "{error:?}"
+  );
 }

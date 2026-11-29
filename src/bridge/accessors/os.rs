@@ -163,23 +163,19 @@ impl ffi::CzOutcome {
     self.optional(Self::fd_ops_file_status)
   }
 
-  /// The `FileDescriptorOps.Error` a failed outcome threw, if it threw one.
-  pub(crate) fn thrown_fd_ops_error(&self) -> Option<file_descriptor_ops::Error> {
-    self
-      .thrown_fd_ops_error_outcome()
-      .optional(|error| match error.held_fd_ops_error_kind() {
-        ffi::FdOpsErrorKind::InvalidRelativePath => file_descriptor_ops::Error::InvalidRelativePath,
-        ffi::FdOpsErrorKind::InvalidPathComponent => file_descriptor_ops::Error::InvalidPathComponent,
-        ffi::FdOpsErrorKind::CannotFollowSymlink => file_descriptor_ops::Error::CannotFollowSymlink,
-        ffi::FdOpsErrorKind::NotFound => file_descriptor_ops::Error::NotFound,
-        ffi::FdOpsErrorKind::AlreadyExists => file_descriptor_ops::Error::AlreadyExists,
-        ffi::FdOpsErrorKind::Conflict => {
-          file_descriptor_ops::Error::Conflict(error.held_fd_ops_error_entry_type().into())
-        }
-        ffi::FdOpsErrorKind::SystemError => {
-          file_descriptor_ops::Error::SystemError(error.held_fd_ops_error_operation(), error.held_fd_ops_error_number())
-        }
-      })
+  /// The `FileDescriptorOps.Error` an outcome holds.
+  pub(crate) fn fd_ops_error(&self) -> file_descriptor_ops::Error {
+    match self.held_fd_ops_error_kind() {
+      ffi::FdOpsErrorKind::InvalidRelativePath => file_descriptor_ops::Error::InvalidRelativePath,
+      ffi::FdOpsErrorKind::InvalidPathComponent => file_descriptor_ops::Error::InvalidPathComponent,
+      ffi::FdOpsErrorKind::CannotFollowSymlink => file_descriptor_ops::Error::CannotFollowSymlink,
+      ffi::FdOpsErrorKind::NotFound => file_descriptor_ops::Error::NotFound,
+      ffi::FdOpsErrorKind::AlreadyExists => file_descriptor_ops::Error::AlreadyExists,
+      ffi::FdOpsErrorKind::Conflict => file_descriptor_ops::Error::Conflict(self.held_fd_ops_error_entry_type().into()),
+      ffi::FdOpsErrorKind::SystemError => {
+        file_descriptor_ops::Error::SystemError(self.held_fd_ops_error_operation(), self.held_fd_ops_error_number())
+      }
+    }
   }
 
   /// The `(subpath:options:)` that `VolumeSubpath.extract(from:)` returned.
@@ -190,24 +186,69 @@ impl ffi::CzOutcome {
     )
   }
 
-  /// The `VolumeSubpath.Error` a failed outcome threw, if it threw one.
-  pub(crate) fn thrown_volume_subpath_error(&self) -> Option<volume_subpath::Error> {
-    self
-      .thrown_volume_subpath_error_outcome()
-      .optional(|error| match error.held_volume_subpath_error_kind() {
-        ffi::VolumeSubpathErrorKind::Invalid => volume_subpath::Error::Invalid {
-          subpath: error.held_volume_subpath_error_subpath(),
-          reason: error.held_volume_subpath_error_reason(),
-        },
-        ffi::VolumeSubpathErrorKind::Missing => volume_subpath::Error::Missing {
-          options: error.held_volume_subpath_error_options(),
-        },
-        ffi::VolumeSubpathErrorKind::NotBind => volume_subpath::Error::NotBind,
-        ffi::VolumeSubpathErrorKind::Resolve => volume_subpath::Error::Resolve {
-          subpath: error.held_volume_subpath_error_subpath(),
-          errno: error.held_volume_subpath_error_number(),
-        },
-      })
+  /// The `VolumeSubpath.Error` an outcome holds.
+  pub(crate) fn volume_subpath_error(&self) -> volume_subpath::Error {
+    match self.held_volume_subpath_error_kind() {
+      ffi::VolumeSubpathErrorKind::Invalid => volume_subpath::Error::Invalid {
+        subpath: self.held_volume_subpath_error_subpath(),
+        reason: self.held_volume_subpath_error_reason(),
+      },
+      ffi::VolumeSubpathErrorKind::Missing => volume_subpath::Error::Missing {
+        options: self.held_volume_subpath_error_options(),
+      },
+      ffi::VolumeSubpathErrorKind::NotBind => volume_subpath::Error::NotBind,
+      ffi::VolumeSubpathErrorKind::Resolve => volume_subpath::Error::Resolve {
+        subpath: self.held_volume_subpath_error_subpath(),
+        errno: self.held_volume_subpath_error_number(),
+      },
+    }
+  }
+
+  /// The `KeychainQuery.Error` an outcome holds.
+  pub(crate) fn keychain_query_error(&self) -> keychain::keychain_query::Error {
+    type Case = ffi::KeychainQueryErrorCase;
+    let payload = self.keychain_query_error_payload();
+
+    match self.keychain_query_error_case() {
+      Case::UnhandledError => keychain::keychain_query::Error::UnhandledError {
+        status: payload.at(0).int32(),
+      },
+      Case::UnexpectedDataFetched => keychain::keychain_query::Error::UnexpectedDataFetched,
+      Case::KeyNotPresent => keychain::keychain_query::Error::KeyNotPresent {
+        key: payload.at(0).text(),
+      },
+      Case::InvalidPasswordConversion => keychain::keychain_query::Error::InvalidPasswordConversion,
+    }
+  }
+
+  /// The `SocketError` an outcome holds.
+  pub(crate) fn socket_error(&self) -> containerization_os::SocketError {
+    type SocketError = containerization_os::SocketError;
+    type Case = ffi::SocketErrorCase;
+    let payload = self.socket_error_payload();
+
+    match self.socket_error_case() {
+      Case::Closed => SocketError::Closed,
+      Case::AcceptStreamExists => SocketError::AcceptStreamExists,
+      Case::InvalidOperationOnSocket => SocketError::InvalidOperationOnSocket(payload.at(0).text()),
+      Case::MissingBaseAddress => SocketError::MissingBaseAddress,
+      Case::WithErrno => SocketError::WithErrno {
+        message: payload.at(0).text(),
+        errno: payload.at(1).int32(),
+      },
+      Case::InvalidFileDescriptor => SocketError::InvalidFileDescriptor,
+    }
+  }
+
+  /// The `CapabilityParsingError` an outcome holds.
+  pub(crate) fn capability_parsing_error(&self) -> containerization_os::linux::CapabilityParsingError {
+    type CapabilityParsingError = containerization_os::linux::CapabilityParsingError;
+    let value = self.capability_parsing_error_value();
+
+    match self.capability_parsing_error_case() {
+      ffi::CapabilityParsingErrorCase::InvalidCapabilitySet => CapabilityParsingError::InvalidCapabilitySet(value),
+      ffi::CapabilityParsingErrorCase::InvalidCapabilityName => CapabilityParsingError::InvalidCapabilityName(value),
+    }
   }
 }
 
@@ -271,7 +312,7 @@ mod tests {
   }
 
   #[test]
-  fn describes_a_volume_subpath_error_as_swift_does() {
+  fn volume_subpath_error_display_matches_swift() {
     let option = containerization_os::volume_subpath::to_mount_option("data");
     let thrown = [
       ffi::cz_volume_subpath_extract(vec!["bind".into()]),
@@ -281,10 +322,9 @@ mod tests {
 
     for outcome in thrown {
       let message = outcome.error().expect("a thrown error");
-      let error = outcome
-        .thrown_volume_subpath_error()
-        .expect("a VolumeSubpath.Error");
+      let error = outcome.thrown().swift_error();
 
+      assert!(matches!(error, crate::error::SwiftError::VolumeSubpath(_)), "{error:?}");
       assert_eq!(error.to_string(), message);
     }
   }

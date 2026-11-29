@@ -371,7 +371,15 @@ fn parses_signals_as_swift_does() {
   );
 
   let error = parse("SIGNOPE").expect_err("an unknown signal");
-  assert!(error.to_string().contains("SIGNOPE"), "{error}");
+  let cfw::Error::Swift { error: thrown, .. } = &error else {
+    panic!("Swift should have thrown, not {error:?}");
+  };
+  assert_eq!(
+    *thrown,
+    cfw::error::SwiftError::Signal(cfw::containerization::process::SignalError::InvalidSignal(
+      "SIGNOPE".to_string()
+    ))
+  );
   assert!(parse("65").is_err(), "a number Linux lacks");
 }
 

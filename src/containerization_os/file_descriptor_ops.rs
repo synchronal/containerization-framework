@@ -11,7 +11,8 @@
 //! [`status_of`] and [`status_relative_path`].
 //!
 //! A function that throws a `FileDescriptorOps.Error` in Swift fails with
-//! [`error::Error::FileDescriptorOps`], which carries it as an [`Error`].
+//! [`SwiftError::FileDescriptorOps`](error::SwiftError::FileDescriptorOps),
+//! which carries it as an [`Error`].
 
 use crate::error;
 use crate::platform;

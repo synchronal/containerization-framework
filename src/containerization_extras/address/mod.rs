@@ -3,7 +3,8 @@
 //! What Swift computes, from parsing to an address's `isLoopback`, is asked of
 //! Swift, so each of those returns [`Error::Unavailable`] off macOS.
 
-mod cidr;
+mod address_error;
+pub mod cidr;
 mod cidr_v4;
 mod cidr_v6;
 mod ip_address;
@@ -12,6 +13,7 @@ mod ipv6_address;
 mod mac_address;
 mod prefix;
 
+pub use self::address_error::AddressError;
 pub use self::cidr::CIDR;
 pub use self::cidr_v4::CIDRv4;
 pub use self::cidr_v6::CIDRv6;

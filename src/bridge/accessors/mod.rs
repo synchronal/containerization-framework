@@ -5,9 +5,10 @@
 //! The files are grouped by the public module each type is in, not by the
 //! bridge module that declares it. `images.rs` covers Containerization's and
 //! OCI's image types, `container/` the rest of the `containerization`
-//! module, `spec/` the OCI runtime spec, and `os.rs` all of
-//! `containerization_os`, including the `binfmt::Entry` that `bridge/vm.rs`
-//! declares.
+//! module, `spec/` the OCI runtime spec, `client.rs` the OCI client's errors,
+//! and `os.rs` all of `containerization_os`, including the `binfmt::Entry`
+//! that `bridge/vm.rs` declares. `error.rs` reads a thrown error as a
+//! `SwiftError`, through the reader for its type in its module's file.
 //!
 //! Each getter lends what the value holds, so Swift's copy is the only one.
 //! Swift calls each by the `swift_name` it has in `bridge::ffi`, which is the
@@ -178,8 +179,10 @@ macro_rules! getters {
 
 mod addresses;
 mod archive;
+mod client;
 mod cloud_hypervisor;
 mod container;
+mod error;
 #[macro_use]
 mod ext4;
 mod images;

@@ -53,8 +53,27 @@ println!("{status:?}");
 Ok::<(), cfw::Error>(())
 ```
 
-Thrown errors are returned as `cfw::Error`. A container belongs to the
-process that created it, and stops when that process exits.
+Thrown errors are returned as `cfw::Error`. Swift's error arrives in
+`Error::Swift` as a `cfw::error::SwiftError`, with a case for each Swift error:
+
+```rust,no_run
+use containerization_framework as cfw;
+use cfw::containerization_oci::client::registry_client;
+use cfw::error::SwiftError;
+
+fn is_unauthorized(error: &cfw::Error) -> bool {
+    matches!(
+        error,
+        cfw::Error::Swift {
+            error: SwiftError::RegistryClient(registry_client::Error::InvalidStatus { status, .. }),
+            ..
+        } if status.code == 401
+    )
+}
+```
+
+A container belongs to the process that created it, and stops when that
+process exits.
 
 ## Async
 
@@ -171,8 +190,8 @@ rustflags = ["-C", "link-arg=-Wl,-rpath,/usr/lib/swift"]
   `runtime`: `Spec` and their types, `Bundle`, `State`, `User`.
 - `containerization_archive`: `ArchiveReader`, `ArchiveWriter`, `WriteEntry`,
   and their formats and filters.
-- `containerization_error`: the `Code` in a thrown `ContainerizationError`,
-  checked by `Error::is_code`.
+- `containerization_error`: `ContainerizationError` and its `Code`, which
+  `Error::is_code` checks.
 - `containerization_ext4`: `ext4::Formatter`, `ext4::EXT4Reader`,
   `ext4::SuperBlock`, `ext4::Inode`, `ext4::JournalConfig`,
   `FileTimestamps`.

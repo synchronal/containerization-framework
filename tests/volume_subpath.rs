@@ -8,7 +8,10 @@ use containerization_framework as cfw;
 /// What `VolumeSubpath` threw, from an error that should carry it.
 fn thrown(error: cfw::Error) -> cfw::containerization_os::volume_subpath::Error {
   match error {
-    cfw::Error::VolumeSubpath { error, .. } => error,
+    cfw::Error::Swift {
+      error: cfw::error::SwiftError::VolumeSubpath(error),
+      ..
+    } => error,
     other => panic!("VolumeSubpath should have thrown, not {other:?}"),
   }
 }

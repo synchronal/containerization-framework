@@ -1,4 +1,4 @@
-//! `RegistryClient`, and the options its inits take:
+//! `RegistryClient`, the [`Error`] it throws, and the options its inits take:
 //! [`RegistryClientReferenceOptions`] for the reference init and
 //! [`RegistryClientOptions`] for the host init. [`CatalogOptions`] holds
 //! `catalog`'s defaulted arguments.
@@ -10,10 +10,56 @@ use super::Authentication;
 use super::RetryOptions;
 use crate::containerization_extras;
 use crate::containerization_oci::image;
-use crate::error::Error;
+use crate::error;
 use crate::platform;
 use crate::platform::ffi;
+use std::fmt;
 use std::path::Path;
+
+/// `RegistryClient.Error`. Its [`fmt::Display`] is Swift's `description`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Error {
+  /// The registry answered a request with an unexpected status.
+  InvalidStatus {
+    url: String,
+    status: HTTPResponseStatus,
+    reason: Option<String>,
+  },
+  /// The registry asked for credentials to be exchanged in a way that could
+  /// disclose them to a party other than the registry itself.
+  InsecureCredentialExchange { message: String },
+}
+
+impl fmt::Display for Error {
+  fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match self {
+      Self::InvalidStatus { url, status, reason } => write!(
+        formatter,
+        "HTTP request to {url} failed with response: {status}. Reason: {}",
+        reason.as_deref().unwrap_or("Unknown")
+      ),
+      Self::InsecureCredentialExchange { message } => {
+        write!(formatter, "refusing insecure credential exchange: {message}")
+      }
+    }
+  }
+}
+
+impl std::error::Error for Error {}
+
+/// swift-nio's `HTTPResponseStatus`, which [`Error::InvalidStatus`] carries.
+/// Its [`fmt::Display`] is Swift's `description`.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct HTTPResponseStatus {
+  pub code: usize,
+  pub reason_phrase: String,
+}
+
+impl fmt::Display for HTTPResponseStatus {
+  fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    write!(formatter, "{} {}", self.code, self.reason_phrase)
+  }
+}
 
 /// The defaulted arguments of `RegistryClient(reference:...)`. [`Default`]
 /// uses Swift's defaults: not insecure, and no `auth`.
@@ -89,7 +135,7 @@ impl RegistryClient {
 
   /// `RegistryClient(reference:insecure:auth:)`, which retries a request that
   /// fails or that a server error answers.
-  pub fn new(reference: &str, options: RegistryClientReferenceOptions) -> Result<Self, Error> {
+  pub fn new(reference: &str, options: RegistryClientReferenceOptions) -> Result<Self, error::Error> {
     platform::outcome(
       ffi::cz_registry_client_new(
         reference,
@@ -106,7 +152,7 @@ impl RegistryClient {
   /// `RegistryClient(host:scheme:port:authentication:clientID:retryOptions:bufferSize:)`.
   /// Rust has no overloading, and the suffix names the argument label that
   /// tells it apart from [`Self::new`].
-  pub fn with_host(host: &str, options: RegistryClientOptions) -> Result<Self, Error> {
+  pub fn with_host(host: &str, options: RegistryClientOptions) -> Result<Self, error::Error> {
     platform::outcome(
       ffi::cz_registry_client_with_host(
         host,
@@ -131,14 +177,14 @@ impl RegistryClient {
   }
 
   /// `RegistryClient.ping()`.
-  pub async fn ping(&self) -> Result<(), Error> {
+  pub async fn ping(&self) -> Result<(), error::Error> {
     platform::awaiting(|completion| self.handle.ping(completion), "ping the registry")
       .map(drop)
       .await
   }
 
   /// `RegistryClient.resolve(name:tag:)`.
-  pub async fn resolve(&self, name: &str, tag: &str) -> Result<image::Descriptor, Error> {
+  pub async fn resolve(&self, name: &str, tag: &str) -> Result<image::Descriptor, error::Error> {
     platform::awaiting(
       |completion| self.handle.resolve(name, tag, completion),
       format!("resolve {name}:{tag}"),
@@ -148,7 +194,7 @@ impl RegistryClient {
   }
 
   /// `RegistryClient.fetchData(name:descriptor:)`.
-  pub async fn fetch_data(&self, name: &str, descriptor: &image::Descriptor) -> Result<Vec<u8>, Error> {
+  pub async fn fetch_data(&self, name: &str, descriptor: &image::Descriptor) -> Result<Vec<u8>, error::Error> {
     platform::awaiting(
       |completion| self.handle.fetch_data(name, descriptor.clone(), completion),
       format!("fetch {} from {name}", descriptor.digest),
@@ -165,7 +211,7 @@ impl RegistryClient {
     descriptor: &image::Descriptor,
     into: &Path,
     progress: Option<containerization_extras::ProgressHandler>,
-  ) -> Result<(i64, String), Error> {
+  ) -> Result<(i64, String), error::Error> {
     let path = platform::path(into)?;
 
     platform::progressing(progress, |progress| {
@@ -183,7 +229,7 @@ impl RegistryClient {
   }
 
   /// `RegistryClient.catalog(prefix:maxEntries:)`.
-  pub async fn catalog(&self, options: CatalogOptions<'_>) -> Result<Vec<String>, Error> {
+  pub async fn catalog(&self, options: CatalogOptions<'_>) -> Result<Vec<String>, error::Error> {
     platform::awaiting(
       |completion| {
         self
@@ -198,7 +244,7 @@ impl RegistryClient {
 
   /// `RegistryClient.tags(name:maxEntries:)`. Swift's `maxEntries` defaults
   /// to [`Self::DEFAULT_MAX_LIST_ENTRIES`].
-  pub async fn tags(&self, name: &str, max_entries: isize) -> Result<Vec<String>, Error> {
+  pub async fn tags(&self, name: &str, max_entries: isize) -> Result<Vec<String>, error::Error> {
     platform::awaiting(
       |completion| self.handle.tags(name, max_entries, completion),
       format!("list the tags of {name}"),
@@ -209,7 +255,12 @@ impl RegistryClient {
 
   /// `RegistryClient.referrers(name:digest:artifactType:)`. Swift's
   /// `artifactType` defaults to `nil`.
-  pub async fn referrers(&self, name: &str, digest: &str, artifact_type: Option<&str>) -> Result<image::Index, Error> {
+  pub async fn referrers(
+    &self,
+    name: &str,
+    digest: &str,
+    artifact_type: Option<&str>,
+  ) -> Result<image::Index, error::Error> {
     platform::awaiting(
       |completion| {
         self

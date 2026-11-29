@@ -1,16 +1,93 @@
-//! `EXT4.Formatter`, and the options structs its methods take.
+//! `EXT4.Formatter`, the options structs its methods take, and the [`Error`]
+//! it throws.
 
 use super::JournalConfig;
 use crate::containerization_archive;
 use crate::containerization_ext4;
 use crate::containerization_extras;
-use crate::error::Error;
+use crate::error;
 use crate::platform;
 use crate::platform::ffi;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
 use std::path::PathBuf;
+
+/// `EXT4.Formatter.Error`. Its [`fmt::Display`] is Swift's `description`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Error {
+  NotDirectory(PathBuf),
+  NotFile(PathBuf),
+  NotFound(PathBuf),
+  AlreadyExists(PathBuf),
+  UnsupportedFiletype,
+  MaximumLinksExceeded(PathBuf),
+  /// The size.
+  FileTooBig(u64),
+  InvalidLink(PathBuf),
+  /// The name.
+  InvalidName(String),
+  NoSpaceForTrailingDEntry,
+  InsufficientSpaceForGroupDescriptorBlocks,
+  CannotCreateHardlinksToDirTarget(PathBuf),
+  CannotTruncateFile(PathBuf),
+  CannotCreateSparseFile(PathBuf),
+  /// The size.
+  CannotResizeFS(u64),
+  /// The message.
+  InternalInconsistency(String),
+  /// The size.
+  InvalidBlockSize(u32),
+  /// The size.
+  JournalTooSmall(u64),
+  /// The size.
+  JournalTooLarge(u64),
+}
+
+/// `EXT4.MinJournalBlocks`, which Swift's description of
+/// [`Error::JournalTooSmall`] names.
+const MIN_JOURNAL_BLOCKS: u32 = 1024;
+
+impl fmt::Display for Error {
+  fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match self {
+      Self::NotDirectory(path) => write!(formatter, "{} is not a directory", path.display()),
+      Self::NotFile(path) => write!(formatter, "{} is not a file", path.display()),
+      Self::NotFound(path) => write!(formatter, "{} not found", path.display()),
+      Self::AlreadyExists(path) => write!(formatter, "{} already exists", path.display()),
+      Self::UnsupportedFiletype => formatter.write_str("file type not supported"),
+      Self::MaximumLinksExceeded(path) => write!(formatter, "maximum links exceeded for path: {}", path.display()),
+      Self::FileTooBig(size) => write!(formatter, "{size} exceeds max file size (128 GiB)"),
+      Self::InvalidLink(path) => write!(formatter, "'{}' is an invalid link", path.display()),
+      Self::InvalidName(name) => write!(formatter, "'{name}' is an invalid name"),
+      Self::NoSpaceForTrailingDEntry => formatter.write_str("not enough space for trailing dentry"),
+      Self::InsufficientSpaceForGroupDescriptorBlocks => {
+        formatter.write_str("not enough space for group descriptor blocks")
+      }
+      Self::CannotCreateHardlinksToDirTarget(path) => {
+        write!(
+          formatter,
+          "cannot create hard links to directory target: {}",
+          path.display()
+        )
+      }
+      Self::CannotTruncateFile(path) => write!(formatter, "cannot truncate file: {}", path.display()),
+      Self::CannotCreateSparseFile(path) => write!(formatter, "cannot create sparse file at {}", path.display()),
+      Self::CannotResizeFS(size) => write!(formatter, "cannot set filesystem size to {size} bytes"),
+      Self::InternalInconsistency(message) => write!(formatter, "internal inconsistency: {message}"),
+      Self::InvalidBlockSize(size) => {
+        write!(formatter, "invalid block size {size}: must be 1024, 2048, or 4096")
+      }
+      Self::JournalTooSmall(size) => write!(
+        formatter,
+        "requested journal size {size} bytes is too small; minimum is {MIN_JOURNAL_BLOCKS} blocks (JBD2_MIN_JOURNAL_BLOCKS)"
+      ),
+      Self::JournalTooLarge(size) => write!(formatter, "requested journal size {size} bytes is too large"),
+    }
+  }
+}
+
+impl std::error::Error for Error {}
 
 /// `EXT4.Formatter(_:blockSize:minDiskSize:journal:)`'s defaulted arguments.
 /// [`Default`] uses Swift's defaults: 4096-byte blocks, a 256 KiB minimum
@@ -92,7 +169,7 @@ unsafe impl Send for Formatter {}
 
 impl Formatter {
   /// `EXT4.Formatter(_:blockSize:minDiskSize:journal:)`.
-  pub fn new(device_path: &Path, options: FormatterOptions) -> Result<Self, Error> {
+  pub fn new(device_path: &Path, options: FormatterOptions) -> Result<Self, error::Error> {
     platform::outcome(
       ffi::cz_ext4_formatter_new(platform::path(device_path)?, options),
       format!("format {}", device_path.display()),
@@ -103,7 +180,7 @@ impl Formatter {
   }
 
   /// `EXT4.Formatter.link(link:target:)`.
-  pub fn link(&self, link: &Path, target: &Path) -> Result<(), Error> {
+  pub fn link(&self, link: &Path, target: &Path) -> Result<(), error::Error> {
     platform::outcome(
       self
         .handle
@@ -115,7 +192,7 @@ impl Formatter {
 
   /// `EXT4.Formatter.unlink(path:directoryWhiteout:)`. Swift's
   /// `directoryWhiteout` defaults to `false`.
-  pub fn unlink(&self, path: &Path, directory_whiteout: bool) -> Result<(), Error> {
+  pub fn unlink(&self, path: &Path, directory_whiteout: bool) -> Result<(), error::Error> {
     platform::outcome(
       self
         .handle
@@ -126,7 +203,7 @@ impl Formatter {
   }
 
   /// `EXT4.Formatter.create(path:link:mode:ts:buf:uid:gid:xattrs:recursion:)`.
-  pub fn create(&self, path: &Path, mode: u16, options: CreateOptions<'_>) -> Result<(), Error> {
+  pub fn create(&self, path: &Path, mode: u16, options: CreateOptions<'_>) -> Result<(), error::Error> {
     let (xattr_names, xattr_lengths, xattr_values) = options
       .xattrs
       .as_ref()
@@ -163,7 +240,7 @@ impl Formatter {
   }
 
   /// `EXT4.Formatter.close()`.
-  pub fn close(&self) -> Result<(), Error> {
+  pub fn close(&self) -> Result<(), error::Error> {
     platform::outcome(self.handle.close(), "close a filesystem").map(drop)
   }
 
@@ -172,7 +249,7 @@ impl Formatter {
   /// The future borrows the formatter, which isn't `Sendable` in Swift, so
   /// the future isn't `Send`. Dropping the future after its first poll and
   /// before it finishes cancels Swift's call and blocks until Swift returns.
-  pub async fn unpack(&self, source: &Path, options: UnpackOptions) -> Result<(), Error> {
+  pub async fn unpack(&self, source: &Path, options: UnpackOptions) -> Result<(), error::Error> {
     let path = platform::path(source)?;
 
     platform::progressing(options.progress, |progress| {
@@ -205,7 +282,7 @@ impl Formatter {
     &self,
     reader: &containerization_archive::ArchiveReader,
     progress: Option<containerization_extras::ProgressHandler>,
-  ) -> Result<(), Error> {
+  ) -> Result<(), error::Error> {
     platform::progressing(progress, |progress| {
       platform::awaiting(
         |completion| {
@@ -228,7 +305,7 @@ impl Formatter {
     format: containerization_archive::Format,
     filter: containerization_archive::Filter,
     file: &Path,
-  ) -> Result<(i64, isize), Error> {
+  ) -> Result<(i64, isize), error::Error> {
     platform::outcome(
       ffi::cz_ext4_formatter_scan_archive_headers(format.raw_value(), filter.raw_value(), platform::path(file)?),
       format!("scan the archive {}", file.display()),

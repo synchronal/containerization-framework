@@ -23,7 +23,10 @@ fn directory() -> (tempfile::TempDir, std::fs::File) {
 /// What `FileDescriptorOps` threw, from an error that should carry it.
 fn thrown(error: cfw::Error) -> cfw::containerization_os::file_descriptor_ops::Error {
   match error {
-    cfw::Error::FileDescriptorOps { error, .. } => error,
+    cfw::Error::Swift {
+      error: cfw::error::SwiftError::FileDescriptorOps(error),
+      ..
+    } => error,
     other => panic!("FileDescriptorOps should have thrown, not {other:?}"),
   }
 }

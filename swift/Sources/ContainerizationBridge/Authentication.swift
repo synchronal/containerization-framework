@@ -94,4 +94,21 @@ extension CzOutcome {
   func registryInfoCreatedDate() -> Double {
     (taken() as RegistryInfo).createdDate.timeIntervalSince1970
   }
+
+  // A `KeychainHelper.Error`: its case, and a `queryError`'s message.
+
+  func keychainHelperErrorCase() -> KeychainHelperErrorCase {
+    switch taken() as KeychainHelper.Error {
+    case .keyNotFound: .KeyNotFound
+    case .invalidInput: .InvalidInput
+    case .queryError: .QueryError
+    }
+  }
+
+  func keychainHelperErrorMessage() -> String {
+    guard case .queryError(let message) = taken() as KeychainHelper.Error else {
+      preconditionFailure("Rust asks for the message only of a query error")
+    }
+    return message
+  }
 }

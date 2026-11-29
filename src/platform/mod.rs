@@ -18,8 +18,6 @@ pub(crate) use self::unsupported as ffi;
 
 use crate::containerization::container;
 use crate::containerization::process;
-#[cfg(target_os = "macos")]
-use crate::containerization_error;
 use crate::containerization_extras;
 use crate::containerization_os::file_descriptor_ops;
 use crate::error::Error;
@@ -436,23 +434,15 @@ pub(crate) fn outcome(outcome: ffi::CzOutcome, action: impl Into<String>) -> Res
 
 #[cfg(target_os = "macos")]
 fn error(outcome: &ffi::CzOutcome, action: impl Into<String>, message: String) -> Error {
-  if let Some(error) = outcome.thrown_fd_ops_error() {
-    return Error::FileDescriptorOps {
+  let thrown = outcome.thrown();
+  if thrown.is_some() {
+    Error::Swift {
       action: action.into(),
-      error,
-    };
+      error: thrown.swift_error(),
+    }
+  } else {
+    Error::failed(action, message)
   }
-  if let Some(error) = outcome.thrown_volume_subpath_error() {
-    return Error::VolumeSubpath {
-      action: action.into(),
-      error,
-    };
-  }
-
-  let code = outcome
-    .error_code()
-    .and_then(|code| containerization_error::Code::from_description(&code));
-  Error::failed_with_code(action, message, code)
 }
 
 /// Elsewhere the bridge only ever fails, and nothing was attempted.

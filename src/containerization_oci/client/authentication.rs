@@ -1,6 +1,26 @@
-use crate::error::Error;
+//! `Authentication`, and the [`Error`] it throws.
+
+use crate::error;
 use crate::platform;
 use crate::platform::ffi;
+use std::fmt;
+
+/// `BasicAuthentication.Error`. Swift's type isn't `CustomStringConvertible`,
+/// so its [`fmt::Display`] is the case as Swift prints it.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum Error {
+  InvalidCredentials,
+}
+
+impl fmt::Display for Error {
+  fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match self {
+      Self::InvalidCredentials => formatter.write_str("invalidCredentials"),
+    }
+  }
+}
+
+impl std::error::Error for Error {}
 
 /// An `Authentication`: a `BasicAuthentication`, or what
 /// [`super::KeychainHelper::lookup`] returned. Swift's is a protocol, and its
@@ -21,7 +41,7 @@ unsafe impl Sync for Authentication {}
 
 impl Authentication {
   /// `BasicAuthentication(username:password:)`.
-  pub fn basic(username: &str, password: &str) -> Result<Self, Error> {
+  pub fn basic(username: &str, password: &str) -> Result<Self, error::Error> {
     platform::outcome(
       ffi::cz_basic_authentication(username, password),
       "make a basic authentication",
@@ -32,7 +52,7 @@ impl Authentication {
   }
 
   /// `Authentication.token()`.
-  pub async fn token(&self) -> Result<String, Error> {
+  pub async fn token(&self) -> Result<String, error::Error> {
     platform::awaiting(
       |completion| self.handle.token(completion),
       "make an authentication token",
@@ -42,7 +62,7 @@ impl Authentication {
   }
 
   /// An `Authentication?`, as it crosses to Swift.
-  pub(crate) fn crossing(auth: Option<&Self>) -> Result<ffi::CzAuthentication, Error> {
+  pub(crate) fn crossing(auth: Option<&Self>) -> Result<ffi::CzAuthentication, error::Error> {
     match auth {
       Some(auth) => Ok(auth.handle.duplicate()),
       None => {

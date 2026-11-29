@@ -69,3 +69,21 @@ final class CzDataStream: @unchecked Sendable {
     }
   }
 }
+
+extension CzOutcome {
+  // A `ReadStream.Error`: its case, and a `noSuchFileOrDirectory`'s path.
+
+  func readStreamErrorCase() -> ReadStreamErrorCase {
+    switch taken() as ReadStream.Error {
+    case .failedToCreateStream: .FailedToCreateStream
+    case .noSuchFileOrDirectory: .NoSuchFileOrDirectory
+    }
+  }
+
+  func readStreamErrorPath() -> String {
+    guard case .noSuchFileOrDirectory(let url) = taken() as ReadStream.Error else {
+      preconditionFailure("Rust asks for the path only of a missing file")
+    }
+    return url.path
+  }
+}
