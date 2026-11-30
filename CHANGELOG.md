@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.15.0
+
 - Swift errors now reach Rust as typed values. `Error::Swift { action, error }`
   carries an `error::SwiftError`, which has a case for each Swift error type
   that can be thrown. An error of any other type, such as one from Foundation
