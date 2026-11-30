@@ -45,20 +45,20 @@ impl Terminal {
   /// `Terminal(descriptor:setInitState:)`. Swift's `setInitState` defaults to
   /// `true`.
   pub fn new(descriptor: RawFd, set_init_state: bool) -> Result<Self, error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_terminal_new(descriptor, set_init_state),
       format!("open descriptor {descriptor} as a terminal"),
     )
-    .map(|outcome| Self {
-      handle: outcome.terminal(),
+    .map(|result| Self {
+      handle: result.terminal(),
     })
   }
 
   /// `Terminal.current`, which returns the first of stderr, stdout and stdin
   /// that is a terminal.
   pub fn current() -> Result<Self, error::Error> {
-    platform::outcome(ffi::cz_terminal_current(), "find the current terminal").map(|outcome| Self {
-      handle: outcome.terminal(),
+    platform::get(ffi::cz_terminal_current(), "find the current terminal").map(|result| Self {
+      handle: result.terminal(),
     })
   }
 
@@ -68,17 +68,17 @@ impl Terminal {
   pub fn create(initial_size: Option<Size>) -> Result<(Self, Self), error::Error> {
     let size = initial_size.unwrap_or(Size { width: 0, height: 0 });
 
-    platform::outcome(
+    platform::get(
       ffi::cz_terminal_create(initial_size.is_some(), size.width, size.height),
       "create a pty",
     )
-    .map(|outcome| {
+    .map(|result| {
       (
         Self {
-          handle: outcome.parent_terminal(),
+          handle: result.parent_terminal(),
         },
         Self {
-          handle: outcome.child_terminal(),
+          handle: result.child_terminal(),
         },
       )
     })
@@ -91,20 +91,20 @@ impl Terminal {
 
   /// `Terminal.write(_:)`.
   pub fn write(&self, data: &[u8]) -> Result<(), error::Error> {
-    platform::outcome(self.handle.write(data.to_vec()), "write to a terminal").map(drop)
+    platform::get(self.handle.write(data.to_vec()), "write to a terminal").map(drop)
   }
 
   /// `Terminal.size`, the terminal's current window size.
   pub fn size(&self) -> Result<Size, error::Error> {
-    platform::outcome(self.handle.size(), "read a terminal's size").map(|outcome| Size {
-      width: outcome.terminal_size_width(),
-      height: outcome.terminal_size_height(),
+    platform::get(self.handle.size(), "read a terminal's size").map(|result| Size {
+      width: result.terminal_size_width(),
+      height: result.terminal_size_height(),
     })
   }
 
   /// `Terminal.resize(from:)`, which gives this terminal `pty`'s size.
   pub fn resize_from(&self, pty: &Terminal) -> Result<(), error::Error> {
-    platform::outcome(
+    platform::get(
       self.handle.resize_from(pty.handle.duplicate()),
       "resize a terminal from another",
     )
@@ -113,39 +113,39 @@ impl Terminal {
 
   /// `Terminal.resize(size:)`.
   pub fn resize(&self, size: Size) -> Result<(), error::Error> {
-    platform::outcome(self.handle.resize_size(size.width, size.height), "resize a terminal").map(drop)
+    platform::get(self.handle.resize_size(size.width, size.height), "resize a terminal").map(drop)
   }
 
   /// `Terminal.resize(width:height:)`.
   pub fn resize_width_height(&self, width: u16, height: u16) -> Result<(), error::Error> {
-    platform::outcome(self.handle.resize(width, height), "resize a terminal").map(drop)
+    platform::get(self.handle.resize(width, height), "resize a terminal").map(drop)
   }
 
   /// `Terminal.setraw()`, which puts the terminal in raw mode.
   pub fn setraw(&self) -> Result<(), error::Error> {
-    platform::outcome(self.handle.setraw(), "put a terminal in raw mode").map(drop)
+    platform::get(self.handle.setraw(), "put a terminal in raw mode").map(drop)
   }
 
   /// `Terminal.enableEcho()`, which shows typed characters on the terminal.
   pub fn enable_echo(&self) -> Result<(), error::Error> {
-    platform::outcome(self.handle.enable_echo(), "enable a terminal's echo").map(drop)
+    platform::get(self.handle.enable_echo(), "enable a terminal's echo").map(drop)
   }
 
   /// `Terminal.disableEcho()`, which stops showing typed characters on the
   /// terminal.
   pub fn disable_echo(&self) -> Result<(), error::Error> {
-    platform::outcome(self.handle.disable_echo(), "disable a terminal's echo").map(drop)
+    platform::get(self.handle.disable_echo(), "disable a terminal's echo").map(drop)
   }
 
   /// `Terminal.close()`, which closes the terminal's descriptor.
   pub fn close(&self) -> Result<(), error::Error> {
-    platform::outcome(self.handle.close(), "close a terminal").map(drop)
+    platform::get(self.handle.close(), "close a terminal").map(drop)
   }
 
   /// `Terminal.reset()`, which restores the attributes the terminal had when
   /// it was made with `set_init_state`, and otherwise does nothing.
   pub fn reset(&self) -> Result<(), error::Error> {
-    platform::outcome(self.handle.reset(), "reset a terminal").map(drop)
+    platform::get(self.handle.reset(), "reset a terminal").map(drop)
   }
 
   /// `Terminal.tryReset()`, which calls [`Terminal::reset`] and ignores its

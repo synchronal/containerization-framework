@@ -32,19 +32,19 @@ extension Spec {
 
 // MARK: Swift to Rust
 
-extension CzOutcome {
+extension CzResult {
   // `Spec`.
 
   func specVersion() -> String {
     (taken() as Spec).version
   }
 
-  func specHooks() -> CzOutcome {
-    CzOutcome.holding((taken() as Spec).hooks)
+  func specHooks() -> CzResult {
+    CzResult.holding((taken() as Spec).hooks)
   }
 
-  func specProcess() -> CzOutcome {
-    CzOutcome.holding((taken() as Spec).process)
+  func specProcess() -> CzResult {
+    CzResult.holding((taken() as Spec).process)
   }
 
   func specHostname() -> String {
@@ -55,20 +55,20 @@ extension CzOutcome {
     (taken() as Spec).domainname
   }
 
-  func specMounts() -> CzOutcome {
-    CzOutcome.holding((taken() as Spec).mounts)
+  func specMounts() -> CzResult {
+    CzResult.holding((taken() as Spec).mounts)
   }
 
-  func specAnnotations() -> CzOutcome {
-    CzOutcome.holding((taken() as Spec).annotations)
+  func specAnnotations() -> CzResult {
+    CzResult.holding((taken() as Spec).annotations)
   }
 
-  func specRoot() -> CzOutcome {
-    CzOutcome.holding((taken() as Spec).root)
+  func specRoot() -> CzResult {
+    CzResult.holding((taken() as Spec).root)
   }
 
-  func specLinux() -> CzOutcome {
-    CzOutcome.holding((taken() as Spec).linux)
+  func specLinux() -> CzResult {
+    CzResult.holding((taken() as Spec).linux)
   }
 
   // `Root`.

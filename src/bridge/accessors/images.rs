@@ -18,8 +18,8 @@ impl containerization_oci::image::Platform {
   }
 }
 
-impl ffi::CzOutcome {
-  /// The `Platform` an outcome holds, read field by field.
+impl ffi::CzResult {
+  /// The `Platform` a result holds, read field by field.
   pub(crate) fn platform(&self) -> containerization_oci::image::Platform {
     containerization_oci::image::Platform {
       architecture: self.platform_architecture(),
@@ -30,12 +30,12 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `[Platform]` an outcome holds.
+  /// The `[Platform]` a result holds.
   pub(crate) fn platforms(&self) -> Vec<containerization_oci::image::Platform> {
     self.list(Self::platform)
   }
 
-  /// The `Descriptor` an outcome holds, read field by field.
+  /// The `Descriptor` a result holds, read field by field.
   pub(crate) fn descriptor(&self) -> containerization_oci::image::Descriptor {
     containerization_oci::image::Descriptor {
       media_type: self.descriptor_media_type(),
@@ -100,7 +100,7 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `ContainerizationOCI.Image` an outcome holds.
+  /// The `ContainerizationOCI.Image` a result holds.
   pub(crate) fn oci_image(&self) -> containerization_oci::image::Image {
     containerization_oci::image::Image {
       created: self.oci_image_created(),
@@ -118,7 +118,7 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `Kernel` an outcome holds.
+  /// The `Kernel` a result holds.
   pub(crate) fn kernel(&self) -> containerization::vm::Kernel {
     containerization::vm::Kernel {
       path: self.kernel_path().into(),

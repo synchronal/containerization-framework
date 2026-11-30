@@ -19,9 +19,9 @@ pub fn proxy_from_environment(
     .map(|(key, value)| (key.clone(), value.clone()))
     .unzip();
 
-  platform::outcome(
+  platform::get(
     ffi::cz_proxy_from_environment(scheme.map(str::to_string), host, env.is_some(), keys, values),
     format!("find the proxy for {host}"),
   )
-  .map(|outcome| outcome.is_some().then(|| outcome.text()))
+  .map(|result| result.is_some().then(|| result.text()))
 }

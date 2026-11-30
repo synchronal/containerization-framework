@@ -24,8 +24,8 @@ impl binfmt::Entry {
   }
 }
 
-impl ffi::CzOutcome {
-  /// The `Stat` an outcome holds.
+impl ffi::CzResult {
+  /// The `Stat` a result holds.
   pub(crate) fn stat(&self) -> containerization_os::Stat {
     let [dev, ino, mode, nlink, uid, gid, rdev] = accessors::fixed(self.stat_unsigned(), "a `Stat`'s unsigned fields");
     let [
@@ -61,7 +61,7 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `ProcNetSnmp` an outcome holds.
+  /// The `ProcNetSnmp` a result holds.
   pub(crate) fn proc_net_snmp(&self) -> proc_net_snmp::ProcNetSnmp {
     let counters = self
       .proc_net_snmp_counters()
@@ -83,7 +83,7 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `ProcNetSnmp.Counters` an outcome holds.
+  /// The `ProcNetSnmp.Counters` a result holds.
   fn proc_net_snmp_counters_value(&self) -> proc_net_snmp::Counters {
     let [received_packets, transmitted_packets] = accessors::fixed(
       self.proc_net_snmp_counters_numbers(),
@@ -113,7 +113,7 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `KeychainQueryResult` an outcome holds, its dates crossing as
+  /// The `KeychainQueryResult` a result holds, its dates crossing as
   /// seconds since 1970.
   pub(crate) fn keychain_query_result(&self) -> Result<keychain::KeychainQueryResult, Error> {
     Ok(keychain::KeychainQueryResult {
@@ -124,7 +124,7 @@ impl ffi::CzOutcome {
     })
   }
 
-  /// The `[RegistryInfo]` an outcome holds, its dates crossing as seconds
+  /// The `[RegistryInfo]` a result holds, its dates crossing as seconds
   /// since 1970.
   pub(crate) fn registry_infos(&self) -> Result<Vec<keychain::RegistryInfo>, Error> {
     self
@@ -140,40 +140,40 @@ impl ffi::CzOutcome {
       .collect()
   }
 
-  /// The `EntryType?` an outcome holds.
+  /// The `EntryType?` a result holds.
   pub(crate) fn optional_fd_ops_entry_type(&self) -> Option<file_descriptor_ops::EntryType> {
-    self.optional(|entry_type| entry_type.held_entry_type().into())
+    self.optional(|entry_type| entry_type.entry_type().into())
   }
 
-  /// The `FileStatus` an outcome holds.
+  /// The `FileStatus` a result holds.
   pub(crate) fn fd_ops_file_status(&self) -> file_descriptor_ops::FileStatus {
     file_descriptor_ops::FileStatus {
-      r#type: self.held_status_type().into(),
-      permissions: self.held_status_permissions(),
-      size: self.held_status_size(),
-      user_id: self.held_status_user_id(),
-      group_id: self.held_status_group_id(),
-      modification_seconds: self.held_status_modification_seconds(),
-      modification_nanoseconds: self.held_status_modification_nanoseconds(),
+      r#type: self.status_type().into(),
+      permissions: self.status_permissions(),
+      size: self.status_size(),
+      user_id: self.status_user_id(),
+      group_id: self.status_group_id(),
+      modification_seconds: self.status_modification_seconds(),
+      modification_nanoseconds: self.status_modification_nanoseconds(),
     }
   }
 
-  /// The `FileStatus?` an outcome holds.
+  /// The `FileStatus?` a result holds.
   pub(crate) fn optional_fd_ops_file_status(&self) -> Option<file_descriptor_ops::FileStatus> {
     self.optional(Self::fd_ops_file_status)
   }
 
-  /// The `FileDescriptorOps.Error` an outcome holds.
+  /// The `FileDescriptorOps.Error` a result holds.
   pub(crate) fn fd_ops_error(&self) -> file_descriptor_ops::Error {
-    match self.held_fd_ops_error_kind() {
+    match self.fd_ops_error_kind() {
       ffi::FdOpsErrorKind::InvalidRelativePath => file_descriptor_ops::Error::InvalidRelativePath,
       ffi::FdOpsErrorKind::InvalidPathComponent => file_descriptor_ops::Error::InvalidPathComponent,
       ffi::FdOpsErrorKind::CannotFollowSymlink => file_descriptor_ops::Error::CannotFollowSymlink,
       ffi::FdOpsErrorKind::NotFound => file_descriptor_ops::Error::NotFound,
       ffi::FdOpsErrorKind::AlreadyExists => file_descriptor_ops::Error::AlreadyExists,
-      ffi::FdOpsErrorKind::Conflict => file_descriptor_ops::Error::Conflict(self.held_fd_ops_error_entry_type().into()),
+      ffi::FdOpsErrorKind::Conflict => file_descriptor_ops::Error::Conflict(self.fd_ops_error_entry_type().into()),
       ffi::FdOpsErrorKind::SystemError => {
-        file_descriptor_ops::Error::SystemError(self.held_fd_ops_error_operation(), self.held_fd_ops_error_number())
+        file_descriptor_ops::Error::SystemError(self.fd_ops_error_operation(), self.fd_ops_error_number())
       }
     }
   }
@@ -186,30 +186,30 @@ impl ffi::CzOutcome {
     )
   }
 
-  /// The `VolumeSubpath.Error` an outcome holds.
+  /// The `VolumeSubpath.Error` a result holds.
   pub(crate) fn volume_subpath_error(&self) -> volume_subpath::Error {
-    match self.held_volume_subpath_error_kind() {
+    match self.volume_subpath_error_kind() {
       ffi::VolumeSubpathErrorKind::Invalid => volume_subpath::Error::Invalid {
-        subpath: self.held_volume_subpath_error_subpath(),
-        reason: self.held_volume_subpath_error_reason(),
+        subpath: self.volume_subpath_error_subpath(),
+        reason: self.volume_subpath_error_reason(),
       },
       ffi::VolumeSubpathErrorKind::Missing => volume_subpath::Error::Missing {
-        options: self.held_volume_subpath_error_options(),
+        options: self.volume_subpath_error_options(),
       },
       ffi::VolumeSubpathErrorKind::NotBind => volume_subpath::Error::NotBind,
       ffi::VolumeSubpathErrorKind::Resolve => volume_subpath::Error::Resolve {
-        subpath: self.held_volume_subpath_error_subpath(),
-        errno: self.held_volume_subpath_error_number(),
+        subpath: self.volume_subpath_error_subpath(),
+        errno: self.volume_subpath_error_number(),
       },
     }
   }
 
-  /// The `KeychainQuery.Error` an outcome holds.
+  /// The `KeychainQuery.Error` a result holds.
   pub(crate) fn keychain_query_error(&self) -> keychain::keychain_query::Error {
-    type Case = ffi::KeychainQueryErrorCase;
+    type Case = ffi::KeychainQueryErrorKind;
     let payload = self.keychain_query_error_payload();
 
-    match self.keychain_query_error_case() {
+    match self.keychain_query_error_kind() {
       Case::UnhandledError => keychain::keychain_query::Error::UnhandledError {
         status: payload.at(0).int32(),
       },
@@ -221,13 +221,13 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `SocketError` an outcome holds.
+  /// The `SocketError` a result holds.
   pub(crate) fn socket_error(&self) -> containerization_os::SocketError {
     type SocketError = containerization_os::SocketError;
-    type Case = ffi::SocketErrorCase;
+    type Case = ffi::SocketErrorKind;
     let payload = self.socket_error_payload();
 
-    match self.socket_error_case() {
+    match self.socket_error_kind() {
       Case::Closed => SocketError::Closed,
       Case::AcceptStreamExists => SocketError::AcceptStreamExists,
       Case::InvalidOperationOnSocket => SocketError::InvalidOperationOnSocket(payload.at(0).text()),
@@ -240,14 +240,14 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `CapabilityParsingError` an outcome holds.
+  /// The `CapabilityParsingError` a result holds.
   pub(crate) fn capability_parsing_error(&self) -> containerization_os::linux::CapabilityParsingError {
     type CapabilityParsingError = containerization_os::linux::CapabilityParsingError;
     let value = self.capability_parsing_error_value();
 
-    match self.capability_parsing_error_case() {
-      ffi::CapabilityParsingErrorCase::InvalidCapabilitySet => CapabilityParsingError::InvalidCapabilitySet(value),
-      ffi::CapabilityParsingErrorCase::InvalidCapabilityName => CapabilityParsingError::InvalidCapabilityName(value),
+    match self.capability_parsing_error_kind() {
+      ffi::CapabilityParsingErrorKind::InvalidCapabilitySet => CapabilityParsingError::InvalidCapabilitySet(value),
+      ffi::CapabilityParsingErrorKind::InvalidCapabilityName => CapabilityParsingError::InvalidCapabilityName(value),
     }
   }
 }
@@ -320,9 +320,9 @@ mod tests {
       ffi::cz_volume_subpath_is_subpath_mount(vec!["rbind".into(), option]),
     ];
 
-    for outcome in thrown {
-      let message = outcome.error().expect("a thrown error");
-      let error = outcome.thrown().swift_error();
+    for result in thrown {
+      let message = result.error().expect("a thrown error");
+      let error = result.thrown().swift_error();
 
       assert!(matches!(error, crate::error::SwiftError::VolumeSubpath(_)), "{error:?}");
       assert_eq!(error.to_string(), message);

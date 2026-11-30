@@ -48,27 +48,27 @@ impl KeychainHelper {
 
   /// `KeychainHelper.lookup(hostname:)`.
   pub fn lookup(&self, hostname: &str) -> Result<Authentication, error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_keychain_helper_lookup(&self.security_domain, self.access_group.clone(), hostname),
       format!("look up {hostname} in the keychain"),
     )
-    .map(|outcome| Authentication {
-      handle: outcome.authentication(),
+    .map(|result| Authentication {
+      handle: result.authentication(),
     })
   }
 
   /// `KeychainHelper.list()`.
   pub fn list(&self) -> Result<Vec<keychain::RegistryInfo>, error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_keychain_helper_list(&self.security_domain, self.access_group.clone()),
       "list the keychain's registries",
     )
-    .and_then(|outcome| outcome.registry_infos())
+    .and_then(|result| result.registry_infos())
   }
 
   /// `KeychainHelper.delete(hostname:)`.
   pub fn delete(&self, hostname: &str) -> Result<(), error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_keychain_helper_delete(&self.security_domain, self.access_group.clone(), hostname),
       format!("delete {hostname} from the keychain"),
     )
@@ -77,7 +77,7 @@ impl KeychainHelper {
 
   /// `KeychainHelper.save(hostname:username:password:)`.
   pub fn save(&self, hostname: &str, username: &str, password: &str) -> Result<(), error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_keychain_helper_save(
         &self.security_domain,
         self.access_group.clone(),

@@ -19,8 +19,8 @@ use crate::containerization_oci::runtime::Spec as RustSpec;
 use crate::containerization_oci::runtime::User as RustUser;
 
 use super::ffi::CapabilitySet;
-use super::ffi::HookKind;
-use super::ffi::ThrottleKind;
+use super::ffi::HooksProperty;
+use super::ffi::ThrottleProperty;
 
 #[swift_bridge::bridge]
 mod ffi {
@@ -28,10 +28,10 @@ mod ffi {
   enum CapabilitySet {}
 
   #[swift_bridge(already_declared)]
-  enum HookKind {}
+  enum HooksProperty {}
 
   #[swift_bridge(already_declared)]
-  enum ThrottleKind {}
+  enum ThrottleProperty {}
 
   extern "Rust" {
     #[swift_bridge(already_declared)]
@@ -161,9 +161,9 @@ mod ffi {
 
     type RustHooks;
     #[swift_bridge(swift_name = "hooksLen")]
-    fn hooks_len(self: &RustHooks, kind: HookKind) -> usize;
+    fn hooks_len(self: &RustHooks, kind: HooksProperty) -> usize;
     #[swift_bridge(swift_name = "hooksAt")]
-    fn hooks_at(self: &RustHooks, kind: HookKind, index: usize) -> &RustHook;
+    fn hooks_at(self: &RustHooks, kind: HooksProperty, index: usize) -> &RustHook;
 
     type RustLinux;
     #[swift_bridge(swift_name = "uidMappingsLen")]
@@ -316,13 +316,13 @@ mod ffi {
     #[swift_bridge(swift_name = "weightDeviceLeafWeightAt")]
     fn weight_device_leaf_weight_at(self: &RustLinuxBlockIO, index: usize) -> Option<u16>;
     #[swift_bridge(swift_name = "throttleLen")]
-    fn throttle_len(self: &RustLinuxBlockIO, kind: ThrottleKind) -> usize;
+    fn throttle_len(self: &RustLinuxBlockIO, kind: ThrottleProperty) -> usize;
     #[swift_bridge(swift_name = "throttleMajorAt")]
-    fn throttle_major_at(self: &RustLinuxBlockIO, kind: ThrottleKind, index: usize) -> i64;
+    fn throttle_major_at(self: &RustLinuxBlockIO, kind: ThrottleProperty, index: usize) -> i64;
     #[swift_bridge(swift_name = "throttleMinorAt")]
-    fn throttle_minor_at(self: &RustLinuxBlockIO, kind: ThrottleKind, index: usize) -> i64;
+    fn throttle_minor_at(self: &RustLinuxBlockIO, kind: ThrottleProperty, index: usize) -> i64;
     #[swift_bridge(swift_name = "throttleRateAt")]
-    fn throttle_rate_at(self: &RustLinuxBlockIO, kind: ThrottleKind, index: usize) -> u64;
+    fn throttle_rate_at(self: &RustLinuxBlockIO, kind: ThrottleProperty, index: usize) -> u64;
 
     type RustLinuxDevice;
     fn path(self: &RustLinuxDevice) -> &str;

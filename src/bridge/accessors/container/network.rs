@@ -7,15 +7,15 @@ use crate::containerization::network::hosts;
 use crate::containerization::network::vmnet_network;
 use crate::containerization_extras::address;
 
-impl ffi::CzOutcome {
-  /// The `VmnetNetwork.Interface?` an outcome holds.
+impl ffi::CzResult {
+  /// The `VmnetNetwork.Interface?` a result holds.
   pub(crate) fn optional_vmnet_interface(&self) -> Option<vmnet_network::Interface> {
     self.optional(|interface| vmnet_network::Interface {
       handle: interface.vmnet_interface(),
     })
   }
 
-  /// The `Hosts.Entry` an outcome holds, read field by field.
+  /// The `Hosts.Entry` a result holds, read field by field.
   pub(crate) fn hosts_entry(&self) -> hosts::Entry {
     hosts::Entry {
       ip_address: self.hosts_entry_ip_address(),
@@ -96,17 +96,17 @@ impl network::Hosts {
 // What the container, pod and VM configurations share, read and filled the
 // same way. The macros in `container/mod.rs` call these.
 
-pub(super) fn interface_kind(interface: &network::Interface) -> ffi::InterfaceKind {
+pub(super) fn interface_type(interface: &network::Interface) -> ffi::InterfaceType {
   match interface {
-    network::Interface::Nat(_) => ffi::InterfaceKind::Nat,
-    network::Interface::Vmnet(_) => ffi::InterfaceKind::Vmnet,
+    network::Interface::Nat(_) => ffi::InterfaceType::Nat,
+    network::Interface::Vmnet(_) => ffi::InterfaceType::Vmnet,
   }
 }
 
 pub(super) fn nat_interface(interface: &network::Interface) -> &network::NATInterface {
   match interface {
     network::Interface::Nat(interface) => interface,
-    network::Interface::Vmnet(_) => unreachable!("Swift asks for a NAT interface only of its kind"),
+    network::Interface::Vmnet(_) => unreachable!("Swift asks for a NAT interface only of its type"),
   }
 }
 
@@ -114,7 +114,7 @@ pub(super) fn nat_interface(interface: &network::Interface) -> &network::NATInte
 pub(super) fn vmnet_interface(interface: &network::Interface) -> ffi::CzVmnetInterface {
   match interface {
     network::Interface::Vmnet(interface) => interface.handle.duplicate(),
-    network::Interface::Nat(_) => unreachable!("Swift asks for a vmnet interface only of its kind"),
+    network::Interface::Nat(_) => unreachable!("Swift asks for a vmnet interface only of its type"),
   }
 }
 

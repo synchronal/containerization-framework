@@ -14,10 +14,10 @@ func linuxPod(
   vmCpus: UInt32,
   vmMemoryInBytes: UInt64,
   configuration: RustPodConfiguration
-) -> CzOutcome {
+) -> CzResult {
   let id = id.toString()
 
-  return CzOutcome {
+  return CzResult {
     let configuration = try LinuxPod.Configuration(configuration)
 
     return CzLinuxPod(
@@ -136,7 +136,7 @@ final class CzLinuxPod: Sendable {
     }
   }
 
-  /// The outcome holds a `[String]`.
+  /// The result holds a `[String]`.
   func listContainers(completion: RustCompletion) -> CzTask {
     .awaiting(completion) { await self.pod.listContainers() }
   }
@@ -201,6 +201,6 @@ final class CzLinuxPod: Sendable {
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   func linuxPod() -> CzLinuxPod { taken() }
 }

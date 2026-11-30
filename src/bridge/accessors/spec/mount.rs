@@ -3,7 +3,7 @@
 use crate::bridge::ffi;
 use crate::containerization_oci::runtime;
 
-impl ffi::CzOutcome {
+impl ffi::CzResult {
   pub(super) fn oci_mount(&self) -> runtime::Mount {
     runtime::Mount {
       r#type: self.oci_mount_type(),

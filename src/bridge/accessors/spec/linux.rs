@@ -5,7 +5,7 @@ use crate::bridge::accessors::present;
 use crate::bridge::ffi;
 use crate::containerization_oci::runtime;
 
-impl ffi::CzOutcome {
+impl ffi::CzResult {
   pub(super) fn linux(&self) -> runtime::Linux {
     runtime::Linux {
       uid_mappings: self.linux_uid_mappings().list(Self::id_mapping),

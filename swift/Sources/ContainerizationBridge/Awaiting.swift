@@ -3,7 +3,7 @@
 //
 // An async method takes Rust's completion and returns a `CzTask`. The task
 // runs the call detached, on Swift's cooperative pool, and hands the
-// completion the call's outcome, which wakes Rust. Rust holds the `CzTask` to
+// completion the call's result, which wakes Rust. Rust holds the `CzTask` to
 // cancel the task if it stops waiting before the task finishes.
 //===----------------------------------------------------------------------===//
 
@@ -30,7 +30,7 @@ final class CzTask: Sendable {
 
     return CzTask(
       Task.detached {
-        completion.call(await CzOutcome.awaited(body))
+        completion.call(await CzResult.awaited(body))
       }
     )
   }
@@ -47,7 +47,7 @@ final class CzTask: Sendable {
     do {
       body = try prepare()
     } catch {
-      completion.call(CzOutcome(thrown: error))
+      completion.call(CzResult(thrown: error))
       return CzTask(nil)
     }
 

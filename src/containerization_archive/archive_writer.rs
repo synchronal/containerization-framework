@@ -45,13 +45,13 @@ unsafe impl Send for ArchiveWriter {}
 impl ArchiveWriter {
   /// `ArchiveWriter(configuration:)`.
   pub fn new(configuration: &ArchiveWriterConfiguration) -> Result<Self, Error> {
-    let outcome = platform::outcome(
+    let result = platform::get(
       ffi::cz_archive_writer_new(configuration.clone()),
       format!("make a {} archive writer", configuration.format.raw_value()),
     )?;
 
     Ok(Self {
-      handle: outcome.archive_writer(),
+      handle: result.archive_writer(),
     })
   }
 
@@ -63,19 +63,19 @@ impl ArchiveWriter {
       options: options.options,
       locales: options.locales,
     };
-    let outcome = platform::outcome(
+    let result = platform::get(
       ffi::cz_archive_writer_with_file(configuration, platform::path(file)?),
       format!("write a {} archive to {}", format.raw_value(), file.display()),
     )?;
 
     Ok(Self {
-      handle: outcome.archive_writer(),
+      handle: result.archive_writer(),
     })
   }
 
   /// `ArchiveWriter.open(file:)`.
   pub fn open(&self, file: &Path) -> Result<(), Error> {
-    platform::outcome(
+    platform::get(
       self.handle.open(platform::path(file)?),
       format!("open {} for an archive", file.display()),
     )
@@ -85,7 +85,7 @@ impl ArchiveWriter {
   /// `ArchiveWriter.open(fileDescriptor:)`. The caller keeps `file_descriptor`
   /// open while the writer writes to it, and closes it afterwards.
   pub fn open_with_file_descriptor(&self, file_descriptor: RawFd) -> Result<(), Error> {
-    platform::outcome(
+    platform::get(
       self.handle.open_with_file_descriptor(file_descriptor),
       format!("open file descriptor {file_descriptor} for an archive"),
     )
@@ -122,7 +122,7 @@ impl ArchiveWriter {
   /// # Ok::<(), cfw::Error>(())
   /// ```
   pub fn finish_encoding(&mut self) -> Result<(), Error> {
-    platform::outcome(self.handle.finish_encoding(), "finish an archive").map(drop)
+    platform::get(self.handle.finish_encoding(), "finish an archive").map(drop)
   }
 
   /// `ArchiveWriter.makeTransactionWriter()`.
@@ -136,7 +136,7 @@ impl ArchiveWriter {
   /// `ArchiveWriter.writeEntry(entry:data:)`. `None` writes an entry with no
   /// data, such as a directory.
   pub fn write_entry(&self, entry: &WriteEntry, data: Option<&[u8]>) -> Result<(), Error> {
-    platform::outcome(
+    platform::get(
       self.handle.write_entry(
         entry.handle.duplicate(),
         data.is_some(),
@@ -149,7 +149,7 @@ impl ArchiveWriter {
 
   /// `ArchiveWriter.archiveDirectory(_:)`.
   pub fn archive_directory(&self, dir: &Path) -> Result<(), Error> {
-    platform::outcome(
+    platform::get(
       self.handle.archive_directory(platform::path(dir)?),
       format!("archive {}", dir.display()),
     )
@@ -158,7 +158,7 @@ impl ArchiveWriter {
 
   /// `ArchiveWriter.archive(_:base:)`.
   pub fn archive(&self, paths: &[&Path], base: &Path) -> Result<(), Error> {
-    platform::outcome(
+    platform::get(
       self.handle.archive(
         paths
           .iter()

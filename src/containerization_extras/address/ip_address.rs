@@ -16,11 +16,11 @@ pub enum IPAddress {
 impl IPAddress {
   /// `IPAddress(_ string: String)`.
   pub fn parse(string: &str) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_ip_address_parse(string),
       format!("parse {string:?} as an IP address"),
     )
-    .map(|outcome| outcome.ip_address())
+    .map(|result| result.ip_address())
   }
 
   /// `IPAddress.description`.
@@ -46,14 +46,14 @@ impl IPAddress {
 
   /// `IPAddress.ipv4`.
   pub fn ipv4(&self) -> Result<Option<IPv4Address>, Error> {
-    platform::outcome(ffi::cz_ip_address_ipv4(self.clone()), "read an IP address as IPv4")
-      .map(|outcome| outcome.is_some().then(|| outcome.ipv4_address()))
+    platform::get(ffi::cz_ip_address_ipv4(self.clone()), "read an IP address as IPv4")
+      .map(|result| result.is_some().then(|| result.ipv4_address()))
   }
 
   /// `IPAddress.ipv6`.
   pub fn ipv6(&self) -> Result<Option<IPv6Address>, Error> {
-    platform::outcome(ffi::cz_ip_address_ipv6(self.clone()), "read an IP address as IPv6")
-      .map(|outcome| outcome.is_some().then(|| outcome.ipv6_address()))
+    platform::get(ffi::cz_ip_address_ipv6(self.clone()), "read an IP address as IPv6")
+      .map(|result| result.is_some().then(|| result.ipv6_address()))
   }
 
   /// `IPAddress.isLoopback`.

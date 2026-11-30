@@ -170,7 +170,7 @@ impl LinuxContainer {
     let vm = options.vm;
     let (has_writable_layer, writable_layer) = writable_layer_crossing(options.writable_layer);
 
-    platform::outcome(
+    platform::get(
       ffi::cz_linux_container_new(
         id,
         rootfs,
@@ -183,8 +183,8 @@ impl LinuxContainer {
       ),
       format!("make {id}"),
     )
-    .map(|outcome| Self {
-      handle: outcome.linux_container(),
+    .map(|result| Self {
+      handle: result.linux_container(),
     })
   }
 
@@ -294,7 +294,7 @@ impl LinuxContainer {
       |completion| self.handle.wait(timeout_in_seconds, completion),
       format!("wait for {}", self.id()),
     )
-    .and_then(|outcome| process::ExitStatus::from_outcome(&outcome))
+    .and_then(|result| process::ExitStatus::from_result(&result))
     .await
   }
 
@@ -320,8 +320,8 @@ impl LinuxContainer {
       |completion| self.handle.exec(id, configuration, completion),
       format!("exec {id} in {}", self.id()),
     )
-    .map(|outcome| process::LinuxProcess {
-      handle: outcome.linux_process(),
+    .map(|result| process::LinuxProcess {
+      handle: result.linux_process(),
     })
     .await
   }
@@ -348,8 +348,8 @@ impl LinuxContainer {
       },
       format!("exec {id} in {}", self.id()),
     )
-    .map(|outcome| process::LinuxProcess {
-      handle: outcome.linux_process(),
+    .map(|result| process::LinuxProcess {
+      handle: result.linux_process(),
     })
     .await
   }
@@ -399,7 +399,7 @@ impl LinuxContainer {
       |completion| self.handle.statistics(categories.raw_value, completion),
       format!("read {}'s statistics", self.id()),
     )
-    .map(|outcome| outcome.container_statistics())
+    .map(|result| result.container_statistics())
     .await
   }
 

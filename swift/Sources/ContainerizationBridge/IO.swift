@@ -6,20 +6,20 @@
 import ContainerizationIO
 import Foundation
 
-func newReadStream() -> CzOutcome {
-  CzOutcome { CzReadStream(ReadStream()) }
+func newReadStream() -> CzResult {
+  CzResult { CzReadStream(ReadStream()) }
 }
 
-func readStreamWithURL(url: RustStr, bufferSize: UInt) -> CzOutcome {
+func readStreamWithURL(url: RustStr, bufferSize: UInt) -> CzResult {
   let url = URL(filePath: url.toString())
 
-  return CzOutcome { CzReadStream(try ReadStream(url: url, bufferSize: try int(bufferSize, "buffer size"))) }
+  return CzResult { CzReadStream(try ReadStream(url: url, bufferSize: try int(bufferSize, "buffer size"))) }
 }
 
-func readStreamWithData(data: RustVec<UInt8>, bufferSize: UInt) -> CzOutcome {
+func readStreamWithData(data: RustVec<UInt8>, bufferSize: UInt) -> CzResult {
   let data = Data(data)
 
-  return CzOutcome { CzReadStream(ReadStream(data: data, bufferSize: try int(bufferSize, "buffer size"))) }
+  return CzResult { CzReadStream(ReadStream(data: data, bufferSize: try int(bufferSize, "buffer size"))) }
 }
 
 /// For a test that compares Rust's copy with it.
@@ -35,8 +35,8 @@ final class CzReadStream: @unchecked Sendable {
     self.stream = stream
   }
 
-  func reset() -> CzOutcome {
-    CzOutcome { try stream.reset() }
+  func reset() -> CzResult {
+    CzResult { try stream.reset() }
   }
 
   func dataStream() -> CzDataStream {
@@ -44,7 +44,7 @@ final class CzReadStream: @unchecked Sendable {
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   func readStream() -> CzReadStream { taken() }
 }
 
@@ -57,7 +57,7 @@ final class CzDataStream: @unchecked Sendable {
     iterator = stream.makeAsyncIterator()
   }
 
-  /// The outcome holds the next chunk, or `Absent` at the end. The task puts
+  /// The result holds the next chunk, or `Absent` at the end. The task puts
   /// the iterator back before it completes, so the following `next` call
   /// starts where this one left off.
   func next(completion: RustCompletion) -> CzTask {
@@ -70,10 +70,10 @@ final class CzDataStream: @unchecked Sendable {
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   // A `ReadStream.Error`: its case, and a `noSuchFileOrDirectory`'s path.
 
-  func readStreamErrorCase() -> ReadStreamErrorCase {
+  func readStreamErrorKind() -> ReadStreamErrorKind {
     switch taken() as ReadStream.Error {
     case .failedToCreateStream: .FailedToCreateStream
     case .noSuchFileOrDirectory: .NoSuchFileOrDirectory

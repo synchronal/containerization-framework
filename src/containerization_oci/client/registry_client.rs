@@ -136,7 +136,7 @@ impl RegistryClient {
   /// `RegistryClient(reference:insecure:auth:)`, which retries a request that
   /// fails or that a server error answers.
   pub fn new(reference: &str, options: RegistryClientReferenceOptions) -> Result<Self, error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_registry_client_new(
         reference,
         options.insecure,
@@ -144,8 +144,8 @@ impl RegistryClient {
       ),
       format!("make a registry client for {reference}"),
     )
-    .map(|outcome| Self {
-      handle: outcome.registry_client(),
+    .map(|result| Self {
+      handle: result.registry_client(),
     })
   }
 
@@ -153,7 +153,7 @@ impl RegistryClient {
   /// Rust has no overloading, and the suffix names the argument label that
   /// tells it apart from [`Self::new`].
   pub fn with_host(host: &str, options: RegistryClientOptions) -> Result<Self, error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_registry_client_with_host(
         host,
         options.scheme,
@@ -171,8 +171,8 @@ impl RegistryClient {
       ),
       format!("make a registry client for {host}"),
     )
-    .map(|outcome| Self {
-      handle: outcome.registry_client(),
+    .map(|result| Self {
+      handle: result.registry_client(),
     })
   }
 
@@ -189,7 +189,7 @@ impl RegistryClient {
       |completion| self.handle.resolve(name, tag, completion),
       format!("resolve {name}:{tag}"),
     )
-    .map(|outcome| outcome.descriptor())
+    .map(|result| result.descriptor())
     .await
   }
 
@@ -199,7 +199,7 @@ impl RegistryClient {
       |completion| self.handle.fetch_data(name, descriptor.clone(), completion),
       format!("fetch {} from {name}", descriptor.digest),
     )
-    .map(|outcome| outcome.bytes())
+    .map(|result| result.bytes())
     .await
   }
 
@@ -224,7 +224,7 @@ impl RegistryClient {
         format!("fetch {} from {name} into {}", descriptor.digest, into.display()),
       )
     })
-    .map(|outcome| (outcome.written_size(), outcome.written_digest()))
+    .map(|result| (result.written_size(), result.written_digest()))
     .await
   }
 
@@ -238,7 +238,7 @@ impl RegistryClient {
       },
       "list the registry's repositories",
     )
-    .map(|outcome| outcome.strings())
+    .map(|result| result.strings())
     .await
   }
 
@@ -249,7 +249,7 @@ impl RegistryClient {
       |completion| self.handle.tags(name, max_entries, completion),
       format!("list the tags of {name}"),
     )
-    .map(|outcome| outcome.strings())
+    .map(|result| result.strings())
     .await
   }
 
@@ -269,7 +269,7 @@ impl RegistryClient {
       },
       format!("list what refers to {digest} in {name}"),
     )
-    .map(|outcome| outcome.index())
+    .map(|result| result.index())
     .await
   }
 }

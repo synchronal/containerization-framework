@@ -5,8 +5,8 @@ use crate::bridge::ffi;
 use crate::containerization::container;
 use crate::containerization::container::container_statistics;
 
-impl ffi::CzOutcome {
-  /// The `ContainerStatistics` an outcome holds, each part read through the
+impl ffi::CzResult {
+  /// The `ContainerStatistics` a result holds, each part read through the
   /// category that reports it.
   pub(crate) fn container_statistics(&self) -> container::ContainerStatistics {
     let part = |category: container::StatCategory| self.statistics_category(category.raw_value);
@@ -152,7 +152,7 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `NetworkProtocolCounters` an outcome holds.
+  /// The `NetworkProtocolCounters` a result holds.
   fn network_protocol_counters(&self) -> container_statistics::NetworkProtocolCounters {
     let [received_packets, transmitted_packets] = self.statistics_fields();
     let [

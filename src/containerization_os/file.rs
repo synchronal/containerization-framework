@@ -25,11 +25,11 @@ impl std::error::Error for Error {}
 
 /// `File.info(_:)`, which doesn't follow a symlink at `path`.
 pub fn info(path: &Path) -> Result<FileInfo, error::Error> {
-  platform::outcome(
+  platform::get(
     ffi::cz_file_info(platform::path(path)?),
     format!("read {}'s file info", path.display()),
   )
-  .map(|outcome| FileInfo {
-    handle: outcome.file_info(),
+  .map(|result| FileInfo {
+    handle: result.file_info(),
   })
 }

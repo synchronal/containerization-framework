@@ -5,10 +5,10 @@
 import ContainerizationOCI
 import Foundation
 
-func openLocalContentStore(path: RustStr) -> CzOutcome {
+func openLocalContentStore(path: RustStr) -> CzResult {
   let path = URL(filePath: path.toString())
 
-  return CzOutcome { CzLocalContentStore(try LocalContentStore(path: path)) }
+  return CzResult { CzLocalContentStore(try LocalContentStore(path: path)) }
 }
 
 final class CzLocalContentStore: Sendable {
@@ -83,7 +83,7 @@ final class CzLocalContentStore: Sendable {
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   func localContentStore() -> CzLocalContentStore { taken() }
   func content() -> CzContent { taken() }
 
@@ -98,10 +98,10 @@ extension CzOutcome {
   }
 }
 
-func openLocalContent(path: RustStr) -> CzOutcome {
+func openLocalContent(path: RustStr) -> CzResult {
   let path = URL(filePath: path.toString())
 
-  return CzOutcome { CzContent(try LocalContent(path: path)) }
+  return CzResult { CzContent(try LocalContent(path: path)) }
 }
 
 func localContentMaxDecodedSize() -> Int {
@@ -124,19 +124,19 @@ final class CzContent: Sendable {
     content?.path.path(percentEncoded: false) ?? ""
   }
 
-  func digest() -> CzOutcome {
-    CzOutcome { try content?.digest().digestString ?? "" }
+  func digest() -> CzResult {
+    CzResult { try content?.digest().digestString ?? "" }
   }
 
-  func size() -> CzOutcome {
-    CzOutcome { try content?.size() ?? 0 }
+  func size() -> CzResult {
+    CzResult { try content?.size() ?? 0 }
   }
 
-  func data() -> CzOutcome {
-    CzOutcome { try content?.data() as Data? }
+  func data() -> CzResult {
+    CzResult { try content?.data() as Data? }
   }
 
-  func dataRange(offset: UInt64, length: UInt) -> CzOutcome {
-    CzOutcome { try content?.data(offset: offset, length: try int(length, "length")) as Data? }
+  func dataRange(offset: UInt64, length: UInt) -> CzResult {
+    CzResult { try content?.data(offset: offset, length: try int(length, "length")) as Data? }
   }
 }

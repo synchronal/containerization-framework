@@ -57,7 +57,7 @@ extension Hosts {
 /// The interfaces Rust lends by index, each as the conforming type it is.
 func lentInterfaces(
   _ count: UInt,
-  _ kind: (UInt) -> InterfaceKind,
+  _ kind: (UInt) -> InterfaceType,
   _ nat: (UInt) -> RustNatInterfaceRef,
   _ vmnet: (UInt) -> CzVmnetInterface
 ) throws -> [any Interface] {

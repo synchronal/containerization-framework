@@ -290,6 +290,6 @@ extension CzVirtualMachineInstance {
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   func vminitd() -> CzVminitd { taken() }
 }

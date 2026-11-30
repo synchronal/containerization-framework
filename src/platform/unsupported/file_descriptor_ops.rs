@@ -1,6 +1,6 @@
 //! Stand-ins for `FileDescriptorOps.swift`.
 
-use super::CzOutcome;
+use super::CzResult;
 use super::FdOpsSymlinkPolicy;
 use crate::containerization_os::file_descriptor_ops;
 use crate::platform::Enumerate;

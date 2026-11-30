@@ -34,10 +34,10 @@ impl Index {
   /// `Index.runnablePlatforms`: the platforms of the image manifests, leaving
   /// out attestations and `unknown/unknown` entries.
   pub fn runnable_platforms(&self) -> Result<Vec<Platform>, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_index_runnable_platforms(self.clone()),
       "read an index's runnable platforms",
     )
-    .map(|outcome| outcome.platforms())
+    .map(|result| result.platforms())
   }
 }

@@ -1,7 +1,7 @@
 //! Stand-ins for `Model/ContainerModel.swift`: a `Mount` and an
 //! `ExitStatus`, read field by field.
 
-use super::CzOutcome;
+use super::CzResult;
 use crate::containerization::container;
 
 taken!(

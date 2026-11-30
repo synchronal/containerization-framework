@@ -57,39 +57,39 @@ extension LinuxDevice {
 
 // MARK: Swift to Rust
 
-extension CzOutcome {
+extension CzResult {
   // `Linux`.
 
-  func linuxUidMappings() -> CzOutcome {
-    CzOutcome.holding((taken() as Linux).uidMappings)
+  func linuxUidMappings() -> CzResult {
+    CzResult.holding((taken() as Linux).uidMappings)
   }
 
-  func linuxGidMappings() -> CzOutcome {
-    CzOutcome.holding((taken() as Linux).gidMappings)
+  func linuxGidMappings() -> CzResult {
+    CzResult.holding((taken() as Linux).gidMappings)
   }
 
-  func linuxSysctl() -> CzOutcome {
-    CzOutcome.holding((taken() as Linux).sysctl)
+  func linuxSysctl() -> CzResult {
+    CzResult.holding((taken() as Linux).sysctl)
   }
 
-  func linuxResources() -> CzOutcome {
-    CzOutcome.holding((taken() as Linux).resources)
+  func linuxResources() -> CzResult {
+    CzResult.holding((taken() as Linux).resources)
   }
 
   func linuxCgroupsPath() -> String {
     (taken() as Linux).cgroupsPath
   }
 
-  func linuxNamespaces() -> CzOutcome {
-    CzOutcome.holding((taken() as Linux).namespaces)
+  func linuxNamespaces() -> CzResult {
+    CzResult.holding((taken() as Linux).namespaces)
   }
 
-  func linuxDevices() -> CzOutcome {
-    CzOutcome.holding((taken() as Linux).devices)
+  func linuxDevices() -> CzResult {
+    CzResult.holding((taken() as Linux).devices)
   }
 
-  func linuxSeccomp() -> CzOutcome {
-    CzOutcome.holding((taken() as Linux).seccomp)
+  func linuxSeccomp() -> CzResult {
+    CzResult.holding((taken() as Linux).seccomp)
   }
 
   func linuxRootfsPropagation() -> String {
@@ -108,8 +108,8 @@ extension CzOutcome {
     (taken() as Linux).mountLabel
   }
 
-  func linuxPersonality() -> CzOutcome {
-    CzOutcome.holding((taken() as Linux).personality)
+  func linuxPersonality() -> CzResult {
+    CzResult.holding((taken() as Linux).personality)
   }
 
   // `LinuxNamespace` and `LinuxIDMapping`.

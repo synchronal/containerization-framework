@@ -54,8 +54,8 @@ impl InitImage {
       },
       format!("create init image {reference}"),
     )
-    .map(|outcome| Self {
-      handle: outcome.init_image(),
+    .map(|result| Self {
+      handle: result.init_image(),
     })
     .await
   }
@@ -73,7 +73,7 @@ impl InitImage {
       |completion| self.handle.init_block(path, platform, completion),
       format!("unpack {} to {}", self.name(), at.display()),
     )
-    .map(|outcome| outcome.mount())
+    .map(|result| result.mount())
     .await
   }
 }

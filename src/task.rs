@@ -84,17 +84,17 @@ pub(crate) struct Call<'a, T> {
   borrowed: bool,
 }
 
-type Read<'a, T> = Box<dyn FnOnce(ffi::CzOutcome) -> Result<T, Error> + Send + 'a>;
+type Read<'a, T> = Box<dyn FnOnce(ffi::CzResult) -> Result<T, Error> + Send + 'a>;
 
 enum State<'a, T> {
-  /// Swift is running the call, or has finished it and the outcome hasn't
+  /// Swift is running the call, or has finished it and the result hasn't
   /// been read. `swift` is `None` until Swift returns its handle.
   Running {
     shared: Arc<Shared>,
     swift: Option<Handle>,
     read: Read<'a, T>,
   },
-  /// The outcome has been read.
+  /// The result has been read.
   Finished,
 }
 
@@ -126,15 +126,15 @@ struct Slot {
   /// Whether Swift has called the completion, or released it without calling
   /// it.
   done: bool,
-  outcome: Option<Outcome>,
+  result: Option<SwiftResult>,
   waker: Option<Waker>,
 }
 
-/// Swift's outcome, which Rust reads on one thread at a time.
-struct Outcome(ffi::CzOutcome);
+/// Swift's result, which Rust reads on one thread at a time.
+struct SwiftResult(ffi::CzResult);
 
-// SAFETY: Swift's `CzOutcome` is `Sendable`.
-unsafe impl Send for Outcome {}
+// SAFETY: Swift's `CzResult` is `Sendable`.
+unsafe impl Send for SwiftResult {}
 
 /// Swift's handle on the call's task, for cancelling it.
 struct Handle(ffi::CzTask);
@@ -143,22 +143,22 @@ struct Handle(ffi::CzTask);
 unsafe impl Send for Handle {}
 
 /// Rust's side of a Swift call's completion. Swift calls it once, from the
-/// call's task, with the call's outcome.
+/// call's task, with the call's result.
 pub(crate) struct Completion(Arc<Shared>);
 
 impl Completion {
-  pub(crate) fn call(&self, outcome: ffi::CzOutcome) {
-    self.finish(Some(Outcome(outcome)));
+  pub(crate) fn call(&self, result: ffi::CzResult) {
+    self.finish(Some(SwiftResult(result)));
   }
 
-  fn finish(&self, outcome: Option<Outcome>) {
+  fn finish(&self, result: Option<SwiftResult>) {
     let waker = {
       let mut slot = self.0.slot();
       if slot.done {
         return;
       }
       slot.done = true;
-      slot.outcome = outcome;
+      slot.result = result;
       slot.waker.take()
     };
 
@@ -170,7 +170,7 @@ impl Completion {
 }
 
 /// Swift releases the completion once it has called it. If it never did, the
-/// call finishes without an outcome rather than waiting forever.
+/// call finishes without a result rather than waiting forever.
 impl Drop for Completion {
   fn drop(&mut self) {
     self.finish(None);
@@ -179,11 +179,11 @@ impl Drop for Completion {
 
 impl<'a, T> Call<'a, T> {
   /// Starts a Swift call. `start` hands Swift the completion and returns
-  /// Swift's handle on its task, and `read` reads the outcome Swift hands the
+  /// Swift's handle on its task, and `read` reads the result Swift hands the
   /// completion.
   pub(crate) fn start(
     start: impl FnOnce(Completion) -> ffi::CzTask,
-    read: impl FnOnce(ffi::CzOutcome) -> Result<T, Error> + Send + 'a,
+    read: impl FnOnce(ffi::CzResult) -> Result<T, Error> + Send + 'a,
   ) -> Self {
     let (mut call, completion) = Self::new(read);
     let handle = Handle(start(completion));
@@ -196,7 +196,7 @@ impl<'a, T> Call<'a, T> {
 
   /// A call that Swift hasn't been asked to make, and the completion Swift
   /// would get.
-  fn new(read: impl FnOnce(ffi::CzOutcome) -> Result<T, Error> + Send + 'a) -> (Self, Completion) {
+  fn new(read: impl FnOnce(ffi::CzResult) -> Result<T, Error> + Send + 'a) -> (Self, Completion) {
     let shared = Arc::new(Shared::default());
     let completion = Completion(Arc::clone(&shared));
     let call = Self {
@@ -227,7 +227,7 @@ impl<'a, T> Call<'a, T> {
       State::Running { shared, swift, read } => State::Running {
         shared,
         swift,
-        read: Box::new(move |outcome| read(outcome).and_then(next)),
+        read: Box::new(move |result| read(result).and_then(next)),
       },
       State::Finished => State::Finished,
     };
@@ -246,7 +246,7 @@ impl<'a, T> Call<'a, T> {
     self.and_then(|value| Ok(next(value)))
   }
 
-  /// This call, with `first` run before its outcome is read.
+  /// This call, with `first` run before its result is read.
   pub(crate) fn before(mut self, first: impl FnOnce() + Send + 'a) -> Self
   where
     T: 'a,
@@ -255,9 +255,9 @@ impl<'a, T> Call<'a, T> {
       State::Running { shared, swift, read } => State::Running {
         shared,
         swift,
-        read: Box::new(move |outcome| {
+        read: Box::new(move |result| {
           first();
-          read(outcome)
+          read(result)
         }),
       },
       State::Finished => State::Finished,
@@ -270,7 +270,7 @@ impl<T> Future for Call<'_, T> {
   type Output = Result<T, Error>;
 
   fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-    let outcome = {
+    let result = {
       let State::Running { shared, .. } = &self.state else {
         panic!("a Swift call was polled after it finished");
       };
@@ -285,18 +285,18 @@ impl<T> Future for Call<'_, T> {
         }
         return Poll::Pending;
       }
-      slot.outcome.take()
+      slot.result.take()
     };
 
     let State::Running { read, .. } = std::mem::replace(&mut self.state, State::Finished) else {
       unreachable!("the state was running a moment ago");
     };
 
-    Poll::Ready(match outcome {
-      Some(Outcome(outcome)) => read(outcome),
+    Poll::Ready(match result {
+      Some(SwiftResult(result)) => read(result),
       None => Err(Error::failed(
         "finish a Swift call",
-        "Swift ended the call without an outcome",
+        "Swift ended the call without a result",
       )),
     })
   }
@@ -343,8 +343,8 @@ mod tests {
     Call::new(|_| Ok(()))
   }
 
-  fn without_outcome(result: Result<(), Error>) -> bool {
-    matches!(result, Err(Error::Failed { message, .. }) if message == "Swift ended the call without an outcome")
+  fn without_result(result: Result<(), Error>) -> bool {
+    matches!(result, Err(Error::Failed { message, .. }) if message == "Swift ended the call without a result")
   }
 
   #[test]
@@ -361,7 +361,7 @@ mod tests {
 
     assert_eq!(count.0.load(Ordering::SeqCst), 1);
     match Pin::new(&mut call).poll(&mut context) {
-      Poll::Ready(result) => assert!(without_outcome(result)),
+      Poll::Ready(result) => assert!(without_result(result)),
       Poll::Pending => panic!("the call should have finished"),
     }
   }
@@ -374,7 +374,7 @@ mod tests {
       drop(completion);
     });
 
-    assert!(without_outcome(call.block_on()));
+    assert!(without_result(call.block_on()));
     finisher.join().unwrap();
   }
 
@@ -385,13 +385,13 @@ mod tests {
   }
 
   #[test]
-  fn skips_what_follows_when_swift_ends_without_an_outcome() {
+  fn skips_what_follows_when_swift_ends_without_a_result() {
     let (call, completion) = unread();
-    let call = call.map(|()| panic!("nothing follows a missing outcome"));
+    let call = call.map(|()| panic!("nothing follows a missing result"));
 
     drop(completion);
 
-    assert!(without_outcome(call.block_on()));
+    assert!(without_result(call.block_on()));
   }
 
   #[test]

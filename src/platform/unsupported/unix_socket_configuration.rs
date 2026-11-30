@@ -1,6 +1,6 @@
 //! Stand-ins for `UnixSocketConfiguration.swift`.
 
-use super::CzOutcome;
+use super::CzResult;
 use super::SocketDirection;
 use std::convert::Infallible;
 

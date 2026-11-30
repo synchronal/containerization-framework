@@ -5,11 +5,11 @@
 import ContainerizationOCI
 import Foundation
 
-func newRegistryClient(reference: RustStr, insecure: Bool, auth: CzAuthentication) -> CzOutcome {
+func newRegistryClient(reference: RustStr, insecure: Bool, auth: CzAuthentication) -> CzResult {
   let reference = reference.toString()
   let auth = auth.authentication
 
-  return CzOutcome { CzRegistryClient(try RegistryClient(reference: reference, insecure: insecure, auth: auth)) }
+  return CzResult { CzRegistryClient(try RegistryClient(reference: reference, insecure: insecure, auth: auth)) }
 }
 
 func registryClientWithHost(
@@ -22,14 +22,14 @@ func registryClientWithHost(
   maxRetries: Int,
   retryInterval: UInt64,
   bufferSize: UInt
-) -> CzOutcome {
+) -> CzResult {
   let host = host.toString()
   let scheme = scheme?.toString()
   let authentication = authentication.authentication
   let clientID = clientID?.toString()
   let retryOptions = hasRetryOptions ? RetryOptions(maxRetries: maxRetries, retryInterval: retryInterval) : nil
 
-  return CzOutcome {
+  return CzResult {
     CzRegistryClient(
       RegistryClient(
         host: host,
@@ -112,12 +112,12 @@ final class CzRegistryClient: Sendable {
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   func registryClient() -> CzRegistryClient { taken() }
 
   // A `RegistryClient.Error`: its case, and a list of what the case carries.
 
-  func registryClientErrorCase() -> RegistryClientErrorCase {
+  func registryClientErrorKind() -> RegistryClientErrorKind {
     switch taken() as RegistryClient.Error {
     case .invalidStatus: .InvalidStatus
     case .insecureCredentialExchange: .InsecureCredentialExchange
@@ -126,7 +126,7 @@ extension CzOutcome {
 
   /// An `invalidStatus`'s URL, status code, reason phrase and reason, or an
   /// `insecureCredentialExchange`'s message.
-  func registryClientErrorPayload() -> CzOutcome {
+  func registryClientErrorPayload() -> CzResult {
     switch taken() as RegistryClient.Error {
     case .invalidStatus(let url, let status, let reason):
       .holding([url, UInt64(status.code), status.reasonPhrase, absent(reason)] as [Any])

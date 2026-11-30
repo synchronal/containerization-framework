@@ -112,11 +112,11 @@ impl Mount {
   /// `Mount.clone(to:)`, which copies the source to `to` and returns this
   /// mount with `to` as its source. The name `clone` is taken by `Clone`.
   pub fn clone_to(&self, to: &str) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_mount_clone(self.clone(), to),
       format!("copy {} to {to}", self.source),
     )
-    .map(|outcome| outcome.mount())
+    .map(|result| result.mount())
   }
 
   /// `Mount.isBlock`.
@@ -129,19 +129,18 @@ impl Mount {
   /// disk is raw, read-only when the options hold `ro`, and opened with
   /// `O_DIRECT` when the runtime options hold `directio`.
   pub fn ch_disk_config(&self, id: &str) -> Result<Option<cloud_hypervisor::device::DiskConfig>, Error> {
-    let outcome = platform::outcome(
+    let result = platform::get(
       ffi::cz_mount_ch_disk_config(self.clone(), id),
       format!("describe {} as a cloud-hypervisor disk", self.source),
     )?;
 
-    Ok(outcome.is_some().then(|| outcome.disk_config()))
+    Ok(result.is_some().then(|| result.disk_config()))
   }
 
   /// `Mount.tagHash`, which hashes the source path after resolving its
   /// symlinks. It doesn't read the contents.
   pub fn tag_hash(&self) -> Result<String, Error> {
-    platform::outcome(ffi::cz_mount_tag_hash(self.clone()), format!("hash {}", self.source))
-      .map(|outcome| outcome.text())
+    platform::get(ffi::cz_mount_tag_hash(self.clone()), format!("hash {}", self.source)).map(|result| result.text())
   }
 }
 

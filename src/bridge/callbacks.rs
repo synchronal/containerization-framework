@@ -14,12 +14,12 @@ use crate::platform::Progress as RustProgressHandler;
 use crate::platform::WithDescriptor as RustWithDescriptor;
 
 use super::ffi::FdOpsEntryType;
-use super::ffi::ProgressKind;
+use super::ffi::ProgressEventKind;
 
 #[swift_bridge::bridge]
 mod ffi {
   #[swift_bridge(already_declared)]
-  enum ProgressKind {}
+  enum ProgressEventKind {}
   #[swift_bridge(already_declared)]
   enum FdOpsEntryType {}
 
@@ -60,7 +60,7 @@ mod ffi {
     type RustProgressHandler;
     #[swift_bridge(swift_name = "isSome")]
     fn is_some(self: &RustProgressHandler) -> bool;
-    fn call(self: &RustProgressHandler, kinds: Vec<ProgressKind>, values: Vec<i64>);
+    fn call(self: &RustProgressHandler, kinds: Vec<ProgressEventKind>, values: Vec<i64>);
 
     // A `(FileDescriptor) throws -> Void`, which `FileDescriptorOps.mkdir`
     // calls once with the directory it opened.

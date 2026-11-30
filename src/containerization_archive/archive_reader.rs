@@ -59,11 +59,11 @@ impl ArchiveReader {
     )
   }
 
-  fn opened(outcome: ffi::CzOutcome, action: String) -> Result<Self, Error> {
-    let outcome = platform::outcome(outcome, action)?;
+  fn opened(result: ffi::CzResult, action: String) -> Result<Self, Error> {
+    let result = platform::get(result, action)?;
 
     Ok(Self {
-      handle: outcome.archive_reader(),
+      handle: result.archive_reader(),
     })
   }
 
@@ -85,26 +85,26 @@ impl ArchiveReader {
 
   /// `ArchiveReader.throwIfStreamFailed()`.
   pub fn throw_if_stream_failed(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.throw_if_stream_failed(), "read an archive").map(drop)
+    platform::get(self.handle.throw_if_stream_failed(), "read an archive").map(drop)
   }
 
   /// `ArchiveReader.extractContents(to:)`. It returns the member paths it
   /// rejected.
   pub fn extract_contents(&self, to: &Path) -> Result<Vec<String>, Error> {
-    platform::outcome(
+    platform::get(
       self.handle.extract_contents(platform::path(to)?),
       format!("extract an archive to {}", to.display()),
     )
-    .map(|outcome| outcome.strings())
+    .map(|result| result.strings())
   }
 
   /// `ArchiveReader.extractFile(path:)`.
   pub fn extract_file(&self, path: &str) -> Result<(WriteEntry<'static>, Vec<u8>), Error> {
-    platform::outcome(
+    platform::get(
       self.handle.extract_file(path),
       format!("extract {path} from an archive"),
     )
-    .map(|outcome| read(&outcome))
+    .map(|result| read(&result))
   }
 }
 
@@ -119,13 +119,13 @@ impl<'a> IntoIterator for &'a ArchiveReader {
 
 /// An entry and its data, as Swift's iterator and `extractFile` return them.
 /// Swift makes each entry with `WriteEntry()`, so it doesn't use the archive.
-fn read(outcome: &ffi::CzOutcome) -> (WriteEntry<'static>, Vec<u8>) {
+fn read(result: &ffi::CzResult) -> (WriteEntry<'static>, Vec<u8>) {
   (
     WriteEntry {
-      handle: outcome.write_entry(),
+      handle: result.write_entry(),
       archive: PhantomData,
     },
-    outcome.entry_data(),
+    result.entry_data(),
   )
 }
 
@@ -142,9 +142,9 @@ impl std::iter::Iterator for Iterator<'_> {
 
   /// `ArchiveReader.Iterator.next()`.
   fn next(&mut self) -> Option<Self::Item> {
-    let outcome = self.handle.next();
+    let result = self.handle.next();
 
-    outcome.is_some().then(|| read(&outcome))
+    result.is_some().then(|| read(&result))
   }
 }
 
@@ -162,16 +162,16 @@ impl<'a> std::iter::Iterator for StreamingIterator<'a> {
 
   /// `ArchiveReader.StreamingIterator.next()`.
   fn next(&mut self) -> Option<Self::Item> {
-    let outcome = self.handle.next();
+    let result = self.handle.next();
 
-    outcome.is_some().then(|| {
+    result.is_some().then(|| {
       (
         WriteEntry {
-          handle: outcome.write_entry(),
+          handle: result.write_entry(),
           archive: PhantomData,
         },
         ArchiveEntryReader {
-          handle: outcome.archive_entry_reader(),
+          handle: result.archive_entry_reader(),
           reader: PhantomData,
         },
       )

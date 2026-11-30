@@ -13,10 +13,10 @@ import ContainerizationOCI
 import Foundation
 import SystemPackage
 
-func openExt4Reader(blockDevice: RustStr) -> CzOutcome {
+func openExt4Reader(blockDevice: RustStr) -> CzResult {
   let blockDevice = FilePath(blockDevice.toString())
 
-  return CzOutcome { CzExt4Reader(try EXT4.EXT4Reader(blockDevice: blockDevice)) }
+  return CzResult { CzExt4Reader(try EXT4.EXT4Reader(blockDevice: blockDevice)) }
 }
 
 /// Unchecked: Rust's `Ext4Reader` isn't `Sync`, so one call runs at a time.
@@ -35,11 +35,11 @@ final class CzExt4Reader: @unchecked Sendable {
     reader.exists(FilePath(path.toString()), followSymlinks: followSymlinks)
   }
 
-  /// The outcome holds the inode's number and the inode.
-  func stat(path: RustStr, followSymlinks: Bool) -> CzOutcome {
+  /// The result holds the inode's number and the inode.
+  func stat(path: RustStr, followSymlinks: Bool) -> CzResult {
     let path = FilePath(path.toString())
 
-    return CzOutcome {
+    return CzResult {
       // Rebuilt without its labels, as the exact unlabeled tuple that
       // `inodeNumber` and `inodeBytes` cast to.
       let (number, inode) = try reader.stat(path, followSymlinks: followSymlinks)
@@ -47,68 +47,68 @@ final class CzExt4Reader: @unchecked Sendable {
     }
   }
 
-  func listDirectory(path: RustStr) -> CzOutcome {
+  func listDirectory(path: RustStr) -> CzResult {
     let path = FilePath(path.toString())
 
-    return CzOutcome { try reader.listDirectory(path) }
+    return CzResult { try reader.listDirectory(path) }
   }
 
-  func readFile(at: RustStr, offset: UInt64, count: UInt?, followSymlinks: Bool) -> CzOutcome {
+  func readFile(at: RustStr, offset: UInt64, count: UInt?, followSymlinks: Bool) -> CzResult {
     let at = FilePath(at.toString())
 
-    return CzOutcome {
+    return CzResult {
       let count = try count.map { try int($0, "count") }
       return try reader.readFile(at: at, offset: offset, count: count, followSymlinks: followSymlinks)
     }
   }
 
-  func export(archive: RustStr) -> CzOutcome {
+  func export(archive: RustStr) -> CzResult {
     let archive = FilePath(archive.toString())
 
-    return CzOutcome { try reader.export(archive: archive) }
+    return CzResult { try reader.export(archive: archive) }
   }
 }
 
-func readInlineExtendedAttributes(buffer: RustVec<UInt8>) -> CzOutcome {
+func readInlineExtendedAttributes(buffer: RustVec<UInt8>) -> CzResult {
   let buffer = [UInt8](buffer)
 
-  return CzOutcome { try EXT4.EXT4Reader.readInlineExtendedAttributes(from: buffer) }
+  return CzResult { try EXT4.EXT4Reader.readInlineExtendedAttributes(from: buffer) }
 }
 
-func readBlockExtendedAttributes(buffer: RustVec<UInt8>) -> CzOutcome {
+func readBlockExtendedAttributes(buffer: RustVec<UInt8>) -> CzResult {
   let buffer = [UInt8](buffer)
 
-  return CzOutcome { try EXT4.EXT4Reader.readBlockExtendedAttributes(from: buffer) }
+  return CzResult { try EXT4.EXT4Reader.readBlockExtendedAttributes(from: buffer) }
 }
 
-func readFileXattrs(buffer: RustVec<UInt8>, start: UInt, offset: UInt) -> CzOutcome {
+func readFileXattrs(buffer: RustVec<UInt8>, start: UInt, offset: UInt) -> CzResult {
   let buffer = [UInt8](buffer)
 
-  return CzOutcome {
+  return CzResult {
     try EXT4.FileXattrsState.read(buffer: buffer, start: try int(start, "start"), offset: try int(offset, "offset"))
   }
 }
 
-func rootInode() -> CzOutcome {
-  CzOutcome { EXT4.Inode.Root() }
+func rootInode() -> CzResult {
+  CzResult { EXT4.Inode.Root() }
 }
 
-func compressExtendedAttributeName(name: RustStr) -> CzOutcome {
+func compressExtendedAttributeName(name: RustStr) -> CzResult {
   let name = name.toString()
 
-  return CzOutcome {
+  return CzResult {
     let compressed = EXT4.ExtendedAttribute.compressName(name)
     return (compressed.id, compressed.str)
   }
 }
 
-func decompressExtendedAttributeName(id: Int, suffix: RustStr) -> CzOutcome {
+func decompressExtendedAttributeName(id: Int, suffix: RustStr) -> CzResult {
   let suffix = suffix.toString()
 
-  return CzOutcome { EXT4.ExtendedAttribute.decompressName(id: id, suffix: suffix) }
+  return CzResult { EXT4.ExtendedAttribute.decompressName(id: id, suffix: suffix) }
 }
 
-func newExt4Formatter(devicePath: RustStr, options: RustFormatterOptions) -> CzOutcome {
+func newExt4Formatter(devicePath: RustStr, options: RustFormatterOptions) -> CzResult {
   let devicePath = FilePath(devicePath.toString())
   var journal: EXT4.JournalConfig?
   if options.hasJournal() {
@@ -118,20 +118,20 @@ func newExt4Formatter(devicePath: RustStr, options: RustFormatterOptions) -> CzO
   let blockSize = options.blockSize()
   let minDiskSize = options.minDiskSize()
 
-  return CzOutcome {
+  return CzResult {
     CzExt4Formatter(
       try EXT4.Formatter(devicePath, blockSize: blockSize, minDiskSize: minDiskSize, journal: journal)
     )
   }
 }
 
-/// The outcome holds the size and the number of items.
-func scanArchiveHeaders(format: RustStr, filter: RustStr, file: RustStr) -> CzOutcome {
+/// The result holds the size and the number of items.
+func scanArchiveHeaders(format: RustStr, filter: RustStr, file: RustStr) -> CzResult {
   let format = format.toString()
   let filter = filter.toString()
   let file = URL(filePath: file.toString())
 
-  return CzOutcome {
+  return CzResult {
     let totals = try EXT4.Formatter.scanArchiveHeaders(
       format: try archiveFormat(format),
       filter: try archiveFilter(filter),
@@ -149,17 +149,17 @@ final class CzExt4Formatter: @unchecked Sendable {
     self.formatter = formatter
   }
 
-  func link(link: RustStr, target: RustStr) -> CzOutcome {
+  func link(link: RustStr, target: RustStr) -> CzResult {
     let link = FilePath(link.toString())
     let target = FilePath(target.toString())
 
-    return CzOutcome { try formatter.link(link: link, target: target) }
+    return CzResult { try formatter.link(link: link, target: target) }
   }
 
-  func unlink(path: RustStr, directoryWhiteout: Bool) -> CzOutcome {
+  func unlink(path: RustStr, directoryWhiteout: Bool) -> CzResult {
     let path = FilePath(path.toString())
 
-    return CzOutcome { try formatter.unlink(path: path, directoryWhiteout: directoryWhiteout) }
+    return CzResult { try formatter.unlink(path: path, directoryWhiteout: directoryWhiteout) }
   }
 
   /// The dates are seconds since 1970. `buf` stands for `nil` when `hasBuf` is
@@ -181,7 +181,7 @@ final class CzExt4Formatter: @unchecked Sendable {
     xattrLengths: RustVec<UInt64>,
     xattrValues: RustVec<UInt8>,
     recursion: Bool
-  ) -> CzOutcome {
+  ) -> CzResult {
     let path = FilePath(path.toString())
     let link = link.map { FilePath($0.toString()) }
     var ts = FileTimestamps(
@@ -193,7 +193,7 @@ final class CzExt4Formatter: @unchecked Sendable {
     let stream = hasBuf ? InputStream(data: Data(buf)) : nil
     let xattrs = hasXattrs ? dataMap(names: xattrNames, lengths: xattrLengths, values: xattrValues) : nil
 
-    return CzOutcome {
+    return CzResult {
       stream?.open()
       defer { stream?.close() }
 
@@ -211,8 +211,8 @@ final class CzExt4Formatter: @unchecked Sendable {
     }
   }
 
-  func close() -> CzOutcome {
-    CzOutcome { try formatter.close() }
+  func close() -> CzResult {
+    CzResult { try formatter.close() }
   }
 
   /// Rust's future borrows the formatter until Swift returns, so only the
@@ -253,7 +253,7 @@ final class CzExt4Formatter: @unchecked Sendable {
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   func ext4Reader() -> CzExt4Reader { taken() }
   func ext4Formatter() -> CzExt4Formatter { taken() }
 
@@ -355,8 +355,8 @@ func fileTimestampsAccess(seconds: Double) -> RustVec<UInt32> {
 // Each error's case, and a list of what the case carries. A number crosses as
 // a `UInt64`, or an `Int64` where Swift's is signed, and a path as its string.
 
-extension CzOutcome {
-  func ext4ErrorCase() -> EXT4ErrorCase {
+extension CzResult {
+  func ext4ErrorKind() -> EXT4ErrorKind {
     switch taken() as EXT4.Error {
     case .notFound: .NotFound
     case .couldNotReadSuperBlock: .CouldNotReadSuperBlock
@@ -371,7 +371,7 @@ extension CzOutcome {
     }
   }
 
-  func ext4ErrorPayload() -> CzOutcome {
+  func ext4ErrorPayload() -> CzResult {
     switch taken() as EXT4.Error {
     case .notFound(let path), .invalidPathEncoding(let path): .holding([path] as [Any])
     case .couldNotReadSuperBlock(let path, let offset, let size): .holding([path, offset, Int64(size)] as [Any])
@@ -381,7 +381,7 @@ extension CzOutcome {
     }
   }
 
-  func pathIOErrorCase() -> PathIOErrorCase {
+  func pathIOErrorKind() -> PathIOErrorKind {
     switch taken() as EXT4.PathIOError {
     case .notFound: .NotFound
     case .notAFile: .NotAFile
@@ -400,7 +400,7 @@ extension CzOutcome {
     }
   }
 
-  func formatterErrorCase() -> FormatterErrorCase {
+  func formatterErrorKind() -> FormatterErrorKind {
     switch taken() as EXT4.Formatter.Error {
     case .notDirectory: .NotDirectory
     case .notFile: .NotFile
@@ -424,7 +424,7 @@ extension CzOutcome {
     }
   }
 
-  func formatterErrorPayload() -> CzOutcome {
+  func formatterErrorPayload() -> CzResult {
     switch taken() as EXT4.Formatter.Error {
     case .notDirectory(let path), .notFile(let path), .notFound(let path), .alreadyExists(let path),
       .maximumLinksExceeded(let path), .invalidLink(let path), .cannotCreateHardlinksToDirTarget(let path),
@@ -439,7 +439,7 @@ extension CzOutcome {
     }
   }
 
-  func fileXattrsStateErrorCase() -> FileXattrsStateErrorCase {
+  func fileXattrsStateErrorKind() -> FileXattrsStateErrorKind {
     switch taken() as EXT4.FileXattrsState.Error {
     case .insufficientSpace: .InsufficientSpace
     case .malformedXattrBuffer: .MalformedXattrBuffer
@@ -450,7 +450,7 @@ extension CzOutcome {
     }
   }
 
-  func fileXattrsStateErrorPayload() -> CzOutcome {
+  func fileXattrsStateErrorPayload() -> CzResult {
     switch taken() as EXT4.FileXattrsState.Error {
     case .insufficientSpace(let inode): .holding([Int64(inode)] as [Any])
     case .convertAsciiString(let text), .invalidXAttr(let text): .holding([text] as [Any])
@@ -458,7 +458,7 @@ extension CzOutcome {
     }
   }
 
-  func unpackErrorCase() -> UnpackErrorCase {
+  func unpackErrorKind() -> UnpackErrorKind {
     switch taken() as UnpackError {
     case .invalidName: .InvalidName
     case .circularLinks: .CircularLinks
@@ -466,7 +466,7 @@ extension CzOutcome {
     }
   }
 
-  func unpackErrorPayload() -> CzOutcome {
+  func unpackErrorPayload() -> CzResult {
     switch taken() as UnpackError {
     case .invalidName(let text), .pathTraversal(let text): .holding([text] as [Any])
     case .circularLinks: .holding([] as [Any])

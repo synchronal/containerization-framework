@@ -25,9 +25,9 @@ impl Prefix {
     Self::made(ffi::cz_prefix_ipv6(length), length)
   }
 
-  fn made(outcome: ffi::CzOutcome, length: u8) -> Result<Option<Self>, Error> {
-    platform::outcome(outcome, format!("make a prefix of length {length}"))
-      .map(|outcome| outcome.is_some().then(|| outcome.prefix()))
+  fn made(result: ffi::CzResult, length: u8) -> Result<Option<Self>, Error> {
+    platform::get(result, format!("make a prefix of length {length}"))
+      .map(|result| result.is_some().then(|| result.prefix()))
   }
 
   /// `Prefix.length`.
@@ -60,11 +60,11 @@ impl Prefix {
     self.mask128(ffi::cz_prefix_prefix_mask128(self.length))
   }
 
-  fn mask32(&self, outcome: ffi::CzOutcome) -> Result<u32, Error> {
-    platform::outcome(outcome, format!("read the mask of /{}", self.length)).map(|outcome| outcome.number() as u32)
+  fn mask32(&self, result: ffi::CzResult) -> Result<u32, Error> {
+    platform::get(result, format!("read the mask of /{}", self.length)).map(|result| result.number() as u32)
   }
 
-  fn mask128(&self, outcome: ffi::CzOutcome) -> Result<u128, Error> {
-    platform::outcome(outcome, format!("read the mask of /{}", self.length)).map(|outcome| outcome.uint128())
+  fn mask128(&self, result: ffi::CzResult) -> Result<u128, Error> {
+    platform::get(result, format!("read the mask of /{}", self.length)).map(|result| result.uint128())
   }
 }

@@ -1,6 +1,6 @@
 //! Stand-ins for `Vminitd.swift`: the guest agent.
 
-use super::CzOutcome;
+use super::CzResult;
 use super::CzTask;
 use super::CzUnixSocketConfiguration;
 use super::CzVirtualMachineInstance;

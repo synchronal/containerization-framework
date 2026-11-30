@@ -25,7 +25,7 @@ extension ContainerizationOCI.Mount {
 
 // MARK: Swift to Rust
 
-extension CzOutcome {
+extension CzResult {
   func ociMountType() -> String {
     (taken() as ContainerizationOCI.Mount).type
   }
@@ -42,11 +42,11 @@ extension CzOutcome {
     rustStrings((taken() as ContainerizationOCI.Mount).options)
   }
 
-  func ociMountUidMappings() -> CzOutcome {
-    CzOutcome.holding((taken() as ContainerizationOCI.Mount).uidMappings)
+  func ociMountUidMappings() -> CzResult {
+    CzResult.holding((taken() as ContainerizationOCI.Mount).uidMappings)
   }
 
-  func ociMountGidMappings() -> CzOutcome {
-    CzOutcome.holding((taken() as ContainerizationOCI.Mount).gidMappings)
+  func ociMountGidMappings() -> CzResult {
+    CzResult.holding((taken() as ContainerizationOCI.Mount).gidMappings)
   }
 }

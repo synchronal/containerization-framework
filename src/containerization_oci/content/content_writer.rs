@@ -17,20 +17,20 @@ unsafe impl Send for ContentWriter {}
 impl ContentWriter {
   /// `ContentWriter(for:)`.
   pub fn new(base: &Path) -> Result<Self, Error> {
-    let outcome = platform::outcome(
+    let result = platform::get(
       ffi::cz_content_writer_new(platform::path(base)?),
       format!("write content into {}", base.display()),
     )?;
 
     Ok(Self {
-      handle: outcome.content_writer(),
+      handle: result.content_writer(),
     })
   }
 
   /// `ContentWriter.write(_:)`: the size, and the digest as its
   /// `digestString`, `sha256:<hex>`.
   pub fn write(&self, data: &[u8]) -> Result<(i64, String), Error> {
-    platform::outcome(self.handle.write(data.to_vec()), "write data as content").map(|outcome| written(&outcome))
+    platform::get(self.handle.write(data.to_vec()), "write data as content").map(|result| written(&result))
   }
 
   /// `ContentWriter.create(from:)`: the size, and the digest as its
@@ -38,24 +38,24 @@ impl ContentWriter {
   /// encodes a value as JSON, isn't bound: serialize it and [`Self::write`]
   /// it instead.
   pub fn create(&self, from: &Path) -> Result<(i64, String), Error> {
-    platform::outcome(
+    platform::get(
       self.handle.create(platform::path(from)?),
       format!("write {} as content", from.display()),
     )
-    .map(|outcome| written(&outcome))
+    .map(|result| written(&result))
   }
 
   /// `ContentWriter.copy(from:destination:)`: the size, and the digest as its
   /// `digestString`. It fails if `destination` exists.
   pub fn copy(from: &Path, destination: &Path) -> Result<(i64, String), Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_content_writer_copy(platform::path(from)?, platform::path(destination)?),
       format!("copy {} to {}", from.display(), destination.display()),
     )
-    .map(|outcome| written(&outcome))
+    .map(|result| written(&result))
   }
 }
 
-fn written(outcome: &ffi::CzOutcome) -> (i64, String) {
-  (outcome.written_size(), outcome.written_digest())
+fn written(result: &ffi::CzResult) -> (i64, String) {
+  (result.written_size(), result.written_digest())
 }

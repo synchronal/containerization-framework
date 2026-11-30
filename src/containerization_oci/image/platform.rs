@@ -20,11 +20,11 @@ pub struct Platform {
 
 impl PartialEq for Platform {
   fn eq(&self, other: &Self) -> bool {
-    platform::outcome(
+    platform::get(
       ffi::cz_platform_equals(self.clone(), other.clone()),
       "compare two platforms",
     )
-    .map(|outcome| outcome.boolean())
+    .map(|result| result.boolean())
     .unwrap_or_else(|error| panic!("{error}"))
   }
 }
@@ -35,30 +35,30 @@ impl Eq for Platform {}
 impl Platform {
   /// `Platform.current`.
   pub fn current() -> Result<Self, Error> {
-    platform::outcome(ffi::cz_platform_current(), "read the current platform").map(|outcome| outcome.platform())
+    platform::get(ffi::cz_platform_current(), "read the current platform").map(|result| result.platform())
   }
 
   /// `Platform(from:)`, which parses a string such as `linux/arm64`.
   pub fn parse(platform: &str) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_platform_parse(platform),
       format!("parse {platform:?} as a platform"),
     )
-    .map(|outcome| outcome.platform())
+    .map(|result| result.platform())
   }
 
   /// `Platform.description`, such as `linux/arm/v7`.
   pub fn description(&self) -> Result<String, Error> {
-    platform::outcome(ffi::cz_platform_description(self.clone()), "describe a platform").map(|outcome| outcome.text())
+    platform::get(ffi::cz_platform_description(self.clone()), "describe a platform").map(|result| result.text())
   }
 
   /// `~=`: whether an image for this platform runs on `other`.
   pub fn matches(&self, other: &Platform) -> Result<bool, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_platform_matches(self.clone(), other.clone()),
       "check whether one platform runs on another",
     )
-    .map(|outcome| outcome.boolean())
+    .map(|result| result.boolean())
   }
 }
 

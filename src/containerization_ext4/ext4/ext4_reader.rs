@@ -43,13 +43,13 @@ unsafe impl Send for EXT4Reader {}
 impl EXT4Reader {
   /// `EXT4.EXT4Reader(blockDevice:)`.
   pub fn new(block_device: &Path) -> Result<Self, Error> {
-    let outcome = platform::outcome(
+    let result = platform::get(
       ffi::cz_ext4_reader_new(platform::path(block_device)?),
       format!("read the filesystem in {}", block_device.display()),
     )?;
 
     Ok(Self {
-      handle: outcome.ext4_reader(),
+      handle: result.ext4_reader(),
     })
   }
 
@@ -68,26 +68,26 @@ impl EXT4Reader {
   /// `EXT4.EXT4Reader.stat(_:followSymlinks:)`. Swift's `followSymlinks`
   /// defaults to `true`.
   pub fn stat(&self, path: &Path, follow_symlinks: bool) -> Result<(InodeNumber, Inode), Error> {
-    platform::outcome(
+    platform::get(
       self.handle.stat(platform::path(path)?, follow_symlinks),
       format!("stat {}", path.display()),
     )
-    .map(|outcome| (outcome.inode_number(), outcome.inode()))
+    .map(|result| (result.inode_number(), result.inode()))
   }
 
   /// `EXT4.EXT4Reader.listDirectory(_:)`. It returns the entries' names,
   /// sorted, without `.` and `..`.
   pub fn list_directory(&self, path: &Path) -> Result<Vec<String>, Error> {
-    platform::outcome(
+    platform::get(
       self.handle.list_directory(platform::path(path)?),
       format!("list {}", path.display()),
     )
-    .map(|outcome| outcome.strings())
+    .map(|result| result.strings())
   }
 
   /// `EXT4.EXT4Reader.readFile(at:offset:count:followSymlinks:)`.
   pub fn read_file(&self, at: &Path, options: ReadFileOptions) -> Result<Vec<u8>, Error> {
-    platform::outcome(
+    platform::get(
       self.handle.read_file(
         platform::path(at)?,
         options.offset,
@@ -96,12 +96,12 @@ impl EXT4Reader {
       ),
       format!("read {}", at.display()),
     )
-    .map(|outcome| outcome.bytes())
+    .map(|result| result.bytes())
   }
 
   /// `EXT4.EXT4Reader.export(archive:)`.
   pub fn export(&self, archive: &Path) -> Result<(), Error> {
-    platform::outcome(
+    platform::get(
       self.handle.export(platform::path(archive)?),
       format!("export the filesystem to {}", archive.display()),
     )

@@ -36,13 +36,13 @@ impl UnixSocketConfiguration {
   pub fn new(source: &Path, destination: &Path) -> Result<Self, Error> {
     let source = platform::path(source)?;
     let destination = platform::path(destination)?;
-    let outcome = platform::outcome(
+    let result = platform::get(
       ffi::cz_unix_socket_configuration_new(source, destination),
       format!("configure a socket relay from {source} to {destination}"),
     )?;
 
     Ok(Self {
-      handle: outcome.unix_socket_configuration(),
+      handle: result.unix_socket_configuration(),
     })
   }
 

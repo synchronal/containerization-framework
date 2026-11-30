@@ -6,7 +6,7 @@ import ContainerizationExtras
 import Foundation
 
 extension ProgressEvent {
-  init(_ kind: ProgressKind, _ value: Int64) {
+  init(_ kind: ProgressEventKind, _ value: Int64) {
     self =
       switch kind {
       case .Items: .addItems(Int(value))
@@ -32,7 +32,7 @@ func progressHandler(_ handler: RustProgressHandler) -> ProgressHandler? {
 }
 
 private func call(_ handler: RustProgressHandler, with events: [ProgressEvent]) {
-  let kinds = RustVec<ProgressKind>()
+  let kinds = RustVec<ProgressEventKind>()
   let values = RustVec<Int64>()
   for event in events {
     switch event {
@@ -53,25 +53,25 @@ private func call(_ handler: RustProgressHandler, with events: [ProgressEvent]) 
   handler.call(kinds, values)
 }
 
-func progressEventEvent(kind: ProgressKind, value: Int64) -> CzOutcome {
+func progressEventEvent(kind: ProgressEventKind, value: Int64) -> CzResult {
   let event = ProgressEvent(kind, value)
 
-  return CzOutcome { event.event }
+  return CzResult { event.event }
 }
 
-/// The outcome holds the URL's `absoluteString`, or `Absent`.
+/// The result holds the URL's `absoluteString`, or `Absent`.
 func proxyFromEnvironment(
   scheme: RustString?,
   host: RustStr,
   hasEnv: Bool,
   envKeys: RustVec<RustString>,
   envValues: RustVec<RustString>
-) -> CzOutcome {
+) -> CzResult {
   let scheme = scheme?.toString()
   let host = host.toString()
   let env = hasEnv ? dictionary(envKeys, envValues) : nil
 
-  return CzOutcome {
+  return CzResult {
     let proxy =
       if let env {
         ProxyUtils.proxyFromEnvironment(scheme: scheme, host: host, env: env)
@@ -83,10 +83,10 @@ func proxyFromEnvironment(
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   // An `AllocatorError`: its case, and a list of what the case carries.
 
-  func allocatorErrorCase() -> AllocatorErrorCase {
+  func allocatorErrorKind() -> AllocatorErrorKind {
     switch taken() as AllocatorError {
     case .allocatorDisabled: .AllocatorDisabled
     case .allocatorFull: .AllocatorFull
@@ -99,7 +99,7 @@ extension CzOutcome {
     }
   }
 
-  func allocatorErrorPayload() -> CzOutcome {
+  func allocatorErrorPayload() -> CzResult {
     switch taken() as AllocatorError {
     case .alreadyAllocated(let text), .invalidAddress(let text), .invalidArgument(let text), .notAllocated(let text):
       .holding([text] as [Any])

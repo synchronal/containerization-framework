@@ -20,26 +20,25 @@ impl IPv4Address {
 
   /// `IPv4Address(_ bytes: [UInt8])`.
   pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_ipv4_address_from_bytes(bytes.to_vec()),
       format!("read {bytes:?} as an IPv4 address"),
     )
-    .map(|outcome| outcome.ipv4_address())
+    .map(|result| result.ipv4_address())
   }
 
   /// `IPv4Address(_ string: String)`.
   pub fn parse(string: &str) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_ipv4_address_parse(string),
       format!("parse {string:?} as an IPv4 address"),
     )
-    .map(|outcome| outcome.ipv4_address())
+    .map(|result| result.ipv4_address())
   }
 
   /// `IPv4Address.bytes`.
   pub fn bytes(&self) -> Result<Vec<u8>, Error> {
-    platform::outcome(ffi::cz_ipv4_address_bytes(self.value), "read an IPv4 address's bytes")
-      .map(|outcome| outcome.bytes())
+    platform::get(ffi::cz_ipv4_address_bytes(self.value), "read an IPv4 address's bytes").map(|result| result.bytes())
   }
 
   /// `IPv4Address.description`.

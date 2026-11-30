@@ -99,8 +99,8 @@ extension EXT4.JournalConfig.JournalMode {
 
 // The OCI image types, field by field: Rust builds its own. A field holding a
 // list, a map, another of these types or an optional one of those comes back
-// as an outcome of its own, holding `Absent` for `nil`.
-extension CzOutcome {
+// as a result of its own, holding `Absent` for `nil`.
+extension CzResult {
   // `Platform`.
 
   func platformArchitecture() -> String {
@@ -115,8 +115,8 @@ extension CzOutcome {
     (taken() as Platform).osVersion
   }
 
-  func platformOsFeatures() -> CzOutcome {
-    CzOutcome.holding((taken() as Platform).osFeatures)
+  func platformOsFeatures() -> CzResult {
+    CzResult.holding((taken() as Platform).osFeatures)
   }
 
   func platformVariant() -> String? {
@@ -137,16 +137,16 @@ extension CzOutcome {
     (taken() as Descriptor).size
   }
 
-  func descriptorUrls() -> CzOutcome {
-    CzOutcome.holding((taken() as Descriptor).urls)
+  func descriptorUrls() -> CzResult {
+    CzResult.holding((taken() as Descriptor).urls)
   }
 
-  func descriptorAnnotations() -> CzOutcome {
-    CzOutcome.holding((taken() as Descriptor).annotations)
+  func descriptorAnnotations() -> CzResult {
+    CzResult.holding((taken() as Descriptor).annotations)
   }
 
-  func descriptorPlatform() -> CzOutcome {
-    CzOutcome.holding((taken() as Descriptor).platform)
+  func descriptorPlatform() -> CzResult {
+    CzResult.holding((taken() as Descriptor).platform)
   }
 
   func descriptorArtifactType() -> String? {
@@ -163,16 +163,16 @@ extension CzOutcome {
     (taken() as Index).mediaType
   }
 
-  func indexManifests() -> CzOutcome {
-    CzOutcome.holding((taken() as Index).manifests)
+  func indexManifests() -> CzResult {
+    CzResult.holding((taken() as Index).manifests)
   }
 
-  func indexAnnotations() -> CzOutcome {
-    CzOutcome.holding((taken() as Index).annotations)
+  func indexAnnotations() -> CzResult {
+    CzResult.holding((taken() as Index).annotations)
   }
 
-  func indexSubject() -> CzOutcome {
-    CzOutcome.holding((taken() as Index).subject)
+  func indexSubject() -> CzResult {
+    CzResult.holding((taken() as Index).subject)
   }
 
   func indexArtifactType() -> String? {
@@ -189,20 +189,20 @@ extension CzOutcome {
     (taken() as Manifest).mediaType
   }
 
-  func manifestConfig() -> CzOutcome {
-    CzOutcome.holding((taken() as Manifest).config)
+  func manifestConfig() -> CzResult {
+    CzResult.holding((taken() as Manifest).config)
   }
 
-  func manifestLayers() -> CzOutcome {
-    CzOutcome.holding((taken() as Manifest).layers)
+  func manifestLayers() -> CzResult {
+    CzResult.holding((taken() as Manifest).layers)
   }
 
-  func manifestAnnotations() -> CzOutcome {
-    CzOutcome.holding((taken() as Manifest).annotations)
+  func manifestAnnotations() -> CzResult {
+    CzResult.holding((taken() as Manifest).annotations)
   }
 
-  func manifestSubject() -> CzOutcome {
-    CzOutcome.holding((taken() as Manifest).subject)
+  func manifestSubject() -> CzResult {
+    CzResult.holding((taken() as Manifest).subject)
   }
 
   func manifestArtifactType() -> String? {
@@ -215,24 +215,24 @@ extension CzOutcome {
     (taken() as ImageConfig).user
   }
 
-  func imageConfigEnv() -> CzOutcome {
-    CzOutcome.holding((taken() as ImageConfig).env)
+  func imageConfigEnv() -> CzResult {
+    CzResult.holding((taken() as ImageConfig).env)
   }
 
-  func imageConfigEntrypoint() -> CzOutcome {
-    CzOutcome.holding((taken() as ImageConfig).entrypoint)
+  func imageConfigEntrypoint() -> CzResult {
+    CzResult.holding((taken() as ImageConfig).entrypoint)
   }
 
-  func imageConfigCmd() -> CzOutcome {
-    CzOutcome.holding((taken() as ImageConfig).cmd)
+  func imageConfigCmd() -> CzResult {
+    CzResult.holding((taken() as ImageConfig).cmd)
   }
 
   func imageConfigWorkingDir() -> String? {
     (taken() as ImageConfig).workingDir
   }
 
-  func imageConfigLabels() -> CzOutcome {
-    CzOutcome.holding((taken() as ImageConfig).labels)
+  func imageConfigLabels() -> CzResult {
+    CzResult.holding((taken() as ImageConfig).labels)
   }
 
   func imageConfigStopSignal() -> String? {
@@ -293,24 +293,24 @@ extension CzOutcome {
     (taken() as ContainerizationOCI.Image).osVersion
   }
 
-  func ociImageOsFeatures() -> CzOutcome {
-    CzOutcome.holding((taken() as ContainerizationOCI.Image).osFeatures)
+  func ociImageOsFeatures() -> CzResult {
+    CzResult.holding((taken() as ContainerizationOCI.Image).osFeatures)
   }
 
   func ociImageVariant() -> String? {
     (taken() as ContainerizationOCI.Image).variant
   }
 
-  func ociImageConfig() -> CzOutcome {
-    CzOutcome.holding((taken() as ContainerizationOCI.Image).config)
+  func ociImageConfig() -> CzResult {
+    CzResult.holding((taken() as ContainerizationOCI.Image).config)
   }
 
-  func ociImageRootfs() -> CzOutcome {
-    CzOutcome.holding((taken() as ContainerizationOCI.Image).rootfs)
+  func ociImageRootfs() -> CzResult {
+    CzResult.holding((taken() as ContainerizationOCI.Image).rootfs)
   }
 
-  func ociImageHistory() -> CzOutcome {
-    CzOutcome.holding((taken() as ContainerizationOCI.Image).history)
+  func ociImageHistory() -> CzResult {
+    CzResult.holding((taken() as ContainerizationOCI.Image).history)
   }
 }
 
@@ -347,38 +347,38 @@ func annotationKeys() -> RustVec<RustString> {
   ])
 }
 
-func currentPlatform() -> CzOutcome {
-  CzOutcome { Platform.current }
+func currentPlatform() -> CzResult {
+  CzResult { Platform.current }
 }
 
-func parsePlatform(platform: RustStr) -> CzOutcome {
+func parsePlatform(platform: RustStr) -> CzResult {
   let platform = platform.toString()
 
-  return CzOutcome { try Platform(from: platform) }
+  return CzResult { try Platform(from: platform) }
 }
 
-func platformDescription(platform: RustPlatform) -> CzOutcome {
+func platformDescription(platform: RustPlatform) -> CzResult {
   let platform = Platform(platform)
 
-  return CzOutcome { platform.description }
+  return CzResult { platform.description }
 }
 
-func platformEquals(lhs: RustPlatform, rhs: RustPlatform) -> CzOutcome {
+func platformEquals(lhs: RustPlatform, rhs: RustPlatform) -> CzResult {
   let lhs = Platform(lhs)
   let rhs = Platform(rhs)
 
-  return CzOutcome { lhs == rhs }
+  return CzResult { lhs == rhs }
 }
 
-func platformMatches(lhs: RustPlatform, rhs: RustPlatform) -> CzOutcome {
+func platformMatches(lhs: RustPlatform, rhs: RustPlatform) -> CzResult {
   let lhs = Platform(lhs)
   let rhs = Platform(rhs)
 
-  return CzOutcome { lhs ~= rhs }
+  return CzResult { lhs ~= rhs }
 }
 
-func indexRunnablePlatforms(index: RustIndex) -> CzOutcome {
+func indexRunnablePlatforms(index: RustIndex) -> CzResult {
   let index = Index(index)
 
-  return CzOutcome { index.runnablePlatforms }
+  return CzResult { index.runnablePlatforms }
 }

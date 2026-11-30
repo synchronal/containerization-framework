@@ -102,7 +102,7 @@ impl Image {
       |completion| self.handle.index(completion),
       format!("read the index of {}", self.reference()),
     )
-    .map(|outcome| outcome.index())
+    .map(|result| result.index())
     .await
   }
 
@@ -115,7 +115,7 @@ impl Image {
       |completion| self.handle.manifest(for_platform.clone(), completion),
       format!("read the manifest of {} for {}", self.reference(), named(for_platform)),
     )
-    .map(|outcome| outcome.manifest())
+    .map(|result| result.manifest())
     .await
   }
 
@@ -129,7 +129,7 @@ impl Image {
       |completion| self.handle.descriptor_for(for_platform.clone(), completion),
       format!("find the manifest of {} for {}", self.reference(), named(for_platform)),
     )
-    .map(|outcome| outcome.descriptor())
+    .map(|result| result.descriptor())
     .await
   }
 
@@ -142,7 +142,7 @@ impl Image {
       |completion| self.handle.config(for_platform.clone(), completion),
       format!("read the config of {} for {}", self.reference(), named(for_platform)),
     )
-    .map(|outcome| outcome.oci_image())
+    .map(|result| result.oci_image())
     .await
   }
 
@@ -152,7 +152,7 @@ impl Image {
       |completion| self.handle.referenced_digests(completion),
       format!("list what {} is made of", self.reference()),
     )
-    .map(|outcome| outcome.strings())
+    .map(|result| result.strings())
     .await
   }
 
@@ -162,8 +162,8 @@ impl Image {
       |completion| self.handle.get_content(digest, completion),
       format!("get {digest} from {}", self.reference()),
     )
-    .map(|outcome| containerization_oci::content::Content {
-      handle: outcome.content(),
+    .map(|result| containerization_oci::content::Content {
+      handle: result.content(),
     })
     .await
   }

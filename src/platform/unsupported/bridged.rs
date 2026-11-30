@@ -1,12 +1,12 @@
-//! Stand-ins for `Bridged.swift`: the outcome, and the readers of a shape
+//! Stand-ins for `Bridged.swift`: `CzResult`, and the readers of a shape
 //! rather than a type.
 
 use std::collections::BTreeMap;
 
-/// An outcome that is always a failure, so nothing is ever taken from it.
-pub(crate) struct CzOutcome;
+/// A result that is always a failure, so nothing is ever taken from it.
+pub(crate) struct CzResult;
 
-impl CzOutcome {
+impl CzResult {
   pub(crate) fn error(&self) -> Option<String> {
     Some(super::MACOS_ONLY.to_string())
   }

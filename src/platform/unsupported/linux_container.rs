@@ -1,7 +1,7 @@
 //! Stand-ins for `LinuxContainer.swift`: `LinuxContainer`, `LinuxProcess` and
 //! `ContainerStatistics`.
 
-use super::CzOutcome;
+use super::CzResult;
 use super::CzTask;
 use super::CzVirtualMachineManager;
 use super::FilesystemOperationKind;
@@ -34,8 +34,8 @@ failing!(cz_linux_container_new(
 uninhabited!(CzLinuxContainer {
   fn id() -> String;
   fn virtual_machine_instance(Completion) -> CzTask;
-  fn rootfs() -> CzOutcome;
-  fn writable_layer() -> CzOutcome;
+  fn rootfs() -> CzResult;
+  fn writable_layer() -> CzResult;
   fn config(container::linux_container::Configuration, platform::ConfigureContainer);
   fn vm_cpus() -> u32;
   fn vm_memory_in_bytes() -> u64;

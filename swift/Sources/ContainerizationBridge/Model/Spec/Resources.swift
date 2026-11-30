@@ -85,7 +85,7 @@ extension LinuxCPU {
 
 extension LinuxBlockIO {
   init(_ blockIO: RustLinuxBlockIORef) {
-    func throttle(_ kind: ThrottleKind) -> [LinuxThrottleDevice] {
+    func throttle(_ kind: ThrottleProperty) -> [LinuxThrottleDevice] {
       list(blockIO.throttleLen(kind)) {
         LinuxThrottleDevice(
           major: blockIO.throttleMajorAt(kind, $0),
@@ -128,43 +128,43 @@ extension LinuxDeviceCgroup {
 
 // MARK: Swift to Rust
 
-extension CzOutcome {
+extension CzResult {
   // `LinuxResources`.
 
-  func resourcesDevices() -> CzOutcome {
-    CzOutcome.holding((taken() as LinuxResources).devices)
+  func resourcesDevices() -> CzResult {
+    CzResult.holding((taken() as LinuxResources).devices)
   }
 
-  func resourcesMemory() -> CzOutcome {
-    CzOutcome.holding((taken() as LinuxResources).memory)
+  func resourcesMemory() -> CzResult {
+    CzResult.holding((taken() as LinuxResources).memory)
   }
 
-  func resourcesCpu() -> CzOutcome {
-    CzOutcome.holding((taken() as LinuxResources).cpu)
+  func resourcesCpu() -> CzResult {
+    CzResult.holding((taken() as LinuxResources).cpu)
   }
 
-  func resourcesPids() -> CzOutcome {
-    CzOutcome.holding((taken() as LinuxResources).pids)
+  func resourcesPids() -> CzResult {
+    CzResult.holding((taken() as LinuxResources).pids)
   }
 
-  func resourcesBlockIO() -> CzOutcome {
-    CzOutcome.holding((taken() as LinuxResources).blockIO)
+  func resourcesBlockIO() -> CzResult {
+    CzResult.holding((taken() as LinuxResources).blockIO)
   }
 
-  func resourcesHugepageLimits() -> CzOutcome {
-    CzOutcome.holding((taken() as LinuxResources).hugepageLimits)
+  func resourcesHugepageLimits() -> CzResult {
+    CzResult.holding((taken() as LinuxResources).hugepageLimits)
   }
 
-  func resourcesNetwork() -> CzOutcome {
-    CzOutcome.holding((taken() as LinuxResources).network)
+  func resourcesNetwork() -> CzResult {
+    CzResult.holding((taken() as LinuxResources).network)
   }
 
-  func resourcesRdma() -> CzOutcome {
-    CzOutcome.holding((taken() as LinuxResources).rdma)
+  func resourcesRdma() -> CzResult {
+    CzResult.holding((taken() as LinuxResources).rdma)
   }
 
-  func resourcesUnified() -> CzOutcome {
-    CzOutcome.holding((taken() as LinuxResources).unified)
+  func resourcesUnified() -> CzResult {
+    CzResult.holding((taken() as LinuxResources).unified)
   }
 
   // The types only `LinuxResources` holds.
@@ -253,11 +253,11 @@ extension CzOutcome {
     (taken() as LinuxBlockIO).leafWeight
   }
 
-  func blockIOWeightDevice() -> CzOutcome {
-    CzOutcome.holding((taken() as LinuxBlockIO).weightDevice)
+  func blockIOWeightDevice() -> CzResult {
+    CzResult.holding((taken() as LinuxBlockIO).weightDevice)
   }
 
-  func blockIOThrottle(kind: ThrottleKind) -> CzOutcome {
+  func blockIOThrottle(kind: ThrottleProperty) -> CzResult {
     let blockIO: LinuxBlockIO = taken()
     let devices: [LinuxThrottleDevice] =
       switch kind {
@@ -267,7 +267,7 @@ extension CzOutcome {
       case .WriteIops: blockIO.throttleWriteIOPSDevice
       }
 
-    return CzOutcome.holding(devices)
+    return CzResult.holding(devices)
   }
 
   func weightDeviceMajor() -> Int64 {
@@ -310,8 +310,8 @@ extension CzOutcome {
     (taken() as LinuxNetwork).classID
   }
 
-  func networkPriorities() -> CzOutcome {
-    CzOutcome.holding((taken() as LinuxNetwork).priorities)
+  func networkPriorities() -> CzResult {
+    CzResult.holding((taken() as LinuxNetwork).priorities)
   }
 
   func interfacePriorityName() -> String {

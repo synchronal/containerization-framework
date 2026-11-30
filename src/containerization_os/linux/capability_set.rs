@@ -25,11 +25,11 @@ impl CapabilitySet {
 
   /// `CapabilitySet(rawValue:)`, which ignores case.
   pub fn parse(raw_value: &str) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_capability_set_parse(raw_value),
       format!("parse the capability set {raw_value}"),
     )
-    .map(|outcome| Self::from_description(&outcome.text()))
+    .map(|result| Self::from_description(&result.text()))
   }
 
   /// `description`, such as `bounding`.

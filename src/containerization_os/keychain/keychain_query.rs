@@ -79,7 +79,7 @@ impl KeychainQuery {
     username: &str,
     password: &str,
   ) -> Result<(), error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_keychain_query_save(
         security_domain,
         access_group.map(str::to_string),
@@ -96,7 +96,7 @@ impl KeychainQuery {
   /// succeeds when there is no entry. Swift's `accessGroup` defaults to
   /// `nil`.
   pub fn delete(&self, security_domain: &str, access_group: Option<&str>, hostname: &str) -> Result<(), error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_keychain_query_delete(security_domain, access_group.map(str::to_string), hostname),
       format!("delete {hostname} from the keychain"),
     )
@@ -111,14 +111,14 @@ impl KeychainQuery {
     access_group: Option<&str>,
     hostname: &str,
   ) -> Result<Option<KeychainQueryResult>, error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_keychain_query_get(security_domain, access_group.map(str::to_string), hostname),
       format!("read {hostname} from the keychain"),
     )
-    .and_then(|outcome| {
-      outcome
+    .and_then(|result| {
+      result
         .is_some()
-        .then(|| outcome.keychain_query_result())
+        .then(|| result.keychain_query_result())
         .transpose()
     })
   }
@@ -126,11 +126,11 @@ impl KeychainQuery {
   /// `KeychainQuery.list(securityDomain:accessGroup:)`, the entries for
   /// `security_domain`. Swift's `accessGroup` defaults to `nil`.
   pub fn list(&self, security_domain: &str, access_group: Option<&str>) -> Result<Vec<RegistryInfo>, error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_keychain_query_list(security_domain, access_group.map(str::to_string)),
       format!("list the keychain's entries for {security_domain}"),
     )
-    .and_then(|outcome| outcome.registry_infos())
+    .and_then(|result| result.registry_infos())
   }
 
   /// `KeychainQuery.exists(securityDomain:accessGroup:hostname:)`. Swift's
@@ -141,10 +141,10 @@ impl KeychainQuery {
     access_group: Option<&str>,
     hostname: &str,
   ) -> Result<bool, error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_keychain_query_exists(security_domain, access_group.map(str::to_string), hostname),
       format!("look for {hostname} in the keychain"),
     )
-    .map(|outcome| outcome.boolean())
+    .map(|result| result.boolean())
   }
 }

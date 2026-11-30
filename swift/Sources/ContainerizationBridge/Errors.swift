@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// What a throwing call threw, read from an outcome that holds it.
+// What a throwing call threw, read from a result that holds it.
 //
 // Rust asks for the error's Swift type, then reads that type's fields. Each
 // type's getters are in the file that binds its module, except
@@ -15,8 +15,9 @@ import ContainerizationExtras
 import ContainerizationIO
 import ContainerizationOCI
 import ContainerizationOS
+import Foundation
 
-extension CzOutcome {
+extension CzResult {
   func errorType() -> ErrorType {
     switch value {
     case is ContainerizationError: .Containerization
@@ -43,12 +44,17 @@ extension CzOutcome {
     case is AllocatorError: .Allocator
     case is UnixType.Error: .UnixType
     case is SocketError: .Socket
+    case is POSIXError: .POSIX
     default: .Other
     }
   }
 
   func errorDescription() -> String {
     "\(cast(value) as any Error)"
+  }
+
+  func posixErrorCode() -> Int32 {
+    (taken() as POSIXError).code.rawValue
   }
 
   // A `ContainerizationError`, field by field.
@@ -77,7 +83,7 @@ extension CzOutcome {
   }
 
   /// The `cause`, or `Absent`.
-  func containerizationErrorCause() -> CzOutcome {
-    CzOutcome.holding((taken() as ContainerizationError).cause)
+  func containerizationErrorCause() -> CzResult {
+    CzResult.holding((taken() as ContainerizationError).cause)
   }
 }

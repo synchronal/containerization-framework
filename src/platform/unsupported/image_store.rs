@@ -3,7 +3,7 @@
 
 use super::CzAuthentication;
 use super::CzLocalContentStore;
-use super::CzOutcome;
+use super::CzResult;
 use super::CzTask;
 use crate::containerization::image;
 use crate::containerization::vm;
@@ -27,7 +27,7 @@ failing!(cz_image_store_new(&str), cz_image_store_default());
 
 // `ImageStore(path:contentStore:)` and `Image(description:contentStore:)`.
 uninhabited!(CzLocalContentStore {
-  fn image_store(&str) -> CzOutcome;
+  fn image_store(&str) -> CzResult;
   fn image(image::Description) -> CzImage;
 });
 
@@ -105,7 +105,7 @@ uninhabited!(CzImage {
   fn reference() -> String;
   fn digest() -> String;
   fn media_type() -> String;
-  fn descriptor() -> CzOutcome;
+  fn descriptor() -> CzResult;
   fn index(Completion) -> CzTask;
   fn manifest(containerization_oci::image::Platform, Completion) -> CzTask;
   fn descriptor_for(containerization_oci::image::Platform, Completion) -> CzTask;

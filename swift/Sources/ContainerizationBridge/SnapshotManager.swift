@@ -6,10 +6,10 @@ import Containerization
 import ContainerizationOCI
 import Foundation
 
-func snapshotManager(path: RustStr, capacityInBytes: UInt64) -> CzOutcome {
+func snapshotManager(path: RustStr, capacityInBytes: UInt64) -> CzResult {
   let path = URL(filePath: path.toString())
 
-  return CzOutcome { CzSnapshotManager(try SnapshotManager(path: path, capacityInBytes: capacityInBytes)) }
+  return CzResult { CzSnapshotManager(try SnapshotManager(path: path, capacityInBytes: capacityInBytes)) }
 }
 
 /// `SnapshotManager.key(of:for:)`, with `Platform.current` when
@@ -118,6 +118,6 @@ func newImageList() -> CzImageList {
   CzImageList()
 }
 
-extension CzOutcome {
+extension CzResult {
   func snapshotManager() -> CzSnapshotManager { taken() }
 }

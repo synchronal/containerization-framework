@@ -17,12 +17,12 @@ final class CzLinuxContainer: Sendable {
     container.id
   }
 
-  func rootfs() -> CzOutcome {
-    CzOutcome.holding(container.rootfs)
+  func rootfs() -> CzResult {
+    CzResult.holding(container.rootfs)
   }
 
-  func writableLayer() -> CzOutcome {
-    CzOutcome.holding(container.writableLayer)
+  func writableLayer() -> CzResult {
+    CzResult.holding(container.writableLayer)
   }
 
   func config(seed: RustLinuxContainerConfiguration, receive: RustConfigure) {
@@ -185,12 +185,12 @@ func linuxContainer(
   vmCpus: UInt32,
   vmMemoryInBytes: UInt64,
   configuration: RustLinuxContainerConfiguration
-) -> CzOutcome {
+) -> CzResult {
   let id = id.toString()
   let rootfs = Containerization.Mount(rootfs)
   let writableLayer = hasWritableLayer ? Containerization.Mount(writableLayer) : nil
 
-  return CzOutcome {
+  return CzResult {
     CzLinuxContainer(
       try LinuxContainer(
         id,
@@ -206,22 +206,22 @@ func linuxContainer(
 
 // MARK: For unit tests
 
-func linuxContainerDefaultMounts() -> CzOutcome {
-  CzOutcome { [LinuxContainer.defaultMounts(), LinuxContainer.defaultOCIMounts()] }
+func linuxContainerDefaultMounts() -> CzResult {
+  CzResult { [LinuxContainer.defaultMounts(), LinuxContainer.defaultOCIMounts()] }
 }
 
 func linuxContainerDefaultCopyChunkSize() -> UInt {
   UInt(LinuxContainer.defaultCopyChunkSize)
 }
 
-extension CzOutcome {
+extension CzResult {
   func linuxContainer() -> CzLinuxContainer { taken() }
   func linuxProcess() -> CzLinuxProcess { taken() }
 }
 
 // MARK: ContainerStatistics
 
-extension CzOutcome {
+extension CzResult {
   /// The `id`, `interface` or `mountPoint` of the statistics held.
   func statisticsName() -> String {
     switch held(Any.self) {
@@ -275,7 +275,7 @@ extension CzOutcome {
 
   /// The `UInt64?` fields of the statistics held, in the order Swift declares
   /// them, each a `UInt64` or `Absent`.
-  func statisticsOptionalNumbers() -> CzOutcome {
+  func statisticsOptionalNumbers() -> CzResult {
     let numbers: [UInt64?] =
       switch held(Any.self) {
       case let network as ContainerStatistics.NetworkStatistics:
@@ -288,21 +288,21 @@ extension CzOutcome {
       case let other: cast(other)
       }
 
-    return CzOutcome.holding(numbers.map { absent($0) })
+    return CzResult.holding(numbers.map { absent($0) })
   }
 
   /// The part of the held `ContainerStatistics` that `category` reports.
-  func statisticsCategory(category: Int64) -> CzOutcome {
+  func statisticsCategory(category: Int64) -> CzResult {
     let statistics: ContainerStatistics = taken()
 
     return switch StatCategory(rawValue: Int(category)) {
-    case .process: CzOutcome.holding(statistics.process)
-    case .memory: CzOutcome.holding(statistics.memory)
-    case .cpu: CzOutcome.holding(statistics.cpu)
-    case .blockIO: CzOutcome.holding(statistics.blockIO?.devices)
-    case .network: CzOutcome.holding(statistics.networks)
-    case .memoryEvents: CzOutcome.holding(statistics.memoryEvents)
-    case .filesystem: CzOutcome.holding(statistics.filesystem)
+    case .process: CzResult.holding(statistics.process)
+    case .memory: CzResult.holding(statistics.memory)
+    case .cpu: CzResult.holding(statistics.cpu)
+    case .blockIO: CzResult.holding(statistics.blockIO?.devices)
+    case .network: CzResult.holding(statistics.networks)
+    case .memoryEvents: CzResult.holding(statistics.memoryEvents)
+    case .filesystem: CzResult.holding(statistics.filesystem)
     default: preconditionFailure("Rust asks for one category at a time, not \(category)")
     }
   }
@@ -310,10 +310,10 @@ extension CzOutcome {
   /// The held `ContainerStatistics`' `networkProtocols`, as its `tcp`, `udp`,
   /// `icmp`, `ip`, `udp6`, `icmp6` and `ip6` counters. The last three may be
   /// `Absent`.
-  func statisticsNetworkProtocols() -> CzOutcome {
+  func statisticsNetworkProtocols() -> CzResult {
     let statistics: ContainerStatistics = taken()
 
-    return CzOutcome.holding(
+    return CzResult.holding(
       statistics.networkProtocols.map {
         [$0.tcp, $0.udp, $0.icmp, $0.ip, absent($0.udp6), absent($0.icmp6), absent($0.ip6)]
       }

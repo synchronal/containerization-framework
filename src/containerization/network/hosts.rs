@@ -25,7 +25,7 @@ impl Entry {
 
   /// `Hosts.Entry.rendered`: the entry as a line of `/etc/hosts`.
   pub fn rendered(&self) -> Result<String, Error> {
-    platform::outcome(ffi::cz_hosts_entry_rendered(self.clone()), "render a hosts entry").map(|outcome| outcome.text())
+    platform::get(ffi::cz_hosts_entry_rendered(self.clone()), "render a hosts entry").map(|result| result.text())
   }
 
   /// `Hosts.Entry.localHostIPV4(comment:)`. Swift's `comment` defaults to
@@ -66,11 +66,11 @@ impl Entry {
 
   /// The entry one of Swift's static constructors makes.
   fn named(name: ffi::HostsEntryName, comment: Option<&str>) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_hosts_entry_named(name, comment.map(str::to_string)),
       "make a hosts entry",
     )
-    .map(|outcome| outcome.hosts_entry())
+    .map(|result| result.hosts_entry())
   }
 }
 
@@ -84,7 +84,7 @@ pub struct Hosts {
 impl Hosts {
   /// `Hosts.hostsFile`: the entries as `/etc/hosts` text.
   pub fn hosts_file(&self) -> Result<String, Error> {
-    platform::outcome(ffi::cz_hosts_file(self.clone()), "render a hosts file").map(|outcome| outcome.text())
+    platform::get(ffi::cz_hosts_file(self.clone()), "render a hosts file").map(|result| result.text())
   }
 }
 

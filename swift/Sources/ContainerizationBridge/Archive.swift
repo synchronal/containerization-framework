@@ -31,10 +31,10 @@ func unpackExt4Archive(
   }
 }
 
-func xattrFormatDescription(format: RustStr) -> CzOutcome {
+func xattrFormatDescription(format: RustStr) -> CzResult {
   let format = format.toString()
 
-  return CzOutcome { try xattrFormat(format).description }
+  return CzResult { try xattrFormat(format).description }
 }
 
 /// For a unit test: the raw values of the enum `name`, in the order of Rust's
@@ -106,8 +106,8 @@ extension ArchiveWriterConfiguration {
   }
 }
 
-func newWriteEntry() -> CzOutcome {
-  CzOutcome { CzWriteEntry(WriteEntry()) }
+func newWriteEntry() -> CzResult {
+  CzResult { CzWriteEntry(WriteEntry()) }
 }
 
 /// Unchecked: Rust's `WriteEntry` isn't `Sync`, so one call runs at a time.
@@ -257,8 +257,8 @@ final class CzWriteEntry: @unchecked Sendable {
     entry.symlinkTarget = target?.toString()
   }
 
-  func xattrs() -> CzOutcome {
-    CzOutcome { entry.xattrs }
+  func xattrs() -> CzResult {
+    CzResult { entry.xattrs }
   }
 
   func setXattrs(names: RustVec<RustString>, lengths: RustVec<UInt64>, values: RustVec<UInt8>) {
@@ -280,14 +280,14 @@ func dataMap(names: RustVec<RustString>, lengths: RustVec<UInt64>, values: RustV
   return map
 }
 
-func newArchiveWriter(configuration: RustArchiveWriterConfiguration) -> CzOutcome {
-  CzOutcome { CzArchiveWriter(try ArchiveWriter(configuration: try ArchiveWriterConfiguration(configuration))) }
+func newArchiveWriter(configuration: RustArchiveWriterConfiguration) -> CzResult {
+  CzResult { CzArchiveWriter(try ArchiveWriter(configuration: try ArchiveWriterConfiguration(configuration))) }
 }
 
-func archiveWriterWithFile(configuration: RustArchiveWriterConfiguration, file: RustStr) -> CzOutcome {
+func archiveWriterWithFile(configuration: RustArchiveWriterConfiguration, file: RustStr) -> CzResult {
   let file = URL(filePath: file.toString())
 
-  return CzOutcome {
+  return CzResult {
     let configuration = try ArchiveWriterConfiguration(configuration)
     return CzArchiveWriter(
       try ArchiveWriter(
@@ -313,28 +313,28 @@ final class CzArchiveWriter: @unchecked Sendable {
     CzWriteEntry(WriteEntry(writer))
   }
 
-  func open(file: RustStr) -> CzOutcome {
+  func open(file: RustStr) -> CzResult {
     let file = URL(filePath: file.toString())
 
-    return CzOutcome { try writer.open(file: file) }
+    return CzResult { try writer.open(file: file) }
   }
 
-  func openWithFileDescriptor(fileDescriptor: Int32) -> CzOutcome {
-    CzOutcome { try writer.open(fileDescriptor: fileDescriptor) }
+  func openWithFileDescriptor(fileDescriptor: Int32) -> CzResult {
+    CzResult { try writer.open(fileDescriptor: fileDescriptor) }
   }
 
-  func finishEncoding() -> CzOutcome {
-    CzOutcome { try writer.finishEncoding() }
+  func finishEncoding() -> CzResult {
+    CzResult { try writer.finishEncoding() }
   }
 
   func makeTransactionWriter() -> CzArchiveWriterTransaction {
     CzArchiveWriterTransaction(writer.makeTransactionWriter())
   }
 
-  func writeEntry(entry: CzWriteEntry, hasData: Bool, data: RustVec<UInt8>) -> CzOutcome {
+  func writeEntry(entry: CzWriteEntry, hasData: Bool, data: RustVec<UInt8>) -> CzResult {
     let data = hasData ? Data(data) : nil
 
-    return CzOutcome {
+    return CzResult {
       if let data {
         try data.withUnsafeBytes { try writer.writeEntry(entry: entry.entry, data: $0) }
       } else {
@@ -344,17 +344,17 @@ final class CzArchiveWriter: @unchecked Sendable {
     }
   }
 
-  func archiveDirectory(dir: RustStr) -> CzOutcome {
+  func archiveDirectory(dir: RustStr) -> CzResult {
     let dir = URL(filePath: dir.toString())
 
-    return CzOutcome { try writer.archiveDirectory(dir) }
+    return CzResult { try writer.archiveDirectory(dir) }
   }
 
-  func archive(paths: RustVec<RustString>, base: RustStr) -> CzOutcome {
+  func archive(paths: RustVec<RustString>, base: RustStr) -> CzResult {
     let paths = strings(paths).map { FilePath($0) }
     let base = FilePath(base.toString())
 
-    return CzOutcome { try writer.archive(paths, base: base) }
+    return CzResult { try writer.archive(paths, base: base) }
   }
 }
 
@@ -367,44 +367,44 @@ final class CzArchiveWriterTransaction: @unchecked Sendable {
     self.transaction = transaction
   }
 
-  func writeHeader(entry: CzWriteEntry) -> CzOutcome {
-    CzOutcome { try transaction.writeHeader(entry: entry.entry) }
+  func writeHeader(entry: CzWriteEntry) -> CzResult {
+    CzResult { try transaction.writeHeader(entry: entry.entry) }
   }
 
-  func writeChunk(data: RustVec<UInt8>) -> CzOutcome {
+  func writeChunk(data: RustVec<UInt8>) -> CzResult {
     let data = Data(data)
 
-    return CzOutcome { try data.withUnsafeBytes { try transaction.writeChunk(data: $0) } }
+    return CzResult { try data.withUnsafeBytes { try transaction.writeChunk(data: $0) } }
   }
 
-  func finish() -> CzOutcome {
-    CzOutcome { try transaction.finish() }
+  func finish() -> CzResult {
+    CzResult { try transaction.finish() }
   }
 }
 
-func openArchiveReader(file: RustStr) -> CzOutcome {
+func openArchiveReader(file: RustStr) -> CzResult {
   let file = URL(filePath: file.toString())
 
-  return CzOutcome { CzArchiveReader(try ArchiveReader(file: file)) }
+  return CzResult { CzArchiveReader(try ArchiveReader(file: file)) }
 }
 
-func archiveReaderWithFormat(format: RustStr, filter: RustStr, file: RustStr) -> CzOutcome {
+func archiveReaderWithFormat(format: RustStr, filter: RustStr, file: RustStr) -> CzResult {
   let format = format.toString()
   let filter = filter.toString()
   let file = URL(filePath: file.toString())
 
-  return CzOutcome {
+  return CzResult {
     CzArchiveReader(try ArchiveReader(format: try archiveFormat(format), filter: try archiveFilter(filter), file: file))
   }
 }
 
 /// The reader owns the descriptor, and closes it.
-func archiveReaderWithFileHandle(format: RustStr, filter: RustStr, fileHandle: Int32) -> CzOutcome {
+func archiveReaderWithFileHandle(format: RustStr, filter: RustStr, fileHandle: Int32) -> CzResult {
   let format = format.toString()
   let filter = filter.toString()
   let fileHandle = FileHandle(fileDescriptor: fileHandle, closeOnDealloc: true)
 
-  return CzOutcome {
+  return CzResult {
     CzArchiveReader(
       try ArchiveReader(
         format: try archiveFormat(format),
@@ -415,12 +415,12 @@ func archiveReaderWithFileHandle(format: RustStr, filter: RustStr, fileHandle: I
   }
 }
 
-func archiveReaderWithBundle(name: RustStr, bundle: RustVec<UInt8>, tempDirectoryBaseName: RustString?) -> CzOutcome {
+func archiveReaderWithBundle(name: RustStr, bundle: RustVec<UInt8>, tempDirectoryBaseName: RustString?) -> CzResult {
   let name = name.toString()
   let bundle = Data(bundle)
   let tempDirectoryBaseName = tempDirectoryBaseName?.toString()
 
-  return CzOutcome {
+  return CzResult {
     CzArchiveReader(try ArchiveReader(name: name, bundle: bundle, tempDirectoryBaseName: tempDirectoryBaseName))
   }
 }
@@ -446,20 +446,20 @@ final class CzArchiveReader: @unchecked Sendable {
     CzStreamingIterator(reader.makeStreamingIterator())
   }
 
-  func throwIfStreamFailed() -> CzOutcome {
-    CzOutcome { try reader.throwIfStreamFailed() }
+  func throwIfStreamFailed() -> CzResult {
+    CzResult { try reader.throwIfStreamFailed() }
   }
 
-  func extractContents(to: RustStr) -> CzOutcome {
+  func extractContents(to: RustStr) -> CzResult {
     let to = URL(filePath: to.toString())
 
-    return CzOutcome { try reader.extractContents(to: to) }
+    return CzResult { try reader.extractContents(to: to) }
   }
 
-  func extractFile(path: RustStr) -> CzOutcome {
+  func extractFile(path: RustStr) -> CzResult {
     let path = path.toString()
 
-    return CzOutcome { try reader.extractFile(path: path) }
+    return CzResult { try reader.extractFile(path: path) }
   }
 }
 
@@ -471,8 +471,8 @@ final class CzArchiveIterator: @unchecked Sendable {
     self.iterator = iterator
   }
 
-  func next() -> CzOutcome {
-    CzOutcome.holding(iterator.next())
+  func next() -> CzResult {
+    CzResult.holding(iterator.next())
   }
 }
 
@@ -484,8 +484,8 @@ final class CzStreamingIterator: @unchecked Sendable {
     self.iterator = iterator
   }
 
-  func next() -> CzOutcome {
-    CzOutcome.holding(iterator.next())
+  func next() -> CzResult {
+    CzResult.holding(iterator.next())
   }
 }
 
@@ -498,8 +498,8 @@ final class CzArchiveEntryReader: @unchecked Sendable {
   }
 
   /// The bytes read, or a failure for Swift's `-1`.
-  func read(maxLength: UInt) -> CzOutcome {
-    CzOutcome {
+  func read(maxLength: UInt) -> CzResult {
+    CzResult {
       var buffer = [UInt8](repeating: 0, count: try int(maxLength, "maximum length"))
       let count = buffer.withUnsafeMutableBufferPointer { buffer in
         guard let baseAddress = buffer.baseAddress else { return 0 }
@@ -513,7 +513,7 @@ final class CzArchiveEntryReader: @unchecked Sendable {
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   func archiveWriter() -> CzArchiveWriter { taken() }
   func archiveReader() -> CzArchiveReader { taken() }
 
@@ -546,7 +546,7 @@ extension CzOutcome {
 
   // An `ArchiveError`: its case, and a list of what the case carries.
 
-  func archiveErrorCase() -> ArchiveErrorCase {
+  func archiveErrorKind() -> ArchiveErrorKind {
     switch taken() as ArchiveError {
     case .unableToCreateArchive: .UnableToCreateArchive
     case .noUnderlyingArchive: .NoUnderlyingArchive
@@ -573,7 +573,7 @@ extension CzOutcome {
   /// A code as an `Int32`, or an `Int64` for `unableToWriteData`, then a
   /// format's or filter's `rawValue`; the locales; a path and a resource
   /// key's `rawValue`; or a reason.
-  func archiveErrorPayload() -> CzOutcome {
+  func archiveErrorPayload() -> CzResult {
     switch taken() as ArchiveError {
     case .unableToSetFormat(let code, let format): .holding([code, format.rawValue] as [Any])
     case .unableToAddFilter(let code, let filter): .holding([code, filter.rawValue] as [Any])
@@ -592,7 +592,7 @@ extension CzOutcome {
 
   // A `LibArchiveError`, field by field.
 
-  func libArchiveErrorSource() -> CzOutcome {
+  func libArchiveErrorSource() -> CzResult {
     .holding((taken() as LibArchiveError).source)
   }
 

@@ -45,22 +45,21 @@ pub enum CIDR {
 impl CIDR {
   /// `CIDR(_ cidr: String)`.
   pub fn parse(cidr: &str) -> Result<Self, error::Error> {
-    platform::outcome(ffi::cz_cidr_parse(cidr), format!("parse {cidr:?} as a CIDR block")).map(|outcome| outcome.cidr())
+    platform::get(ffi::cz_cidr_parse(cidr), format!("parse {cidr:?} as a CIDR block")).map(|result| result.cidr())
   }
 
   /// `CIDR(_ address:prefix:)`.
   pub fn new(address: &IPAddress, prefix: Prefix) -> Result<Self, error::Error> {
-    platform::outcome(ffi::cz_cidr_new(address.clone(), prefix.length), "make a CIDR block")
-      .map(|outcome| outcome.cidr())
+    platform::get(ffi::cz_cidr_new(address.clone(), prefix.length), "make a CIDR block").map(|result| result.cidr())
   }
 
   /// `CIDR(lower:upper:)`.
   pub fn from_range(lower: &IPAddress, upper: &IPAddress) -> Result<Self, error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_cidr_from_range(lower.clone(), upper.clone()),
       "make a CIDR block from a range",
     )
-    .map(|outcome| outcome.cidr())
+    .map(|result| result.cidr())
   }
 
   /// `CIDR.address`.
@@ -75,8 +74,7 @@ impl CIDR {
   /// `CIDR.prefix`.
   pub fn prefix(&self) -> Result<Prefix, error::Error> {
     let (address, length) = self.parts();
-    platform::outcome(ffi::cz_cidr_prefix(address, length), "read the prefix of a CIDR block")
-      .map(|outcome| outcome.prefix())
+    platform::get(ffi::cz_cidr_prefix(address, length), "read the prefix of a CIDR block").map(|result| result.prefix())
   }
 
   /// `CIDR.lower`.
@@ -97,8 +95,8 @@ impl CIDR {
     )
   }
 
-  fn address_of(&self, outcome: ffi::CzOutcome, action: &str) -> Result<IPAddress, error::Error> {
-    platform::outcome(outcome, action).map(|outcome| outcome.ip_address())
+  fn address_of(&self, result: ffi::CzResult, action: &str) -> Result<IPAddress, error::Error> {
+    platform::get(result, action).map(|result| result.ip_address())
   }
 
   /// `CIDR.contains(_:)`.

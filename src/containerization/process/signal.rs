@@ -45,20 +45,20 @@ impl Signal {
     )
   }
 
-  fn parsed(outcome: ffi::CzOutcome, name: &str) -> Result<Self, Error> {
-    platform::outcome(outcome, format!("parse the signal {name}")).map(|outcome| Self::new(outcome.int32()))
+  fn parsed(result: ffi::CzResult, name: &str) -> Result<Self, Error> {
+    platform::get(result, format!("parse the signal {name}")).map(|result| Self::new(result.int32()))
   }
 
   /// `Signal.linux`, which maps the name of each Linux signal, without the
   /// `SIG` prefix, to its number. It includes the real-time signals.
   pub fn linux() -> Result<BTreeMap<String, i32>, Error> {
-    platform::outcome(ffi::cz_signal_linux(), "list Linux's signals").map(|outcome| outcome.int32_map())
+    platform::get(ffi::cz_signal_linux(), "list Linux's signals").map(|result| result.int32_map())
   }
 
   /// `Signal.platform`, which maps the name of each of the host's signals to
   /// its number.
   pub fn platform() -> Result<BTreeMap<String, i32>, Error> {
-    platform::outcome(ffi::cz_signal_platform(), "list the host's signals").map(|outcome| outcome.int32_map())
+    platform::get(ffi::cz_signal_platform(), "list the host's signals").map(|result| result.int32_map())
   }
 
   /// `Signal.platformName()`, which returns this signal's name on the host.
@@ -69,21 +69,21 @@ impl Signal {
   /// `Signal.platformName(_:)`, which returns a signal number's name on the
   /// host.
   pub fn platform_name_of(signal: i32) -> Result<Option<String>, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_signal_platform_name(signal),
       format!("name the signal {signal}"),
     )
-    .map(|outcome| outcome.optional_text())
+    .map(|result| result.optional_text())
   }
 
   /// `Signal.linuxSignal()`, which returns the Linux signal that has the same
   /// name as this host signal.
   pub fn linux_signal(self) -> Result<Option<Self>, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_signal_linux_signal(self.raw_value),
       format!("find the Linux signal for {}", self.raw_value),
     )
-    .map(|outcome| outcome.is_some().then(|| Self::new(outcome.int32())))
+    .map(|result| result.is_some().then(|| Self::new(result.int32())))
   }
 }
 

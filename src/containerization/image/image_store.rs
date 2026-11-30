@@ -150,13 +150,13 @@ impl ImageStore {
   /// `ImageStore(path:)`, with Swift's default `contentStore` of `nil`, which
   /// makes a content store in `path`'s `content` directory.
   pub fn new(path: &Path) -> Result<Self, Error> {
-    let outcome = platform::outcome(
+    let result = platform::get(
       ffi::cz_image_store_new(platform::path(path)?),
       format!("open the image store at {}", path.display()),
     )?;
 
     Ok(Self {
-      handle: outcome.image_store(),
+      handle: result.image_store(),
     })
   }
 
@@ -164,8 +164,8 @@ impl ImageStore {
   /// directory. If Swift can't make it, Swift crashes the process instead of
   /// throwing.
   pub fn default_store() -> Result<Self, Error> {
-    platform::outcome(ffi::cz_image_store_default(), "open the default image store").map(|outcome| Self {
-      handle: outcome.image_store(),
+    platform::get(ffi::cz_image_store_default(), "open the default image store").map(|result| Self {
+      handle: result.image_store(),
     })
   }
 
@@ -174,13 +174,13 @@ impl ImageStore {
     path: &Path,
     content_store: &containerization_oci::content::LocalContentStore,
   ) -> Result<Self, Error> {
-    let outcome = platform::outcome(
+    let result = platform::get(
       content_store.handle.image_store(platform::path(path)?),
       format!("open the image store at {}", path.display()),
     )?;
 
     Ok(Self {
-      handle: outcome.image_store(),
+      handle: result.image_store(),
     })
   }
 
@@ -195,9 +195,7 @@ impl ImageStore {
       |completion| self.handle.get(reference, pull, completion),
       format!("get {reference}"),
     )
-    .map(|outcome| Image {
-      handle: outcome.image(),
-    })
+    .map(|result| Image { handle: result.image() })
     .await
   }
 
@@ -208,18 +206,14 @@ impl ImageStore {
       |completion| self.handle.get_or_nil(reference, completion),
       format!("get {reference}"),
     )
-    .map(|outcome| {
-      outcome.is_some().then(|| Image {
-        handle: outcome.image(),
-      })
-    })
+    .map(|result| result.is_some().then(|| Image { handle: result.image() }))
     .await
   }
 
   /// `ImageStore.list()`.
   pub async fn list(&self) -> Result<Vec<Image>, Error> {
     platform::awaiting(|completion| self.handle.list(completion), "list images")
-      .map(|outcome| images(&outcome))
+      .map(|result| images(&result))
       .await
   }
 
@@ -240,9 +234,7 @@ impl ImageStore {
       |completion| self.handle.tag(existing, new, completion),
       format!("tag {existing} as {new}"),
     )
-    .map(|outcome| Image {
-      handle: outcome.image(),
-    })
+    .map(|result| Image { handle: result.image() })
     .await
   }
 
@@ -268,9 +260,7 @@ impl ImageStore {
         format!("pull {reference}"),
       )
     })
-    .map(|outcome| Image {
-      handle: outcome.image(),
-    })
+    .map(|result| Image { handle: result.image() })
     .await
   }
 
@@ -292,7 +282,7 @@ impl ImageStore {
       },
       format!("read the platforms of {reference}"),
     )
-    .map(|outcome| outcome.platforms())
+    .map(|result| result.platforms())
     .await
   }
 
@@ -363,8 +353,8 @@ impl ImageStore {
         format!("get init image {reference}"),
       )
     })
-    .map(|outcome| InitImage {
-      handle: outcome.init_image(),
+    .map(|result| InitImage {
+      handle: result.init_image(),
     })
     .await
   }
@@ -398,9 +388,7 @@ impl ImageStore {
       |completion| self.handle.create(description.clone(), completion),
       format!("create {}", description.reference),
     )
-    .map(|outcome| Image {
-      handle: outcome.image(),
-    })
+    .map(|result| Image { handle: result.image() })
     .await
   }
 
@@ -419,7 +407,7 @@ impl ImageStore {
         format!("load images from {}", directory.display()),
       )
     })
-    .map(|outcome| images(&outcome))
+    .map(|result| images(&result))
     .await
   }
 
@@ -430,7 +418,7 @@ impl ImageStore {
       |completion| self.handle.clean_up_orphaned_blobs(completion),
       "clean up orphaned blobs",
     )
-    .map(|outcome| (outcome.strings(), outcome.number()))
+    .map(|result| (result.strings(), result.number()))
     .await
   }
 
@@ -440,14 +428,14 @@ impl ImageStore {
       |completion| self.handle.calculate_orphaned_blobs_size(completion),
       "size orphaned blobs",
     )
-    .map(|outcome| outcome.number())
+    .map(|result| result.number())
     .await
   }
 }
 
-/// Returns the `[Image]` that an outcome holds.
-fn images(outcome: &ffi::CzOutcome) -> Vec<Image> {
-  let images = outcome.images();
+/// Returns the `[Image]` that a result holds.
+fn images(result: &ffi::CzResult) -> Vec<Image> {
+  let images = result.images();
 
   (0..images.len())
     .map(|index| Image {

@@ -1,5 +1,5 @@
 //! Getters for the addresses, interface addresses and routes Swift reads, and
-//! the addresses, prefixes and CIDR blocks Rust builds from an outcome.
+//! the addresses, prefixes and CIDR blocks Rust builds from a result.
 
 use super::present;
 use crate::bridge::ffi;
@@ -96,12 +96,12 @@ impl containerization_extras::DefaultRoute {
   }
 }
 
-impl ffi::CzOutcome {
-  /// The `AddressError` an outcome holds.
+impl ffi::CzResult {
+  /// The `AddressError` a result holds.
   pub(crate) fn address_error(&self) -> address::AddressError {
-    type Case = ffi::AddressErrorCase;
+    type Case = ffi::AddressErrorKind;
 
-    match self.address_error_case() {
+    match self.address_error_kind() {
       Case::UnableToParse => address::AddressError::UnableToParse,
       Case::InvalidZoneIdentifier => address::AddressError::InvalidZoneIdentifier,
       Case::InvalidIPv4SuffixInIPv6Address => address::AddressError::InvalidIPv4SuffixInIPv6Address,
@@ -112,14 +112,14 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `AllocatorError` an outcome holds.
+  /// The `AllocatorError` a result holds.
   pub(crate) fn allocator_error(&self) -> containerization_extras::AllocatorError {
     type AllocatorError = containerization_extras::AllocatorError;
-    type Case = ffi::AllocatorErrorCase;
+    type Case = ffi::AllocatorErrorKind;
     let payload = self.allocator_error_payload();
     let text = || payload.at(0).text();
 
-    match self.allocator_error_case() {
+    match self.allocator_error_kind() {
       Case::AllocatorDisabled => AllocatorError::AllocatorDisabled,
       Case::AllocatorFull => AllocatorError::AllocatorFull,
       Case::AlreadyAllocated => AllocatorError::AlreadyAllocated(text()),
@@ -131,15 +131,15 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `CIDR.Error` an outcome holds.
+  /// The `CIDR.Error` a result holds.
   pub(crate) fn cidr_error(&self) -> address::cidr::Error {
     let payload = self.cidr_error_payload();
 
-    match self.cidr_error_case() {
-      ffi::CIDRErrorCase::InvalidCIDR => address::cidr::Error::InvalidCIDR {
+    match self.cidr_error_kind() {
+      ffi::CIDRErrorKind::InvalidCIDR => address::cidr::Error::InvalidCIDR {
         cidr: payload.at(0).text(),
       },
-      ffi::CIDRErrorCase::InvalidAddressRange => address::cidr::Error::InvalidAddressRange {
+      ffi::CIDRErrorKind::InvalidAddressRange => address::cidr::Error::InvalidAddressRange {
         lower: payload.at(0).text(),
         upper: payload.at(1).text(),
       },
@@ -196,22 +196,22 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `IPv4Address?` an outcome holds.
+  /// The `IPv4Address?` a result holds.
   pub(crate) fn optional_ipv4_address(&self) -> Option<address::IPv4Address> {
     self.optional(Self::ipv4_address)
   }
 
-  /// The `IPv6Address?` an outcome holds.
+  /// The `IPv6Address?` a result holds.
   pub(crate) fn optional_ipv6_address(&self) -> Option<address::IPv6Address> {
     self.optional(Self::ipv6_address)
   }
 
-  /// The `CIDRv6?` an outcome holds.
+  /// The `CIDRv6?` a result holds.
   pub(crate) fn optional_cidr_v6(&self) -> Option<address::CIDRv6> {
     self.optional(Self::cidr_v6)
   }
 
-  /// The `MACAddress?` an outcome holds.
+  /// The `MACAddress?` a result holds.
   pub(crate) fn optional_mac_address(&self) -> Option<address::MACAddress> {
     self.optional(Self::mac_address)
   }

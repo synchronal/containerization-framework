@@ -1,7 +1,7 @@
 //! Stand-ins for `Spec.swift`: what the OCI runtime spec's types compute,
 //! seccomp profiles and bundles.
 
-use super::CzOutcome;
+use super::CzResult;
 use crate::containerization::process;
 use crate::containerization::vm;
 use crate::containerization_oci;

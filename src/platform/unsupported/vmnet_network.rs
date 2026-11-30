@@ -1,7 +1,7 @@
 //! Stand-ins for `VmnetNetwork.swift`: a `Network?`, `VmnetNetwork` and its
 //! interfaces.
 
-use super::CzOutcome;
+use super::CzResult;
 use super::VmnetMode;
 use crate::containerization::network;
 use crate::containerization_extras;
@@ -25,22 +25,22 @@ failing!(cz_vmnet_network_new(VmnetMode, Option<u32>, u8, bool, containerization
 
 uninhabited!(CzVmnetNetwork {
   fn as_network() -> CzNetwork;
-  fn subnet() -> CzOutcome;
-  fn prefix_v6() -> CzOutcome;
-  fn ipv4_gateway() -> CzOutcome;
-  fn ipv6_gateway() -> CzOutcome;
-  fn create_interface(&str) -> CzOutcome;
-  fn create_interface_with_mtu(&str, u32) -> CzOutcome;
-  fn create_interface_without_gateway(&str) -> CzOutcome;
-  fn release_interface(&str) -> CzOutcome;
+  fn subnet() -> CzResult;
+  fn prefix_v6() -> CzResult;
+  fn ipv4_gateway() -> CzResult;
+  fn ipv6_gateway() -> CzResult;
+  fn create_interface(&str) -> CzResult;
+  fn create_interface_with_mtu(&str, u32) -> CzResult;
+  fn create_interface_without_gateway(&str) -> CzResult;
+  fn release_interface(&str) -> CzResult;
 });
 
 uninhabited!(CzVmnetInterface {
   fn duplicate() -> CzVmnetInterface;
-  fn ipv4_address() -> CzOutcome;
-  fn ipv4_gateway() -> CzOutcome;
-  fn ipv6_address() -> CzOutcome;
-  fn ipv6_gateway() -> CzOutcome;
-  fn mac_address() -> CzOutcome;
+  fn ipv4_address() -> CzResult;
+  fn ipv4_gateway() -> CzResult;
+  fn ipv6_address() -> CzResult;
+  fn ipv6_gateway() -> CzResult;
+  fn mac_address() -> CzResult;
   fn mtu() -> u32;
 });

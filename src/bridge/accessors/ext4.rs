@@ -57,19 +57,19 @@ pub(super) fn journal_mode(journal: Option<journal_config::JournalConfig>) -> ff
   }
 }
 
-impl ffi::CzOutcome {
-  /// The `Inode` an outcome holds, alone or with its number.
+impl ffi::CzResult {
+  /// The `Inode` a result holds, alone or with its number.
   pub(crate) fn inode(&self) -> ext4::Inode {
     platform::from_bytes(&self.inode_bytes())
   }
 
-  /// The `EXT4.Error` an outcome holds.
+  /// The `EXT4.Error` a result holds.
   pub(crate) fn ext4_error(&self) -> ext4::Error {
-    type Case = ffi::EXT4ErrorCase;
+    type Case = ffi::EXT4ErrorKind;
     let payload = self.ext4_error_payload();
     let number = || payload.at(0).number() as u32;
 
-    match self.ext4_error_case() {
+    match self.ext4_error_kind() {
       Case::NotFound => ext4::Error::NotFound(payload.at(0).text()),
       Case::CouldNotReadSuperBlock => ext4::Error::CouldNotReadSuperBlock(
         payload.at(0).text(),
@@ -87,12 +87,12 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `EXT4.PathIOError` an outcome holds.
+  /// The `EXT4.PathIOError` a result holds.
   pub(crate) fn path_io_error(&self) -> ext4::PathIOError {
-    type Case = ffi::PathIOErrorCase;
+    type Case = ffi::PathIOErrorKind;
     let path = self.path_io_error_path();
 
-    match self.path_io_error_case() {
+    match self.path_io_error_kind() {
       Case::NotFound => ext4::PathIOError::NotFound(path),
       Case::NotAFile => ext4::PathIOError::NotAFile(path),
       Case::IsDirectory => ext4::PathIOError::IsDirectory(path),
@@ -102,14 +102,14 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `EXT4.Formatter.Error` an outcome holds.
+  /// The `EXT4.Formatter.Error` a result holds.
   pub(crate) fn formatter_error(&self) -> formatter::Error {
-    type Case = ffi::FormatterErrorCase;
+    type Case = ffi::FormatterErrorKind;
     let payload = self.formatter_error_payload();
     let path = || PathBuf::from(payload.at(0).text());
     let size = || payload.at(0).number();
 
-    match self.formatter_error_case() {
+    match self.formatter_error_kind() {
       Case::NotDirectory => formatter::Error::NotDirectory(path()),
       Case::NotFile => formatter::Error::NotFile(path()),
       Case::NotFound => formatter::Error::NotFound(path()),
@@ -132,12 +132,12 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `EXT4.FileXattrsState.Error` an outcome holds.
+  /// The `EXT4.FileXattrsState.Error` a result holds.
   pub(crate) fn file_xattrs_state_error(&self) -> file_xattrs_state::Error {
-    type Case = ffi::FileXattrsStateErrorCase;
+    type Case = ffi::FileXattrsStateErrorKind;
     let payload = self.file_xattrs_state_error_payload();
 
-    match self.file_xattrs_state_error_case() {
+    match self.file_xattrs_state_error_kind() {
       Case::InsufficientSpace => file_xattrs_state::Error::InsufficientSpace(payload.at(0).integer() as isize),
       Case::MalformedXattrBuffer => file_xattrs_state::Error::MalformedXattrBuffer,
       Case::ConvertAsciiString => file_xattrs_state::Error::ConvertAsciiString(payload.at(0).text()),
@@ -147,12 +147,12 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `UnpackError` an outcome holds.
+  /// The `UnpackError` a result holds.
   pub(crate) fn unpack_error(&self) -> containerization_ext4::UnpackError {
-    type Case = ffi::UnpackErrorCase;
+    type Case = ffi::UnpackErrorKind;
     let payload = self.unpack_error_payload();
 
-    match self.unpack_error_case() {
+    match self.unpack_error_kind() {
       Case::InvalidName => containerization_ext4::UnpackError::InvalidName(payload.at(0).text()),
       Case::CircularLinks => containerization_ext4::UnpackError::CircularLinks,
       Case::PathTraversal => containerization_ext4::UnpackError::PathTraversal(payload.at(0).text()),

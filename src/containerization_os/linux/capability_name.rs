@@ -74,11 +74,11 @@ impl CapabilityName {
   /// `CapabilityName(rawValue:)`, which ignores case and accepts a name with
   /// or without its `CAP_` prefix, such as `chown`.
   pub fn parse(raw_value: &str) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_capability_name_parse(raw_value),
       format!("parse the capability {raw_value}"),
     )
-    .map(|outcome| Self::from_description(&outcome.text()))
+    .map(|result| Self::from_description(&result.text()))
   }
 
   /// `capValue`.

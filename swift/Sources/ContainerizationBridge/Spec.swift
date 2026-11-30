@@ -10,66 +10,66 @@ import Containerization
 import ContainerizationOCI
 import Foundation
 
-func processFromImageConfig(config: RustImageConfig) -> CzOutcome {
+func processFromImageConfig(config: RustImageConfig) -> CzResult {
   let config = ImageConfig(config)
 
-  return CzOutcome { ContainerizationOCI.Process(from: config) }
+  return CzResult { ContainerizationOCI.Process(from: config) }
 }
 
-func processDescription(process: RustProcess) -> CzOutcome {
+func processDescription(process: RustProcess) -> CzResult {
   let process = ContainerizationOCI.Process(process)
 
-  return CzOutcome { process.description }
+  return CzResult { process.description }
 }
 
-func hookDescription(hook: RustHook) -> CzOutcome {
+func hookDescription(hook: RustHook) -> CzResult {
   let hook = Hook(hook)
 
-  return CzOutcome { hook.description }
+  return CzResult { hook.description }
 }
 
-func decodeLinuxSeccomp(data: RustVec<UInt8>) -> CzOutcome {
+func decodeLinuxSeccomp(data: RustVec<UInt8>) -> CzResult {
   let data = Data(data)
 
-  return CzOutcome { try LinuxSeccomp.decode(from: data) }
+  return CzResult { try LinuxSeccomp.decode(from: data) }
 }
 
 func defaultSeccompProfile(
   hasCapabilities: Bool,
   capabilities: RustOciLinuxCapabilities,
   arch: RustStr
-) -> CzOutcome {
+) -> CzResult {
   let capabilities = hasCapabilities ? ContainerizationOCI.LinuxCapabilities(capabilities) : nil
   let arch: Arch = swiftCase(arch)
 
-  return CzOutcome { LinuxSeccomp.defaultProfile(capabilities: capabilities, arch: arch) }
+  return CzResult { LinuxSeccomp.defaultProfile(capabilities: capabilities, arch: arch) }
 }
 
-func currentArch() -> CzOutcome {
-  CzOutcome { absent(Arch.current?.rawValue) }
+func currentArch() -> CzResult {
+  CzResult { absent(Arch.current?.rawValue) }
 }
 
-func currentVerifiedArch() -> CzOutcome {
-  CzOutcome { try Arch.currentVerified().rawValue }
+func currentVerifiedArch() -> CzResult {
+  CzResult { try Arch.currentVerified().rawValue }
 }
 
-func currentRuntimeSpecVersion() -> CzOutcome {
-  CzOutcome { RuntimeSpecVersion.current }
+func currentRuntimeSpecVersion() -> CzResult {
+  CzResult { RuntimeSpecVersion.current }
 }
 
-func linuxRLimitToOCI(rlimit: RustLinuxRLimit) -> CzOutcome {
+func linuxRLimitToOCI(rlimit: RustLinuxRLimit) -> CzResult {
   let kind = rlimit.kind()
   let rlimit = LinuxRLimit(kind: rlimitKinds.first { $0.1 == kind }!.0, hard: rlimit.hard(), soft: rlimit.soft())
 
-  return CzOutcome { rlimit.toOCI() }
+  return CzResult { rlimit.toOCI() }
 }
 
-func linuxCapabilitiesToOCI(capabilities: RustLinuxCapabilities) -> CzOutcome {
-  CzOutcome { try Containerization.LinuxCapabilities(capabilities).toOCI() }
+func linuxCapabilitiesToOCI(capabilities: RustLinuxCapabilities) -> CzResult {
+  CzResult { try Containerization.LinuxCapabilities(capabilities).toOCI() }
 }
 
-func systemPlatformOCIPlatform(platform: RustSystemPlatform) -> CzOutcome {
-  CzOutcome { try SystemPlatform(platform).ociPlatform() }
+func systemPlatformOCIPlatform(platform: RustSystemPlatform) -> CzResult {
+  CzResult { try SystemPlatform(platform).ociPlatform() }
 }
 
 // MARK: Bundle
@@ -86,48 +86,48 @@ extension ContainerizationOCI.Bundle {
   }
 }
 
-func createBundle(path: RustStr, spec: RustSpec) -> CzOutcome {
+func createBundle(path: RustStr, spec: RustSpec) -> CzResult {
   let path = URL(filePath: path.toString())
   let spec = Spec(spec)
 
-  return CzOutcome { try ContainerizationOCI.Bundle.create(path: path, spec: spec).bridgedPath }
+  return CzResult { try ContainerizationOCI.Bundle.create(path: path, spec: spec).bridgedPath }
 }
 
-func createBundleFromData(path: RustStr, spec: RustVec<UInt8>) -> CzOutcome {
+func createBundleFromData(path: RustStr, spec: RustVec<UInt8>) -> CzResult {
   let path = URL(filePath: path.toString())
   let spec = Data(spec)
 
-  return CzOutcome { try ContainerizationOCI.Bundle.create(path: path, spec: spec).bridgedPath }
+  return CzResult { try ContainerizationOCI.Bundle.create(path: path, spec: spec).bridgedPath }
 }
 
-func loadBundle(path: RustStr) -> CzOutcome {
+func loadBundle(path: RustStr) -> CzResult {
   let path = URL(filePath: path.toString())
 
-  return CzOutcome { try ContainerizationOCI.Bundle.load(path: path).bridgedPath }
+  return CzResult { try ContainerizationOCI.Bundle.load(path: path).bridgedPath }
 }
 
-func bundleConfigPath(path: RustStr) -> CzOutcome {
+func bundleConfigPath(path: RustStr) -> CzResult {
   let bundle = ContainerizationOCI.Bundle(bridged: path)
 
-  return CzOutcome { bundle.configPath.path(percentEncoded: false) }
+  return CzResult { bundle.configPath.path(percentEncoded: false) }
 }
 
-func bundleRootfsPath(path: RustStr) -> CzOutcome {
+func bundleRootfsPath(path: RustStr) -> CzResult {
   let bundle = ContainerizationOCI.Bundle(bridged: path)
 
-  return CzOutcome { bundle.rootfsPath.path(percentEncoded: false) }
+  return CzResult { bundle.rootfsPath.path(percentEncoded: false) }
 }
 
-func deleteBundle(path: RustStr) -> CzOutcome {
+func deleteBundle(path: RustStr) -> CzResult {
   let bundle = ContainerizationOCI.Bundle(bridged: path)
 
-  return CzOutcome { try bundle.delete() }
+  return CzResult { try bundle.delete() }
 }
 
-func bundleLoadConfig(path: RustStr) -> CzOutcome {
+func bundleLoadConfig(path: RustStr) -> CzResult {
   let bundle = ContainerizationOCI.Bundle(bridged: path)
 
-  return CzOutcome { try bundle.loadConfig() }
+  return CzResult { try bundle.loadConfig() }
 }
 
 // MARK: For unit tests
@@ -173,7 +173,7 @@ func seccompFdName() -> String {
 }
 
 /// What the initializer of the Swift type `name` makes with no arguments.
-func defaultValue(name: RustStr) -> CzOutcome {
+func defaultValue(name: RustStr) -> CzResult {
   let name = name.toString()
   let value: Any =
     switch name {
@@ -187,5 +187,5 @@ func defaultValue(name: RustStr) -> CzOutcome {
     default: preconditionFailure("no type named \(name)")
     }
 
-  return CzOutcome { value }
+  return CzResult { value }
 }

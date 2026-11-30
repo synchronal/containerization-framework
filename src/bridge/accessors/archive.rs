@@ -5,16 +5,16 @@ use crate::bridge::ffi;
 use crate::containerization_archive;
 use crate::containerization_archive::options;
 
-impl ffi::CzOutcome {
-  /// The `ArchiveError` an outcome holds.
+impl ffi::CzResult {
+  /// The `ArchiveError` a result holds.
   pub(crate) fn archive_error(&self) -> containerization_archive::ArchiveError {
     type ArchiveError = containerization_archive::ArchiveError;
-    type Case = ffi::ArchiveErrorCase;
+    type Case = ffi::ArchiveErrorKind;
     let payload = self.archive_error_payload();
     let code = || payload.at(0).int32();
     let text = |index| payload.at(index).text();
 
-    match self.archive_error_case() {
+    match self.archive_error_kind() {
       Case::UnableToCreateArchive => ArchiveError::UnableToCreateArchive,
       Case::NoUnderlyingArchive => ArchiveError::NoUnderlyingArchive,
       Case::NoArchiveInCallback => ArchiveError::NoArchiveInCallback,
@@ -43,7 +43,7 @@ impl ffi::CzOutcome {
     }
   }
 
-  /// The `LibArchiveError` an outcome holds.
+  /// The `LibArchiveError` a result holds.
   pub(crate) fn lib_archive_error(&self) -> containerization_archive::LibArchiveError {
     containerization_archive::LibArchiveError {
       source: self.lib_archive_error_source().archive_error(),
@@ -65,16 +65,16 @@ impl containerization_archive::ArchiveWriterConfiguration {
     self.options.len()
   }
 
-  pub(crate) fn option_kind_at(&self, index: usize) -> ffi::ArchiveOptionKind {
+  pub(crate) fn option_kind_at(&self, index: usize) -> ffi::ArchiveOptionsKind {
     match self.options[index] {
-      containerization_archive::Options::CompressionLevel(_) => ffi::ArchiveOptionKind::CompressionLevel,
+      containerization_archive::Options::CompressionLevel(_) => ffi::ArchiveOptionsKind::CompressionLevel,
       containerization_archive::Options::Compression(options::Compression::Store) => {
-        ffi::ArchiveOptionKind::CompressionStore
+        ffi::ArchiveOptionsKind::CompressionStore
       }
       containerization_archive::Options::Compression(options::Compression::Deflate) => {
-        ffi::ArchiveOptionKind::CompressionDeflate
+        ffi::ArchiveOptionsKind::CompressionDeflate
       }
-      containerization_archive::Options::Xattrformat(_) => ffi::ArchiveOptionKind::Xattrformat,
+      containerization_archive::Options::Xattrformat(_) => ffi::ArchiveOptionsKind::Xattrformat,
     }
   }
 
@@ -154,9 +154,9 @@ mod tests {
       containerization_archive::Format::Pax,
       containerization_archive::Filter::None,
     );
-    let outcome = ffi::cz_archive_writer_with_file(configuration, "/nowhere/archive.tar");
-    let message = outcome.error().expect("a thrown error");
-    let error = outcome.thrown().swift_error();
+    let result = ffi::cz_archive_writer_with_file(configuration, "/nowhere/archive.tar");
+    let message = result.error().expect("a thrown error");
+    let error = result.thrown().swift_error();
 
     assert!(
       matches!(

@@ -1,7 +1,7 @@
 //! Stand-ins for `OS.swift`: ContainerizationOS's terminals, capabilities,
 //! keychain queries, sysctl, network protocol counters and file information.
 
-use super::CzOutcome;
+use super::CzResult;
 use crate::containerization_os;
 use std::convert::Infallible;
 
@@ -39,16 +39,16 @@ failing!(
 uninhabited!(CzTerminal {
   fn duplicate() -> CzTerminal;
   fn handle() -> i32;
-  fn write(Vec<u8>) -> CzOutcome;
-  fn size() -> CzOutcome;
-  fn resize_from(CzTerminal) -> CzOutcome;
-  fn resize_size(u16, u16) -> CzOutcome;
-  fn resize(u16, u16) -> CzOutcome;
-  fn setraw() -> CzOutcome;
-  fn enable_echo() -> CzOutcome;
-  fn disable_echo() -> CzOutcome;
-  fn close() -> CzOutcome;
-  fn reset() -> CzOutcome;
+  fn write(Vec<u8>) -> CzResult;
+  fn size() -> CzResult;
+  fn resize_from(CzTerminal) -> CzResult;
+  fn resize_size(u16, u16) -> CzResult;
+  fn resize(u16, u16) -> CzResult;
+  fn setraw() -> CzResult;
+  fn enable_echo() -> CzResult;
+  fn disable_echo() -> CzResult;
+  fn close() -> CzResult;
+  fn reset() -> CzResult;
   fn try_reset();
 });
 

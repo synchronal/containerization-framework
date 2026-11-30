@@ -1,6 +1,6 @@
 //! Stand-ins for `LinuxPod.swift`.
 
-use super::CzOutcome;
+use super::CzResult;
 use super::CzTask;
 use super::CzUnixSocketConfiguration;
 use super::CzVirtualMachineManager;

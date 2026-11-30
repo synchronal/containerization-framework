@@ -21,29 +21,29 @@ private func bridgedCommandLine(_ kernelArgs: RustVec<RustString>, _ initArgs: R
   Kernel.CommandLine(kernelArgs: strings(kernelArgs), initArgs: strings(initArgs))
 }
 
-func kernelCommandLineAddDebug(kernelArgs: RustVec<RustString>, initArgs: RustVec<RustString>) -> CzOutcome {
+func kernelCommandLineAddDebug(kernelArgs: RustVec<RustString>, initArgs: RustVec<RustString>) -> CzResult {
   var commandLine = bridgedCommandLine(kernelArgs, initArgs)
   commandLine.addDebug()
 
-  return CzOutcome { commandLine }
+  return CzResult { commandLine }
 }
 
 func kernelCommandLineAddPanic(
   kernelArgs: RustVec<RustString>,
   initArgs: RustVec<RustString>,
   level: Int64
-) -> CzOutcome {
+) -> CzResult {
   var commandLine = bridgedCommandLine(kernelArgs, initArgs)
   commandLine.addPanic(level: Int(level))
 
-  return CzOutcome { commandLine }
+  return CzResult { commandLine }
 }
 
 func kernelCommandLineSetAgentLogLevel(
   kernelArgs: RustVec<RustString>,
   initArgs: RustVec<RustString>,
   level: LogLevel
-) -> CzOutcome {
+) -> CzResult {
   var commandLine = bridgedCommandLine(kernelArgs, initArgs)
   let level: Logger.Level =
     switch level {
@@ -57,61 +57,61 @@ func kernelCommandLineSetAgentLogLevel(
     }
   commandLine.setAgentLogLevel(level: level)
 
-  return CzOutcome { commandLine }
+  return CzResult { commandLine }
 }
 
 // MARK: Mount
 
-func cloneMount(mount: RustMount, to: RustStr) -> CzOutcome {
+func cloneMount(mount: RustMount, to: RustStr) -> CzResult {
   let mount = Containerization.Mount(mount)
   let to = to.toString()
 
-  return CzOutcome { try mount.clone(to: to) }
+  return CzResult { try mount.clone(to: to) }
 }
 
-func mountTagHash(mount: RustMount) -> CzOutcome {
+func mountTagHash(mount: RustMount) -> CzResult {
   let mount = Containerization.Mount(mount)
 
-  return CzOutcome { try mount.tagHash }
+  return CzResult { try mount.tagHash }
 }
 
-func mountChDiskConfig(mount: RustMount, id: RustStr) -> CzOutcome {
+func mountChDiskConfig(mount: RustMount, id: RustStr) -> CzResult {
   let mount = Containerization.Mount(mount)
   let id = id.toString()
 
-  return CzOutcome { absent(mount.chDiskConfig(id: id)) }
+  return CzResult { absent(mount.chDiskConfig(id: id)) }
 }
 
 // MARK: DNS and Hosts
 
-func validateDNS(dns: RustDns) -> CzOutcome {
+func validateDNS(dns: RustDns) -> CzResult {
   let dns = DNS(dns)
 
-  return CzOutcome { try dns.validate() }
+  return CzResult { try dns.validate() }
 }
 
-func dnsResolvConf(dns: RustDns) -> CzOutcome {
+func dnsResolvConf(dns: RustDns) -> CzResult {
   let dns = DNS(dns)
 
-  return CzOutcome { dns.resolvConf }
+  return CzResult { dns.resolvConf }
 }
 
-func hostsFile(hosts: RustHosts) -> CzOutcome {
+func hostsFile(hosts: RustHosts) -> CzResult {
   let hosts = Hosts(hosts)
 
-  return CzOutcome { hosts.hostsFile }
+  return CzResult { hosts.hostsFile }
 }
 
-func hostsEntryRendered(entry: RustHostsEntry) -> CzOutcome {
+func hostsEntryRendered(entry: RustHostsEntry) -> CzResult {
   let entry = Hosts.Entry(entry)
 
-  return CzOutcome { entry.rendered }
+  return CzResult { entry.rendered }
 }
 
-func namedHostsEntry(name: HostsEntryName, comment: RustString?) -> CzOutcome {
+func namedHostsEntry(name: HostsEntryName, comment: RustString?) -> CzResult {
   let comment = comment?.toString()
 
-  return CzOutcome {
+  return CzResult {
     switch name {
     case .LocalHostIpv4: Hosts.Entry.localHostIPV4(comment: comment)
     case .LocalHostIpv6: Hosts.Entry.localHostIPV6(comment: comment)
@@ -125,14 +125,14 @@ func namedHostsEntry(name: HostsEntryName, comment: RustString?) -> CzOutcome {
 
 // MARK: ExitStatus and LinuxRLimit.Kind
 
-func newExitStatus(exitCode: Int32) -> CzOutcome {
-  CzOutcome { ExitStatus(exitCode: exitCode) }
+func newExitStatus(exitCode: Int32) -> CzResult {
+  CzResult { ExitStatus(exitCode: exitCode) }
 }
 
-func parseLinuxRLimitKind(string: RustStr) -> CzOutcome {
+func parseLinuxRLimitKind(string: RustStr) -> CzResult {
   let string = string.toString()
 
-  return CzOutcome { try LinuxRLimit.Kind(string).description }
+  return CzResult { try LinuxRLimit.Kind(string).description }
 }
 
 // MARK: LinuxProcessConfiguration
@@ -141,10 +141,10 @@ func linuxProcessConfigurationFromImageConfig(
   config: RustImageConfig,
   seed: RustLinuxProcessConfiguration,
   receive: RustConfigureProcess
-) -> CzOutcome {
+) -> CzResult {
   let config = ImageConfig(config)
 
-  return CzOutcome {
+  return CzResult {
     fill(seed, from: LinuxProcessConfiguration(from: config))
     // `receive` is from Rust's `platform::filled`, which only keeps the value
     // and so never fails.
@@ -157,8 +157,8 @@ func linuxProcessConfigurationSetTerminalIO(
   process: RustLinuxProcessConfiguration,
   terminal: CzTerminal,
   receive: RustConfigureProcess
-) -> CzOutcome {
-  CzOutcome {
+) -> CzResult {
+  CzResult {
     var configuration = try LinuxProcessConfiguration(process)
     configuration.setTerminalIO(terminal: terminal.terminal)
     fill(process, from: configuration)
@@ -171,33 +171,33 @@ func linuxProcessConfigurationSetTerminalIO(
 
 // MARK: Signal
 
-func parseSignal(name: RustStr) -> CzOutcome {
+func parseSignal(name: RustStr) -> CzResult {
   let name = name.toString()
 
-  return CzOutcome { try Signal(name).rawValue }
+  return CzResult { try Signal(name).rawValue }
 }
 
-func parseSignalFrom(name: RustStr, names: RustVec<RustString>, values: RustVec<Int32>) -> CzOutcome {
+func parseSignalFrom(name: RustStr, names: RustVec<RustString>, values: RustVec<Int32>) -> CzResult {
   let name = name.toString()
   let map = Dictionary(zip(strings(names), values.map { $0 }), uniquingKeysWith: { _, last in last })
 
-  return CzOutcome { try Signal(name, from: map).rawValue }
+  return CzResult { try Signal(name, from: map).rawValue }
 }
 
-func linuxSignals() -> CzOutcome {
-  CzOutcome { Signal.linux }
+func linuxSignals() -> CzResult {
+  CzResult { Signal.linux }
 }
 
-func platformSignals() -> CzOutcome {
-  CzOutcome { Signal.platform }
+func platformSignals() -> CzResult {
+  CzResult { Signal.platform }
 }
 
-func signalPlatformName(signal: Int32) -> CzOutcome {
-  CzOutcome { absent(Signal.platformName(signal)) }
+func signalPlatformName(signal: Int32) -> CzResult {
+  CzResult { absent(Signal.platformName(signal)) }
 }
 
-func signalLinuxSignal(signal: Int32) -> CzOutcome {
-  CzOutcome { absent(Signal(rawValue: signal).linuxSignal()?.rawValue) }
+func signalLinuxSignal(signal: Int32) -> CzResult {
+  CzResult { absent(Signal(rawValue: signal).linuxSignal()?.rawValue) }
 }
 
 // MARK: For unit tests
@@ -206,8 +206,8 @@ func linuxRLimitKindDescriptions() -> RustVec<RustString> {
   rustStrings(rlimitKinds.map(\.0.description))
 }
 
-func linuxCapabilitiesPresets() -> CzOutcome {
-  CzOutcome {
+func linuxCapabilitiesPresets() -> CzResult {
+  CzResult {
     [
       Containerization.LinuxCapabilities.allCapabilities.toOCI(),
       Containerization.LinuxCapabilities.defaultOCICapabilities.toOCI(),
@@ -247,7 +247,7 @@ func systemPlatformRawValues() -> RustVec<RustString> {
   rustStrings(SystemPlatform.OS.allCases.map(\.rawValue) + SystemPlatform.Architecture.allCases.map(\.rawValue))
 }
 
-extension CzOutcome {
+extension CzResult {
   func commandLineKernelArgs() -> RustVec<RustString> {
     rustStrings((taken() as Kernel.CommandLine).kernelArgs)
   }

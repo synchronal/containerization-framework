@@ -141,7 +141,7 @@ impl VmnetNetwork {
     let subnet = options.subnet;
     let (has_prefix_v6, prefix_v6) = containerization_extras::address::CIDRv6::crossing(options.prefix_v6.as_ref());
 
-    let outcome = platform::outcome(
+    let result = platform::get(
       ffi::cz_vmnet_network_new(
         options.mode.into(),
         subnet.map(|subnet| subnet.address.value),
@@ -154,7 +154,7 @@ impl VmnetNetwork {
     )?;
 
     Ok(Self {
-      handle: outcome.vmnet_network(),
+      handle: result.vmnet_network(),
     })
   }
 
@@ -180,35 +180,35 @@ impl VmnetNetwork {
 
   /// `VmnetNetwork.createInterface(_:)`.
   pub fn create_interface(&mut self, id: &str) -> Result<Option<Interface>, Error> {
-    platform::outcome(
+    platform::get(
       self.handle.create_interface(id),
       format!("create an interface for {id}"),
     )
-    .map(|outcome| outcome.optional_vmnet_interface())
+    .map(|result| result.optional_vmnet_interface())
   }
 
   /// `VmnetNetwork.createInterface(_:mtu:)`. Rust has no overloading, and the
   /// suffix tells it apart from [`Self::create_interface`].
   pub fn create_interface_with_mtu(&mut self, id: &str, mtu: u32) -> Result<Option<Interface>, Error> {
-    platform::outcome(
+    platform::get(
       self.handle.create_interface_with_mtu(id, mtu),
       format!("create an interface for {id}"),
     )
-    .map(|outcome| outcome.optional_vmnet_interface())
+    .map(|result| result.optional_vmnet_interface())
   }
 
   /// `VmnetNetwork.createInterfaceWithoutGateway(_:)`.
   pub fn create_interface_without_gateway(&mut self, id: &str) -> Result<Option<Interface>, Error> {
-    platform::outcome(
+    platform::get(
       self.handle.create_interface_without_gateway(id),
       format!("create an interface for {id}"),
     )
-    .map(|outcome| outcome.optional_vmnet_interface())
+    .map(|result| result.optional_vmnet_interface())
   }
 
   /// `VmnetNetwork.releaseInterface(_:)`.
   pub fn release_interface(&mut self, id: &str) -> Result<(), Error> {
-    platform::outcome(
+    platform::get(
       self.handle.release_interface(id),
       format!("release the interface for {id}"),
     )

@@ -51,7 +51,7 @@ impl VsockListener {
 
   /// `VsockListener.finish()`. Calling it again does nothing, as in Swift.
   pub fn finish(&self) -> Result<(), Error> {
-    platform::outcome(
+    platform::get(
       self.handle.finish(),
       format!("stop listening on vsock port {}", self.port()),
     )
@@ -76,8 +76,8 @@ impl VsockListener {
         |completion| self.handle.next(completion),
         format!("accept a connection on vsock port {}", self.port()),
       )
-      .map(|outcome| {
-        outcome
+      .map(|result| {
+        result
           .optional_int32()
           // SAFETY: Swift's handle for a connection doesn't close its
           // descriptor, and forgets it once it crosses.

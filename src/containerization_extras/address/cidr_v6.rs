@@ -32,29 +32,29 @@ impl CIDRv6 {
 
   /// `CIDRv6(_ cidr: String)`.
   pub fn parse(cidr: &str) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_cidr_v6_parse(cidr),
       format!("parse {cidr:?} as an IPv6 CIDR block"),
     )
-    .map(|outcome| outcome.cidr_v6())
+    .map(|result| result.cidr_v6())
   }
 
   /// `CIDRv6(_ address:prefix:)`.
   pub fn new(address: &IPv6Address, prefix: Prefix) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_cidr_v6_new(address.clone(), prefix.length),
       "make an IPv6 CIDR block",
     )
-    .map(|outcome| outcome.cidr_v6())
+    .map(|result| result.cidr_v6())
   }
 
   /// `CIDRv6(lower:upper:)`.
   pub fn from_range(lower: &IPv6Address, upper: &IPv6Address) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_cidr_v6_from_range(lower.clone(), upper.clone()),
       "make an IPv6 CIDR block from a range",
     )
-    .map(|outcome| outcome.cidr_v6())
+    .map(|result| result.cidr_v6())
   }
 
   /// `CIDRv6.address`.
@@ -91,8 +91,8 @@ impl CIDRv6 {
     )
   }
 
-  fn address_of(&self, outcome: ffi::CzOutcome, action: &str) -> Result<IPv6Address, Error> {
-    platform::outcome(outcome, action).map(|outcome| outcome.ipv6_address())
+  fn address_of(&self, result: ffi::CzResult, action: &str) -> Result<IPv6Address, Error> {
+    platform::get(result, action).map(|result| result.ipv6_address())
   }
 
   /// `CIDRv6.contains(_:)`.

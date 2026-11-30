@@ -32,7 +32,7 @@ opaque_debug!(ArchiveWriterTransaction<'_>);
 impl ArchiveWriterTransaction<'_> {
   /// `ArchiveWriterTransaction.writeHeader(entry:)`.
   pub fn write_header(&self, entry: &WriteEntry) -> Result<(), Error> {
-    platform::outcome(
+    platform::get(
       self.handle.write_header(entry.handle.duplicate()),
       format!("write the header of {} to an archive", entry.path().unwrap_or_default()),
     )
@@ -41,11 +41,11 @@ impl ArchiveWriterTransaction<'_> {
 
   /// `ArchiveWriterTransaction.writeChunk(data:)`.
   pub fn write_chunk(&self, data: &[u8]) -> Result<(), Error> {
-    platform::outcome(self.handle.write_chunk(data.to_vec()), "write a chunk to an archive").map(drop)
+    platform::get(self.handle.write_chunk(data.to_vec()), "write a chunk to an archive").map(drop)
   }
 
   /// `ArchiveWriterTransaction.finish()`.
   pub fn finish(&self) -> Result<(), Error> {
-    platform::outcome(self.handle.finish(), "finish an archive entry").map(drop)
+    platform::get(self.handle.finish(), "finish an archive entry").map(drop)
   }
 }

@@ -3,8 +3,8 @@
 use crate::bridge::ffi;
 use crate::cloud_hypervisor::device;
 
-impl ffi::CzOutcome {
-  /// The `CloudHypervisor.DiskConfig` an outcome holds, read field by field.
+impl ffi::CzResult {
+  /// The `CloudHypervisor.DiskConfig` a result holds, read field by field.
   pub(crate) fn disk_config(&self) -> device::DiskConfig {
     device::DiskConfig {
       path: self.disk_config_path(),

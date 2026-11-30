@@ -1,7 +1,7 @@
 //! Stand-ins for `Model/SpecModel.swift` and `Model/Spec/`: the OCI runtime
 //! spec's types.
 
-use super::CzOutcome;
+use super::CzResult;
 use crate::containerization_oci;
 
 taken!(

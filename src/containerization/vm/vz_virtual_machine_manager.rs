@@ -40,7 +40,7 @@ impl VZVirtualMachineManager {
     initial_filesystem: &container::Mount,
     options: VZVirtualMachineManagerOptions,
   ) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_virtual_machine_manager_new(
         kernel.clone(),
         initial_filesystem.clone(),
@@ -49,8 +49,8 @@ impl VZVirtualMachineManager {
       ),
       "make a virtual machine manager",
     )
-    .map(|outcome| Self {
-      handle: outcome.virtual_machine_manager(),
+    .map(|result| Self {
+      handle: result.virtual_machine_manager(),
     })
   }
 
@@ -58,9 +58,9 @@ impl VZVirtualMachineManager {
   /// `StandardVMConfig`. Swift returns `any VirtualMachineInstance`, which on
   /// macOS is always a `VZVirtualMachineInstance`.
   pub fn create(&self, config: &VMConfiguration) -> Result<VZVirtualMachineInstance, Error> {
-    platform::outcome(self.handle.create(config.clone()), "create a virtual machine").map(|outcome| {
+    platform::get(self.handle.create(config.clone()), "create a virtual machine").map(|result| {
       VZVirtualMachineInstance {
-        handle: outcome.virtual_machine_instance(),
+        handle: result.virtual_machine_instance(),
       }
     })
   }

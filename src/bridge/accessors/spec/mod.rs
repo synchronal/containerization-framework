@@ -1,5 +1,5 @@
 //! The OCI runtime spec's types, both ways: Rust reads Swift's field by field
-//! from an outcome, and Swift reads Rust's through these getters.
+//! from a result, and Swift reads Rust's through these getters.
 //!
 //! A small type that only one other holds, like `Box` in `Process` or
 //! `LinuxSeccompArg` in `LinuxSyscall`, is read through its holder's getters.
@@ -16,8 +16,8 @@ use crate::bridge::accessors::present;
 use crate::bridge::ffi;
 use crate::containerization_oci::runtime;
 
-impl ffi::CzOutcome {
-  /// The `Spec` an outcome holds, read field by field.
+impl ffi::CzResult {
+  /// The `Spec` a result holds, read field by field.
   pub(crate) fn spec(&self) -> runtime::Spec {
     runtime::Spec {
       version: self.spec_version(),

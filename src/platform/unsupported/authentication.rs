@@ -1,7 +1,7 @@
 //! Stand-ins for `Authentication.swift`: `Authentication` and
 //! `KeychainHelper`.
 
-use super::CzOutcome;
+use super::CzResult;
 use super::CzTask;
 use crate::containerization_os;
 use crate::task::Completion;

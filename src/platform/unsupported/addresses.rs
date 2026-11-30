@@ -1,6 +1,6 @@
 //! Stand-ins for `Addresses.swift`: what the address types compute.
 
-use super::CzOutcome;
+use super::CzResult;
 use crate::containerization_extras::address;
 
 failing!(

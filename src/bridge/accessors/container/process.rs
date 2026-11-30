@@ -253,7 +253,7 @@ mod tests {
     };
 
     assert_eq!(
-      ffi::cz_linux_capabilities_presets().list(ffi::CzOutcome::oci_linux_capabilities),
+      ffi::cz_linux_capabilities_presets().list(ffi::CzResult::oci_linux_capabilities),
       [
         oci(process::LinuxCapabilities::all_capabilities()),
         oci(process::LinuxCapabilities::default_oci_capabilities()),

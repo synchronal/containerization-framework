@@ -63,16 +63,16 @@ impl Default for Process {
 impl Process {
   /// `Process(from:)`, which takes an `ImageConfig`.
   pub fn from_image_config(config: &image::ImageConfig) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_process_from_image_config(config.clone()),
       "make a process from an image config",
     )
-    .map(|outcome| outcome.process())
+    .map(|result| result.process())
   }
 
   /// `Process.description`, with the values of `env` redacted.
   pub fn description(&self) -> Result<String, Error> {
-    platform::outcome(ffi::cz_process_description(self.clone()), "describe a process").map(|outcome| outcome.text())
+    platform::get(ffi::cz_process_description(self.clone()), "describe a process").map(|result| result.text())
   }
 }
 
@@ -176,7 +176,7 @@ impl Hook {
 
   /// `Hook.description`, with the values of `env` redacted.
   pub fn description(&self) -> Result<String, Error> {
-    platform::outcome(ffi::cz_hook_description(self.clone()), "describe a hook").map(|outcome| outcome.text())
+    platform::get(ffi::cz_hook_description(self.clone()), "describe a hook").map(|result| result.text())
   }
 }
 
@@ -644,13 +644,13 @@ impl LinuxSeccomp {
   /// `LinuxSeccomp.decode(from:)`, which reads the JSON of an OCI runtime
   /// spec's `linux.seccomp` and rejects Docker's profile format.
   pub fn decode(data: &[u8]) -> Result<Self, Error> {
-    platform::outcome(ffi::cz_linux_seccomp_decode(data.to_vec()), "decode a seccomp profile")
-      .map(|outcome| outcome.seccomp())
+    platform::get(ffi::cz_linux_seccomp_decode(data.to_vec()), "decode a seccomp profile")
+      .map(|result| result.seccomp())
   }
 
   /// `LinuxSeccomp.defaultProfile(capabilities:arch:)`.
   pub fn default_profile(capabilities: Option<&LinuxCapabilities>, arch: Arch) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_linux_seccomp_default_profile(
         capabilities.is_some(),
         capabilities.cloned().unwrap_or_default(),
@@ -658,7 +658,7 @@ impl LinuxSeccomp {
       ),
       "make the default seccomp profile",
     )
-    .map(|outcome| outcome.seccomp())
+    .map(|result| result.seccomp())
   }
 }
 
@@ -700,8 +700,8 @@ impl Arch {
   /// `Arch.current`: the architecture Swift was built for, or `None` if
   /// `Arch` has no case for it.
   pub fn current() -> Result<Option<Self>, Error> {
-    platform::outcome(ffi::cz_arch_current(), "read the current seccomp architecture").map(|outcome| {
-      outcome
+    platform::get(ffi::cz_arch_current(), "read the current seccomp architecture").map(|result| {
+      result
         .optional_text()
         .map(|raw_value| Self::from_swift(&raw_value))
     })
@@ -710,8 +710,8 @@ impl Arch {
   /// `Arch.currentVerified()`, which fails when `current` is `None` or isn't
   /// the architecture that is running.
   pub fn current_verified() -> Result<Self, Error> {
-    platform::outcome(ffi::cz_arch_current_verified(), "read the current seccomp architecture")
-      .map(|outcome| Self::from_swift(&outcome.text()))
+    platform::get(ffi::cz_arch_current_verified(), "read the current seccomp architecture")
+      .map(|result| Self::from_swift(&result.text()))
   }
 }
 

@@ -90,8 +90,8 @@ impl VZVirtualMachineInstance {
   /// guest's agent, connected on [`Vminitd::PORT`].
   pub async fn dial_agent(&self) -> Result<Vminitd, Error> {
     platform::awaiting(|completion| self.handle.dial_agent(completion), "dial the guest agent")
-      .map(|outcome| Vminitd {
-        handle: outcome.vminitd(),
+      .map(|result| Vminitd {
+        handle: result.vminitd(),
       })
       .await
   }
@@ -108,8 +108,8 @@ impl VZVirtualMachineInstance {
 
   /// `VZVirtualMachineInstance.listen(_:)`.
   pub fn listen(&self, port: u32) -> Result<VsockListener, Error> {
-    platform::outcome(self.handle.listen(port), format!("listen on vsock port {port}"))
-      .map(|outcome| VsockListener::holding(outcome.vsock_listener()))
+    platform::get(self.handle.listen(port), format!("listen on vsock port {port}"))
+      .map(|result| VsockListener::holding(result.vsock_listener()))
   }
 
   /// `VZVirtualMachineInstance.hotplug(_:id:)`. It fails unless the instance
@@ -119,7 +119,7 @@ impl VZVirtualMachineInstance {
       |completion| self.handle.hotplug(block, id, completion),
       format!("hotplug a block for {id}"),
     )
-    .map(|outcome| outcome.attached_filesystem())
+    .map(|result| result.attached_filesystem())
     .await
   }
 
@@ -131,7 +131,7 @@ impl VZVirtualMachineInstance {
     rootfs: AttachedFilesystem,
     additional_mounts: Vec<container::Mount>,
   ) -> Result<(), Error> {
-    platform::outcome(
+    platform::get(
       self.handle.register_mounts(id, rootfs, additional_mounts),
       format!("register {id}'s mounts"),
     )

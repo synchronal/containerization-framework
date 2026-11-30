@@ -82,7 +82,7 @@ impl LinuxProcess {
       |completion| self.handle.wait(timeout_in_seconds, completion),
       format!("wait for {}", self.id()),
     )
-    .and_then(|outcome| ExitStatus::from_outcome(&outcome))
+    .and_then(|result| ExitStatus::from_result(&result))
     .await
   }
 

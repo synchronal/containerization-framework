@@ -170,18 +170,18 @@ unsafe impl Send for Formatter {}
 impl Formatter {
   /// `EXT4.Formatter(_:blockSize:minDiskSize:journal:)`.
   pub fn new(device_path: &Path, options: FormatterOptions) -> Result<Self, error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_ext4_formatter_new(platform::path(device_path)?, options),
       format!("format {}", device_path.display()),
     )
-    .map(|outcome| Self {
-      handle: outcome.ext4_formatter(),
+    .map(|result| Self {
+      handle: result.ext4_formatter(),
     })
   }
 
   /// `EXT4.Formatter.link(link:target:)`.
   pub fn link(&self, link: &Path, target: &Path) -> Result<(), error::Error> {
-    platform::outcome(
+    platform::get(
       self
         .handle
         .link(platform::path(link)?, platform::path(target)?),
@@ -193,7 +193,7 @@ impl Formatter {
   /// `EXT4.Formatter.unlink(path:directoryWhiteout:)`. Swift's
   /// `directoryWhiteout` defaults to `false`.
   pub fn unlink(&self, path: &Path, directory_whiteout: bool) -> Result<(), error::Error> {
-    platform::outcome(
+    platform::get(
       self
         .handle
         .unlink(platform::path(path)?, directory_whiteout),
@@ -210,7 +210,7 @@ impl Formatter {
       .map(platform::xattrs)
       .unwrap_or_default();
 
-    platform::outcome(
+    platform::get(
       self.handle.create(
         platform::path(path)?,
         options
@@ -241,7 +241,7 @@ impl Formatter {
 
   /// `EXT4.Formatter.close()`.
   pub fn close(&self) -> Result<(), error::Error> {
-    platform::outcome(self.handle.close(), "close a filesystem").map(drop)
+    platform::get(self.handle.close(), "close a filesystem").map(drop)
   }
 
   /// `EXT4.Formatter.unpack(source:format:compression:progress:)`.
@@ -306,10 +306,10 @@ impl Formatter {
     filter: containerization_archive::Filter,
     file: &Path,
   ) -> Result<(i64, isize), error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_ext4_formatter_scan_archive_headers(format.raw_value(), filter.raw_value(), platform::path(file)?),
       format!("scan the archive {}", file.display()),
     )
-    .map(|outcome| (outcome.scanned_size(), outcome.scanned_items()))
+    .map(|result| (result.scanned_size(), result.scanned_items()))
   }
 }

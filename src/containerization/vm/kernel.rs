@@ -89,10 +89,10 @@ impl CommandLine {
   }
 
   /// Takes the command line Swift changed.
-  fn edit(&mut self, outcome: ffi::CzOutcome, action: &str) -> Result<(), Error> {
-    let outcome = platform::outcome(outcome, action)?;
-    self.kernel_args = outcome.command_line_kernel_args();
-    self.init_args = outcome.command_line_init_args();
+  fn edit(&mut self, result: ffi::CzResult, action: &str) -> Result<(), Error> {
+    let result = platform::get(result, action)?;
+    self.kernel_args = result.command_line_kernel_args();
+    self.init_args = result.command_line_init_args();
 
     Ok(())
   }

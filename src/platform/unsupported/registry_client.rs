@@ -1,7 +1,7 @@
 //! Stand-ins for `RegistryClient.swift`.
 
 use super::CzAuthentication;
-use super::CzOutcome;
+use super::CzResult;
 use super::CzTask;
 use crate::containerization_oci;
 use crate::platform;

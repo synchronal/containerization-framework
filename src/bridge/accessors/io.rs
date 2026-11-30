@@ -5,12 +5,12 @@ use crate::bridge::ffi;
 use crate::containerization_io::read_stream;
 use std::path::PathBuf;
 
-impl ffi::CzOutcome {
-  /// The `ReadStream.Error` an outcome holds.
+impl ffi::CzResult {
+  /// The `ReadStream.Error` a result holds.
   pub(crate) fn read_stream_error(&self) -> read_stream::Error {
-    match self.read_stream_error_case() {
-      ffi::ReadStreamErrorCase::FailedToCreateStream => read_stream::Error::FailedToCreateStream,
-      ffi::ReadStreamErrorCase::NoSuchFileOrDirectory => {
+    match self.read_stream_error_kind() {
+      ffi::ReadStreamErrorKind::FailedToCreateStream => read_stream::Error::FailedToCreateStream,
+      ffi::ReadStreamErrorKind::NoSuchFileOrDirectory => {
         read_stream::Error::NoSuchFileOrDirectory(PathBuf::from(self.read_stream_error_path()))
       }
     }

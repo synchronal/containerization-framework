@@ -47,10 +47,10 @@ opaque_debug!(WriteEntry<'_>);
 impl WriteEntry<'static> {
   /// `WriteEntry()`.
   pub fn new() -> Result<Self, Error> {
-    let outcome = platform::outcome(ffi::cz_write_entry_new(), "make an archive entry")?;
+    let result = platform::get(ffi::cz_write_entry_new(), "make an archive entry")?;
 
     Ok(Self {
-      handle: outcome.write_entry(),
+      handle: result.write_entry(),
       archive: PhantomData,
     })
   }
@@ -238,13 +238,13 @@ impl<'a> WriteEntry<'a> {
 
   /// `WriteEntry.xattrs`, the entry's extended attributes.
   pub fn xattrs(&self) -> BTreeMap<String, Vec<u8>> {
-    let outcome = self.handle.xattrs();
+    let result = self.handle.xattrs();
 
-    outcome
+    result
       .data_map_keys()
       .into_iter()
       .map(|name| {
-        let value = outcome.data_map_value(&name);
+        let value = result.data_map_value(&name);
         (name, value)
       })
       .collect()

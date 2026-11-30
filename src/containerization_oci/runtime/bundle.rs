@@ -38,9 +38,9 @@ impl Bundle {
     )
   }
 
-  fn at(outcome: ffi::CzOutcome, action: String) -> Result<Self, Error> {
-    platform::outcome(outcome, action).map(|outcome| Self {
-      path: PathBuf::from(outcome.text()),
+  fn at(result: ffi::CzResult, action: String) -> Result<Self, Error> {
+    platform::get(result, action).map(|result| Self {
+      path: PathBuf::from(result.text()),
     })
   }
 
@@ -51,25 +51,25 @@ impl Bundle {
 
   /// `Bundle.configPath`.
   pub fn config_path(&self) -> Result<PathBuf, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_bundle_config_path(platform::path(&self.path)?),
       "find a bundle's config",
     )
-    .map(|outcome| PathBuf::from(outcome.text()))
+    .map(|result| PathBuf::from(result.text()))
   }
 
   /// `Bundle.rootfsPath`.
   pub fn rootfs_path(&self) -> Result<PathBuf, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_bundle_rootfs_path(platform::path(&self.path)?),
       "find a bundle's rootfs",
     )
-    .map(|outcome| PathBuf::from(outcome.text()))
+    .map(|result| PathBuf::from(result.text()))
   }
 
   /// `Bundle.delete()`.
   pub fn delete(&self) -> Result<(), Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_bundle_delete(platform::path(&self.path)?),
       format!("delete the bundle at {}", self.path.display()),
     )
@@ -78,10 +78,10 @@ impl Bundle {
 
   /// `Bundle.loadConfig()`.
   pub fn load_config(&self) -> Result<Spec, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_bundle_load_config(platform::path(&self.path)?),
       format!("load the config of the bundle at {}", self.path.display()),
     )
-    .map(|outcome| outcome.spec())
+    .map(|result| result.spec())
   }
 }

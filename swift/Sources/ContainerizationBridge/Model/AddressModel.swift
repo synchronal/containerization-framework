@@ -92,26 +92,26 @@ extension DefaultRoute {
 
 // MARK: Swift to Rust
 
-extension CzOutcome {
+extension CzResult {
   /// Whether the address held, alone or in a CIDR block, is IPv6.
   func isIPv6() -> Bool {
-    heldAddress() is IPv6Address
+    address() is IPv6Address
   }
 
   func ipv4Value() -> UInt32 {
-    (cast(heldAddress()) as IPv4Address).value
+    (cast(address()) as IPv4Address).value
   }
 
   func ipv6High() -> UInt64 {
-    UInt64((cast(heldAddress()) as IPv6Address).value >> 64)
+    UInt64((cast(address()) as IPv6Address).value >> 64)
   }
 
   func ipv6Low() -> UInt64 {
-    UInt64(truncatingIfNeeded: (cast(heldAddress()) as IPv6Address).value)
+    UInt64(truncatingIfNeeded: (cast(address()) as IPv6Address).value)
   }
 
   func ipv6Zone() -> String? {
-    (cast(heldAddress()) as IPv6Address).zone
+    (cast(address()) as IPv6Address).zone
   }
 
   func prefixLength() -> UInt8 {
@@ -129,7 +129,7 @@ extension CzOutcome {
 
   /// The `IPv4Address` or `IPv6Address` held, alone or in an `IPAddress`, a
   /// CIDR block or a `CIDR`.
-  private func heldAddress() -> Any? {
+  private func address() -> Any? {
     switch value {
     case let cidr as CIDRv4: cidr.address
     case let cidr as CIDRv6: cidr.address

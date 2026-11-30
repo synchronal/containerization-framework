@@ -5,7 +5,7 @@
 
 import CloudHypervisor
 
-extension CzOutcome {
+extension CzResult {
   func diskConfigPath() -> String {
     (taken() as CloudHypervisor.DiskConfig).path
   }

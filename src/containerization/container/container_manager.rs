@@ -163,7 +163,7 @@ impl ContainerManager {
       },
       format!("make a container manager booting {initfs_reference}"),
     )
-    .map(Self::from_outcome)
+    .map(Self::from_result)
     .await
   }
 
@@ -214,7 +214,7 @@ impl ContainerManager {
       },
       format!("make a container manager booting {initfs_reference}"),
     )
-    .map(Self::from_outcome)
+    .map(Self::from_result)
     .await
   }
 
@@ -231,13 +231,13 @@ impl ContainerManager {
     )
   }
 
-  fn made(outcome: ffi::CzOutcome, action: impl Into<String>) -> Result<Self, Error> {
-    platform::outcome(outcome, action).map(Self::from_outcome)
+  fn made(result: ffi::CzResult, action: impl Into<String>) -> Result<Self, Error> {
+    platform::get(result, action).map(Self::from_result)
   }
 
-  fn from_outcome(outcome: ffi::CzOutcome) -> Self {
+  fn from_result(result: ffi::CzResult) -> Self {
     Self {
-      handle: outcome.container_manager(),
+      handle: result.container_manager(),
     }
   }
 
@@ -250,10 +250,10 @@ impl ContainerManager {
 
   /// `ContainerManager.snapshots`.
   pub fn snapshots(&self) -> Option<image::SnapshotManager> {
-    let outcome = self.handle.snapshots();
+    let result = self.handle.snapshots();
 
-    outcome.is_some().then(|| image::SnapshotManager {
-      handle: outcome.snapshot_manager(),
+    result.is_some().then(|| image::SnapshotManager {
+      handle: result.snapshot_manager(),
     })
   }
 
@@ -287,8 +287,8 @@ impl ContainerManager {
         format!("create {id} from {reference}"),
       )
     })
-    .map(|outcome| LinuxContainer {
-      handle: outcome.linux_container(),
+    .map(|result| LinuxContainer {
+      handle: result.linux_container(),
     })
     .borrowing()
     .await
@@ -349,8 +349,8 @@ impl ContainerManager {
         format!("create {id}"),
       )
     })
-    .map(|outcome| LinuxContainer {
-      handle: outcome.linux_container(),
+    .map(|result| LinuxContainer {
+      handle: result.linux_container(),
     })
     .borrowing()
     .await
@@ -389,8 +389,8 @@ impl ContainerManager {
       },
       format!("create {id}"),
     )
-    .map(|outcome| LinuxContainer {
-      handle: outcome.linux_container(),
+    .map(|result| LinuxContainer {
+      handle: result.linux_container(),
     })
     .borrowing()
     .await
@@ -398,12 +398,12 @@ impl ContainerManager {
 
   /// `ContainerManager.releaseNetwork(_:)`.
   pub fn release_network(&mut self, id: &str) -> Result<(), Error> {
-    platform::outcome(self.handle.release_network(id), format!("release {id}'s network")).map(drop)
+    platform::get(self.handle.release_network(id), format!("release {id}'s network")).map(drop)
   }
 
   /// `ContainerManager.delete(_:)`.
   pub fn delete(&mut self, id: &str) -> Result<(), Error> {
-    platform::outcome(self.handle.delete(id), format!("delete {id}")).map(drop)
+    platform::get(self.handle.delete(id), format!("delete {id}")).map(drop)
   }
 }
 

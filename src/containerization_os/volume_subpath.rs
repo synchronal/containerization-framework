@@ -61,22 +61,22 @@ pub fn to_mount_option(subpath: &str) -> String {
 /// non-recursive bind mount, since only a bind has a source to resolve the
 /// subpath beneath.
 pub fn is_subpath_mount(options: &[&str]) -> Result<bool, crate::error::Error> {
-  platform::outcome(
+  platform::get(
     ffi::cz_volume_subpath_is_subpath_mount(strings(options)),
     "check the mount options for a subpath",
   )
-  .map(|outcome| outcome.boolean())
+  .map(|result| result.boolean())
 }
 
 /// `VolumeSubpath.extract(from:)`: the subpath `options` carry, and the
 /// other options in order. It fails with [`Error::Missing`] when there is no
 /// subpath, and with [`Error::Invalid`] when there is more than one.
 pub fn extract(options: &[&str]) -> Result<(String, Vec<String>), crate::error::Error> {
-  platform::outcome(
+  platform::get(
     ffi::cz_volume_subpath_extract(strings(options)),
     "take the subpath from the mount options",
   )
-  .map(|outcome| outcome.volume_subpath_extracted())
+  .map(|result| result.volume_subpath_extracted())
 }
 
 #[cfg(test)]

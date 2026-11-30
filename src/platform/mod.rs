@@ -85,7 +85,7 @@ impl Progress {
 
   /// One batch of events, as a kind and a value each.
   #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-  pub(crate) fn call(&self, kinds: Vec<ffi::ProgressKind>, values: Vec<i64>) {
+  pub(crate) fn call(&self, kinds: Vec<ffi::ProgressEventKind>, values: Vec<i64>) {
     let Some(handler) = &self.handler else {
       return;
     };
@@ -103,7 +103,7 @@ impl Progress {
 }
 
 /// The call that `call` starts when it hands Swift `handler`. A panic in the
-/// handler is resumed before the call's outcome is read.
+/// handler is resumed before the call's result is read.
 pub(crate) fn progressing<'a, T: 'a>(
   handler: Option<containerization_extras::ProgressHandler>,
   call: impl FnOnce(Progress) -> task::Call<'a, T>,
@@ -166,10 +166,10 @@ pub(crate) type ConfigurePodContainer = Configure<container::linux_pod::Containe
 pub(crate) fn awaiting(
   call: impl FnOnce(task::Completion) -> ffi::CzTask,
   action: impl Into<String>,
-) -> task::Call<'static, ffi::CzOutcome> {
+) -> task::Call<'static, ffi::CzResult> {
   let action = action.into();
 
-  task::Call::start(call, move |returned| outcome(returned, action))
+  task::Call::start(call, move |returned| get(returned, action))
 }
 
 /// Starts a throwing async Swift call that hands over a descriptor, as
@@ -185,21 +185,21 @@ pub(crate) fn awaiting_fd(
 
 /// Starts the throwing async Swift call that `call` makes, handing it
 /// `configure` as its closure. It fails with what the call threw as a failure
-/// of `action`, as `Thrown::outcome` reads it. Swift may hold the closure
+/// of `action`, as `Thrown::get` reads it. Swift may hold the closure
 /// after Rust drops the call, until its own task ends, so the closure is
 /// `'static`.
 pub(crate) fn configured<T>(
   configure: impl FnOnce(&mut T) -> Result<(), Error> + Send + 'static,
   call: impl FnOnce(Configure<T>, task::Completion) -> ffi::CzTask,
   action: impl Into<String>,
-) -> task::Call<'static, ffi::CzOutcome> {
+) -> task::Call<'static, ffi::CzResult> {
   let configure = Configure::new(configure);
   let thrown = configure.thrown.clone();
   let action = action.into();
 
   task::Call::start(
     |completion| call(configure, completion),
-    move |returned| thrown.outcome(returned, action),
+    move |returned| thrown.get(returned, action),
   )
 }
 
@@ -229,12 +229,12 @@ impl Ingest {
 
 /// Starts the throwing async Swift call that `call` makes, handing it `body`
 /// as `LocalContentStore.ingest(_:)`'s body. It fails with what the call threw
-/// as a failure of `action`, as `Thrown::outcome` reads it.
+/// as a failure of `action`, as `Thrown::get` reads it.
 pub(crate) fn ingesting(
   body: impl FnOnce(&Path) -> Result<(), Error> + Send + 'static,
   call: impl FnOnce(Ingest, task::Completion) -> ffi::CzTask,
   action: impl Into<String>,
-) -> task::Call<'static, ffi::CzOutcome> {
+) -> task::Call<'static, ffi::CzResult> {
   let body = Ingest {
     body: Mutex::new(Some(Box::new(body))),
     thrown: Thrown::default(),
@@ -244,47 +244,47 @@ pub(crate) fn ingesting(
 
   task::Call::start(
     |completion| call(body, completion),
-    move |returned| thrown.outcome(returned, action),
+    move |returned| thrown.get(returned, action),
   )
 }
 
 /// What a throwing Swift call returned, when `call` hands it `body` as its
 /// `(FileDescriptor) throws -> Void` closure, or what it threw as a failure of
-/// `action`, as `Thrown::outcome` reads it.
+/// `action`, as `Thrown::get` reads it.
 pub(crate) fn with_descriptor(
   body: impl FnOnce(BorrowedFd<'_>) -> Result<(), Error> + 'static,
-  call: impl FnOnce(WithDescriptor) -> ffi::CzOutcome,
+  call: impl FnOnce(WithDescriptor) -> ffi::CzResult,
   action: impl Into<String>,
-) -> Result<ffi::CzOutcome, Error> {
+) -> Result<ffi::CzResult, Error> {
   let body = WithDescriptor::new(body);
   let thrown = body.thrown.clone();
   let returned = call(body);
 
-  thrown.outcome(returned, action)
+  thrown.get(returned, action)
 }
 
 /// What a throwing Swift call returned, when `call` hands it `body` as
 /// `FileDescriptorOps.enumerate(_:_:)`'s body, or what it threw as a failure
-/// of `action`, as `Thrown::outcome` reads it.
+/// of `action`, as `Thrown::get` reads it.
 pub(crate) fn enumerating(
   body: impl FnMut(&Path, file_descriptor_ops::EntryType, BorrowedFd<'_>) -> Result<(), Error> + 'static,
-  call: impl FnOnce(Enumerate) -> ffi::CzOutcome,
+  call: impl FnOnce(Enumerate) -> ffi::CzResult,
   action: impl Into<String>,
-) -> Result<ffi::CzOutcome, Error> {
+) -> Result<ffi::CzResult, Error> {
   let body = Enumerate::new(body);
   let thrown = body.thrown.clone();
   let returned = call(body);
 
-  thrown.outcome(returned, action)
+  thrown.get(returned, action)
 }
 
 /// The descriptor that a Swift call handed over, or what it threw as a
 /// failure of `action`. Every bridge call whose descriptor reaches here gives
 /// it up as it crosses, so the caller is its only owner.
-pub(crate) fn owned_fd(outcome: ffi::CzOutcome, action: impl Into<String>) -> Result<OwnedFd, Error> {
+pub(crate) fn owned_fd(result: ffi::CzResult, action: impl Into<String>) -> Result<OwnedFd, Error> {
   // SAFETY: Swift opened the descriptor for the caller, or its `FileHandle`
   // doesn't close it and forgets it once it crosses, so nothing else holds it.
-  self::outcome(outcome, action).map(|outcome| unsafe { OwnedFd::from_raw_fd(outcome.int32()) })
+  get(result, action).map(|result| unsafe { OwnedFd::from_raw_fd(result.int32()) })
 }
 
 /// Runs `call` with a closure that keeps the value Swift hands it, and
@@ -305,12 +305,12 @@ pub(crate) fn filled<T: Default + Send + 'static, R>(call: impl FnOnce(Configure
 /// The process configuration that the throwing Swift call in `call` filled
 /// and handed back, or what that call threw as a failure of `action`.
 pub(crate) fn filled_process(
-  call: impl FnOnce(ConfigureProcess) -> ffi::CzOutcome,
+  call: impl FnOnce(ConfigureProcess) -> ffi::CzResult,
   action: impl Into<String>,
 ) -> Result<process::LinuxProcessConfiguration, Error> {
   let (returned, process) = filled(call);
 
-  outcome(returned, action)?;
+  get(returned, action)?;
   Ok(process.expect("Swift hands back the configuration it fills"))
 }
 
@@ -338,7 +338,7 @@ impl Thrown {
   /// What the throwing Swift call returned, or what it threw as a failure of
   /// `action`. If the closure threw, its own error is returned, as Swift
   /// rethrows it. If it panicked, the panic is resumed here.
-  pub(crate) fn outcome(&self, returned: ffi::CzOutcome, action: impl Into<String>) -> Result<ffi::CzOutcome, Error> {
+  pub(crate) fn get(&self, returned: ffi::CzResult, action: impl Into<String>) -> Result<ffi::CzResult, Error> {
     self.panic.resume();
     if let Some(error) = self
       .error
@@ -349,7 +349,7 @@ impl Thrown {
       return Err(error);
     }
 
-    outcome(returned, action)
+    get(returned, action)
   }
 }
 
@@ -425,16 +425,16 @@ impl Enumerate {
 
 /// What a throwing Swift call returned, or what it threw as a failure of
 /// `action`.
-pub(crate) fn outcome(outcome: ffi::CzOutcome, action: impl Into<String>) -> Result<ffi::CzOutcome, Error> {
-  match outcome.error() {
-    Some(message) => Err(error(&outcome, action, message)),
-    None => Ok(outcome),
+pub(crate) fn get(result: ffi::CzResult, action: impl Into<String>) -> Result<ffi::CzResult, Error> {
+  match result.error() {
+    Some(message) => Err(error(&result, action, message)),
+    None => Ok(result),
   }
 }
 
 #[cfg(target_os = "macos")]
-fn error(outcome: &ffi::CzOutcome, action: impl Into<String>, message: String) -> Error {
-  let thrown = outcome.thrown();
+fn error(result: &ffi::CzResult, action: impl Into<String>, message: String) -> Error {
+  let thrown = result.thrown();
   if thrown.is_some() {
     Error::Swift {
       action: action.into(),
@@ -447,7 +447,7 @@ fn error(outcome: &ffi::CzOutcome, action: impl Into<String>, message: String) -
 
 /// Elsewhere the bridge only ever fails, and nothing was attempted.
 #[cfg(not(target_os = "macos"))]
-fn error(_outcome: &ffi::CzOutcome, action: impl Into<String>, message: String) -> Error {
+fn error(_result: &ffi::CzResult, action: impl Into<String>, message: String) -> Error {
   Error::unavailable(action, message)
 }
 

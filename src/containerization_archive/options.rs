@@ -31,10 +31,10 @@ raw_values!(
 impl XattrFormat {
   /// `Options.XattrFormat.description`, such as `SCHILY`.
   pub fn description(self) -> Result<String, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_xattr_format_description(self.raw_value()),
       "describe an extended attribute format",
     )
-    .map(|outcome| outcome.text())
+    .map(|result| result.text())
   }
 }

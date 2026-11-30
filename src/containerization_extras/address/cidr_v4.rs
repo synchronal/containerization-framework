@@ -16,29 +16,29 @@ pub struct CIDRv4 {
 impl CIDRv4 {
   /// `CIDRv4(_ cidr: String)`.
   pub fn parse(cidr: &str) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_cidr_v4_parse(cidr),
       format!("parse {cidr:?} as an IPv4 CIDR block"),
     )
-    .map(|outcome| outcome.cidr_v4())
+    .map(|result| result.cidr_v4())
   }
 
   /// `CIDRv4(_ address:prefix:)`.
   pub fn new(address: IPv4Address, prefix: Prefix) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_cidr_v4_new(address.value, prefix.length),
       "make an IPv4 CIDR block",
     )
-    .map(|outcome| outcome.cidr_v4())
+    .map(|result| result.cidr_v4())
   }
 
   /// `CIDRv4(lower:upper:)`.
   pub fn from_range(lower: IPv4Address, upper: IPv4Address) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_cidr_v4_from_range(lower.value, upper.value),
       "make an IPv4 CIDR block from a range",
     )
-    .map(|outcome| outcome.cidr_v4())
+    .map(|result| result.cidr_v4())
   }
 
   /// `CIDRv4.address`.
@@ -75,8 +75,8 @@ impl CIDRv4 {
     )
   }
 
-  fn address_of(&self, outcome: ffi::CzOutcome, action: &str) -> Result<IPv4Address, Error> {
-    platform::outcome(outcome, action).map(|outcome| outcome.ipv4_address())
+  fn address_of(&self, result: ffi::CzResult, action: &str) -> Result<IPv4Address, Error> {
+    platform::get(result, action).map(|result| result.ipv4_address())
   }
 
   /// `CIDRv4.contains(_:)`.

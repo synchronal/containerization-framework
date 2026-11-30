@@ -1,7 +1,7 @@
 //! Stand-ins for `Model/AddressModel.swift`: the address types, read field by
 //! field.
 
-use super::CzOutcome;
+use super::CzResult;
 use crate::containerization_extras::address;
 
 taken!(

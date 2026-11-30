@@ -24,7 +24,7 @@ impl RuntimeSpecVersion {
 
   /// `RuntimeSpecVersion.current`.
   pub fn current() -> Result<Self, Error> {
-    platform::outcome(ffi::cz_runtime_spec_version_current(), "read the runtime spec version")
-      .map(|outcome| outcome.runtime_spec_version())
+    platform::get(ffi::cz_runtime_spec_version_current(), "read the runtime spec version")
+      .map(|result| result.runtime_spec_version())
   }
 }

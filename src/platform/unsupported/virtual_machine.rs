@@ -1,7 +1,7 @@
 //! Stand-ins for `VirtualMachine.swift`: `VZVirtualMachineManager`,
 //! `VZVirtualMachineInstance` and `VsockListener`.
 
-use super::CzOutcome;
+use super::CzResult;
 use super::CzTask;
 use super::InstanceState;
 use super::VirtiofsLayoutKind;
@@ -24,21 +24,21 @@ failing_tasks!(cz_install_rosetta());
 
 uninhabited!(CzVirtualMachineManager {
   fn duplicate() -> CzVirtualMachineManager;
-  fn create(vm::VMConfiguration) -> CzOutcome;
+  fn create(vm::VMConfiguration) -> CzResult;
 });
 
 uninhabited!(CzVirtualMachineInstance {
   fn state() -> InstanceState;
-  fn mounts() -> CzOutcome;
+  fn mounts() -> CzResult;
   fn virtiofs_layout() -> VirtiofsLayoutKind;
   fn start(Completion) -> CzTask;
   fn stop(Completion) -> CzTask;
   fn pause(Completion) -> CzTask;
   fn resume(Completion) -> CzTask;
   fn dial(u32, Completion) -> CzTask;
-  fn listen(u32) -> CzOutcome;
+  fn listen(u32) -> CzResult;
   fn hotplug(container::Mount, &str, Completion) -> CzTask;
-  fn register_mounts(&str, vm::AttachedFilesystem, Vec<container::Mount>) -> CzOutcome;
+  fn register_mounts(&str, vm::AttachedFilesystem, Vec<container::Mount>) -> CzResult;
   fn release_hotplug(&str, Completion) -> CzTask;
   fn hotplug_virtio_fs(Vec<container::Mount>, &str, Completion) -> CzTask;
   fn release_virtio_fs(&str, Completion) -> CzTask;
@@ -47,5 +47,5 @@ uninhabited!(CzVirtualMachineInstance {
 uninhabited!(CzVsockListener {
   fn port() -> u32;
   fn next(Completion) -> CzTask;
-  fn finish() -> CzOutcome;
+  fn finish() -> CzResult;
 });

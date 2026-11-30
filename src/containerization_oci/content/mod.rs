@@ -48,12 +48,12 @@ impl Content {
 
   /// `LocalContent(path:)`, which reads the file at `path` without a store.
   pub fn open(path: &Path) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_local_content_open(platform::path(path)?),
       format!("open {} as content", path.display()),
     )
-    .map(|outcome| Self {
-      handle: outcome.content(),
+    .map(|result| Self {
+      handle: result.content(),
     })
   }
 
@@ -64,26 +64,26 @@ impl Content {
 
   /// `Content.digest()`, as its `digestString`: `sha256:<hex>`.
   pub fn digest(&self) -> Result<String, Error> {
-    platform::outcome(self.handle.digest(), format!("digest {}", self.path().display())).map(|outcome| outcome.text())
+    platform::get(self.handle.digest(), format!("digest {}", self.path().display())).map(|result| result.text())
   }
 
   /// `Content.size()`.
   pub fn size(&self) -> Result<u64, Error> {
-    platform::outcome(self.handle.size(), format!("size {}", self.path().display())).map(|outcome| outcome.number())
+    platform::get(self.handle.size(), format!("size {}", self.path().display())).map(|result| result.number())
   }
 
   /// `Content.data()`.
   pub fn data(&self) -> Result<Vec<u8>, Error> {
-    platform::outcome(self.handle.data(), format!("read {}", self.path().display())).map(|outcome| outcome.bytes())
+    platform::get(self.handle.data(), format!("read {}", self.path().display())).map(|result| result.bytes())
   }
 
   /// `Content.data(offset:length:)`.
   pub fn data_range(&self, offset: u64, length: usize) -> Result<Option<Vec<u8>>, Error> {
-    let outcome = platform::outcome(
+    let result = platform::get(
       self.handle.data_range(offset, length),
       format!("read {}", self.path().display()),
     )?;
 
-    Ok(outcome.has_bytes().then(|| outcome.bytes()))
+    Ok(result.has_bytes().then(|| result.bytes()))
   }
 }

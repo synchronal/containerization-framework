@@ -51,11 +51,11 @@ impl Kind {
   /// `LinuxRLimit.Kind(_:)`, which parses a kind's OCI name, such as
   /// `RLIMIT_NOFILE`.
   pub fn parse(string: &str) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_linux_rlimit_kind_parse(string),
       format!("parse the resource limit kind {string}"),
     )
-    .map(|outcome| Self::from_description(&outcome.text()))
+    .map(|result| Self::from_description(&result.text()))
   }
 
   /// Returns the case Swift described. It panics if Swift has a case Rust
@@ -95,7 +95,7 @@ impl LinuxRLimit {
 
   /// `LinuxRLimit.toOCI()`.
   pub fn to_oci(&self) -> Result<containerization_oci::runtime::POSIXRlimit, Error> {
-    platform::outcome(ffi::cz_linux_rlimit_to_oci(*self), "convert a resource limit to OCI's")
-      .map(|outcome| outcome.posix_rlimit())
+    platform::get(ffi::cz_linux_rlimit_to_oci(*self), "convert a resource limit to OCI's")
+      .map(|result| result.posix_rlimit())
   }
 }

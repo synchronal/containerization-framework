@@ -6,16 +6,16 @@
 
 import ContainerizationOS
 
-func volumeSubpathIsSubpathMount(options: RustVec<RustString>) -> CzOutcome {
+func volumeSubpathIsSubpathMount(options: RustVec<RustString>) -> CzResult {
   let options = strings(options)
 
-  return CzOutcome { try VolumeSubpath.isSubpathMount(options: options) }
+  return CzResult { try VolumeSubpath.isSubpathMount(options: options) }
 }
 
-func volumeSubpathExtract(options: RustVec<RustString>) -> CzOutcome {
+func volumeSubpathExtract(options: RustVec<RustString>) -> CzResult {
   let options = strings(options)
 
-  return CzOutcome { try VolumeSubpath.extract(from: options) }
+  return CzResult { try VolumeSubpath.extract(from: options) }
 }
 
 /// For a unit test: `VolumeSubpath.toMountOption(_:)`.
@@ -23,7 +23,7 @@ func volumeSubpathToMountOption(subpath: RustStr) -> String {
   VolumeSubpath.toMountOption(subpath.toString())
 }
 
-extension CzOutcome {
+extension CzResult {
   // A held `extract(from:)` result, field by field.
 
   func volumeSubpathExtractedSubpath() -> String {
@@ -34,9 +34,9 @@ extension CzOutcome {
     rustStrings((taken() as (subpath: String, options: [String])).options)
   }
 
-  // A held `VolumeSubpath.Error`: its case, and what the case carries.
+  // A `VolumeSubpath.Error`: its case, and what the case carries.
 
-  func heldVolumeSubpathErrorKind() -> VolumeSubpathErrorKind {
+  func volumeSubpathErrorKind() -> VolumeSubpathErrorKind {
     switch taken() as VolumeSubpath.Error {
     case .invalid: .Invalid
     case .missing: .Missing
@@ -46,7 +46,7 @@ extension CzOutcome {
   }
 
   /// An `invalid` or `resolve` error's subpath.
-  func heldVolumeSubpathErrorSubpath() -> String {
+  func volumeSubpathErrorSubpath() -> String {
     switch taken() as VolumeSubpath.Error {
     case .invalid(let subpath, _), .resolve(let subpath, _): subpath
     default: preconditionFailure("Rust asks for the subpath only of an invalid or unresolved subpath")
@@ -54,7 +54,7 @@ extension CzOutcome {
   }
 
   /// An `invalid` error's reason.
-  func heldVolumeSubpathErrorReason() -> String {
+  func volumeSubpathErrorReason() -> String {
     guard case .invalid(_, let reason) = taken() as VolumeSubpath.Error else {
       preconditionFailure("Rust asks for the reason only of an invalid subpath")
     }
@@ -62,7 +62,7 @@ extension CzOutcome {
   }
 
   /// A `missing` error's options.
-  func heldVolumeSubpathErrorOptions() -> RustVec<RustString> {
+  func volumeSubpathErrorOptions() -> RustVec<RustString> {
     guard case .missing(let options) = taken() as VolumeSubpath.Error else {
       preconditionFailure("Rust asks for the options only of a missing subpath")
     }
@@ -70,7 +70,7 @@ extension CzOutcome {
   }
 
   /// A `resolve` error's `errno`.
-  func heldVolumeSubpathErrorNumber() -> Int32 {
+  func volumeSubpathErrorNumber() -> Int32 {
     guard case .resolve(_, let number) = taken() as VolumeSubpath.Error else {
       preconditionFailure("Rust asks for the number only of an unresolved subpath")
     }

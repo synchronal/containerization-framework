@@ -25,31 +25,31 @@ func capabilitySetDescriptions() -> RustVec<RustString> {
     [ContainerizationOS.CapabilitySet.bounding, .effective, .inheritable, .permitted, .ambient].map(\.description))
 }
 
-func parseCapabilityName(rawValue: RustStr) -> CzOutcome {
+func parseCapabilityName(rawValue: RustStr) -> CzResult {
   let rawValue = rawValue.toString()
 
-  return CzOutcome { try CapabilityName(rawValue: rawValue).description }
+  return CzResult { try CapabilityName(rawValue: rawValue).description }
 }
 
-func parseCapabilitySet(rawValue: RustStr) -> CzOutcome {
+func parseCapabilitySet(rawValue: RustStr) -> CzResult {
   let rawValue = rawValue.toString()
 
   // Qualified: the bridge has a `CapabilitySet` of its own.
-  return CzOutcome { try ContainerizationOS.CapabilitySet(rawValue: rawValue).description }
+  return CzResult { try ContainerizationOS.CapabilitySet(rawValue: rawValue).description }
 }
 
-func newTerminal(descriptor: Int32, setInitState: Bool) -> CzOutcome {
-  CzOutcome { CzTerminal(try Terminal(descriptor: descriptor, setInitState: setInitState)) }
+func newTerminal(descriptor: Int32, setInitState: Bool) -> CzResult {
+  CzResult { CzTerminal(try Terminal(descriptor: descriptor, setInitState: setInitState)) }
 }
 
-func currentTerminal() -> CzOutcome {
-  CzOutcome { CzTerminal(try Terminal.current) }
+func currentTerminal() -> CzResult {
+  CzResult { CzTerminal(try Terminal.current) }
 }
 
-func createTerminal(hasInitialSize: Bool, width: UInt16, height: UInt16) -> CzOutcome {
+func createTerminal(hasInitialSize: Bool, width: UInt16, height: UInt16) -> CzResult {
   let initialSize = hasInitialSize ? Terminal.Size(width: width, height: height) : nil
 
-  return CzOutcome { try Terminal.create(initialSize: initialSize) }
+  return CzResult { try Terminal.create(initialSize: initialSize) }
 }
 
 /// A `Terminal`.
@@ -69,46 +69,46 @@ final class CzTerminal: Sendable {
     terminal.handle.fileDescriptor
   }
 
-  func write(data: RustVec<UInt8>) -> CzOutcome {
+  func write(data: RustVec<UInt8>) -> CzResult {
     let data = Data(data)
 
-    return CzOutcome { try terminal.write(data) }
+    return CzResult { try terminal.write(data) }
   }
 
-  func size() -> CzOutcome {
-    CzOutcome { try terminal.size }
+  func size() -> CzResult {
+    CzResult { try terminal.size }
   }
 
-  func resizeFrom(pty: CzTerminal) -> CzOutcome {
-    CzOutcome { try terminal.resize(from: pty.terminal) }
+  func resizeFrom(pty: CzTerminal) -> CzResult {
+    CzResult { try terminal.resize(from: pty.terminal) }
   }
 
-  func resizeSize(width: UInt16, height: UInt16) -> CzOutcome {
-    CzOutcome { try terminal.resize(size: Terminal.Size(width: width, height: height)) }
+  func resizeSize(width: UInt16, height: UInt16) -> CzResult {
+    CzResult { try terminal.resize(size: Terminal.Size(width: width, height: height)) }
   }
 
-  func resize(width: UInt16, height: UInt16) -> CzOutcome {
-    CzOutcome { try terminal.resize(width: width, height: height) }
+  func resize(width: UInt16, height: UInt16) -> CzResult {
+    CzResult { try terminal.resize(width: width, height: height) }
   }
 
-  func setraw() -> CzOutcome {
-    CzOutcome { try terminal.setraw() }
+  func setraw() -> CzResult {
+    CzResult { try terminal.setraw() }
   }
 
-  func enableEcho() -> CzOutcome {
-    CzOutcome { try terminal.enableEcho() }
+  func enableEcho() -> CzResult {
+    CzResult { try terminal.enableEcho() }
   }
 
-  func disableEcho() -> CzOutcome {
-    CzOutcome { try terminal.disableEcho() }
+  func disableEcho() -> CzResult {
+    CzResult { try terminal.disableEcho() }
   }
 
-  func close() -> CzOutcome {
-    CzOutcome { try terminal.close() }
+  func close() -> CzResult {
+    CzResult { try terminal.close() }
   }
 
-  func reset() -> CzOutcome {
-    CzOutcome { try terminal.reset() }
+  func reset() -> CzResult {
+    CzResult { try terminal.reset() }
   }
 
   func tryReset() {
@@ -122,14 +122,14 @@ func keychainQuerySave(
   hostname: RustStr,
   username: RustStr,
   password: RustStr
-) -> CzOutcome {
+) -> CzResult {
   let securityDomain = securityDomain.toString()
   let accessGroup = accessGroup?.toString()
   let hostname = hostname.toString()
   let username = username.toString()
   let password = password.toString()
 
-  return CzOutcome {
+  return CzResult {
     try KeychainQuery().save(
       securityDomain: securityDomain,
       accessGroup: accessGroup,
@@ -140,65 +140,65 @@ func keychainQuerySave(
   }
 }
 
-func keychainQueryDelete(securityDomain: RustStr, accessGroup: RustString?, hostname: RustStr) -> CzOutcome {
+func keychainQueryDelete(securityDomain: RustStr, accessGroup: RustString?, hostname: RustStr) -> CzResult {
   let securityDomain = securityDomain.toString()
   let accessGroup = accessGroup?.toString()
   let hostname = hostname.toString()
 
-  return CzOutcome {
+  return CzResult {
     try KeychainQuery().delete(securityDomain: securityDomain, accessGroup: accessGroup, hostname: hostname)
   }
 }
 
-func keychainQueryGet(securityDomain: RustStr, accessGroup: RustString?, hostname: RustStr) -> CzOutcome {
+func keychainQueryGet(securityDomain: RustStr, accessGroup: RustString?, hostname: RustStr) -> CzResult {
   let securityDomain = securityDomain.toString()
   let accessGroup = accessGroup?.toString()
   let hostname = hostname.toString()
 
-  return CzOutcome {
+  return CzResult {
     absent(try KeychainQuery().get(securityDomain: securityDomain, accessGroup: accessGroup, hostname: hostname))
   }
 }
 
-func keychainQueryList(securityDomain: RustStr, accessGroup: RustString?) -> CzOutcome {
+func keychainQueryList(securityDomain: RustStr, accessGroup: RustString?) -> CzResult {
   let securityDomain = securityDomain.toString()
   let accessGroup = accessGroup?.toString()
 
-  return CzOutcome { try KeychainQuery().list(securityDomain: securityDomain, accessGroup: accessGroup) }
+  return CzResult { try KeychainQuery().list(securityDomain: securityDomain, accessGroup: accessGroup) }
 }
 
-func keychainQueryExists(securityDomain: RustStr, accessGroup: RustString?, hostname: RustStr) -> CzOutcome {
+func keychainQueryExists(securityDomain: RustStr, accessGroup: RustString?, hostname: RustStr) -> CzResult {
   let securityDomain = securityDomain.toString()
   let accessGroup = accessGroup?.toString()
   let hostname = hostname.toString()
 
-  return CzOutcome {
+  return CzResult {
     try KeychainQuery().exists(securityDomain: securityDomain, accessGroup: accessGroup, hostname: hostname)
   }
 }
 
-func sysctlByName(name: RustStr) -> CzOutcome {
+func sysctlByName(name: RustStr) -> CzResult {
   let name = name.toString()
 
-  return CzOutcome { try Sysctl.byName(name) }
+  return CzResult { try Sysctl.byName(name) }
 }
 
-func procNetSnmp(snmp: RustStr, netstat: RustString?, snmp6: RustString?) -> CzOutcome {
+func procNetSnmp(snmp: RustStr, netstat: RustString?, snmp6: RustString?) -> CzResult {
   let snmp = snmp.toString()
   let netstat = netstat?.toString()
   let snmp6 = snmp6?.toString()
 
-  return CzOutcome { ProcNetSnmp(snmp: snmp, netstat: netstat, snmp6: snmp6) }
+  return CzResult { ProcNetSnmp(snmp: snmp, netstat: netstat, snmp6: snmp6) }
 }
 
-func readProcNetSnmp(pid: Int32?) -> CzOutcome {
-  CzOutcome { try ProcNetSnmp.read(pid: pid) }
+func readProcNetSnmp(pid: Int32?) -> CzResult {
+  CzResult { try ProcNetSnmp.read(pid: pid) }
 }
 
-func fileInfoAt(path: RustStr) -> CzOutcome {
+func fileInfoAt(path: RustStr) -> CzResult {
   let path = path.toString()
 
-  return CzOutcome { CzFileInfo(try File.info(path)) }
+  return CzResult { CzFileInfo(try File.info(path)) }
 }
 
 /// A `FileInfo`.
@@ -225,7 +225,7 @@ final class CzFileInfo: Sendable {
   func isChar() -> Bool { info.isChar }
 }
 
-extension CzOutcome {
+extension CzResult {
   func terminal() -> CzTerminal { taken() }
   func fileInfo() -> CzFileInfo { taken() }
 
@@ -265,10 +265,10 @@ extension CzOutcome {
 
   /// The held `ProcNetSnmp`'s `tcp`, `udp`, `icmp`, `ip`, `udp6`, `icmp6` and
   /// `ip6` counters. The last three may be `Absent`.
-  func procNetSnmpCounters() -> CzOutcome {
+  func procNetSnmpCounters() -> CzResult {
     let snmp: ProcNetSnmp = taken()
 
-    return CzOutcome.holding([
+    return CzResult.holding([
       snmp.tcp, snmp.udp, snmp.icmp, snmp.ip, absent(snmp.udp6), absent(snmp.icmp6), absent(snmp.ip6),
     ])
   }
@@ -282,14 +282,14 @@ extension CzOutcome {
 
   /// The held `ProcNetSnmp.Counters`' `UInt64?` fields, in Swift's order,
   /// each a `UInt64` or `Absent`.
-  func procNetSnmpCountersOptionalNumbers() -> CzOutcome {
+  func procNetSnmpCountersOptionalNumbers() -> CzResult {
     let counters: ProcNetSnmp.Counters = taken()
     let numbers = [
       counters.receivedBytes, counters.transmittedBytes, counters.receivedDrops, counters.transmittedDrops,
       counters.receivedErrors, counters.transmittedErrors,
     ]
 
-    return CzOutcome.holding(numbers.map { absent($0) })
+    return CzResult.holding(numbers.map { absent($0) })
   }
 
   /// A `Stat`'s unsigned fields, in Swift's order.
@@ -325,10 +325,10 @@ func binfmtEntryAmd64() -> RustVec<RustString> {
   return rustStrings([entry.name, entry.type, entry.offset, entry.magic, entry.mask, entry.flags])
 }
 
-extension CzOutcome {
+extension CzResult {
   // A `KeychainQuery.Error`: its case, and a list of what the case carries.
 
-  func keychainQueryErrorCase() -> KeychainQueryErrorCase {
+  func keychainQueryErrorKind() -> KeychainQueryErrorKind {
     switch taken() as KeychainQuery.Error {
     case .unhandledError: .UnhandledError
     case .unexpectedDataFetched: .UnexpectedDataFetched
@@ -337,7 +337,7 @@ extension CzOutcome {
     }
   }
 
-  func keychainQueryErrorPayload() -> CzOutcome {
+  func keychainQueryErrorPayload() -> CzResult {
     switch taken() as KeychainQuery.Error {
     case .unhandledError(let status): .holding([status] as [Any])
     case .keyNotPresent(let key): .holding([key] as [Any])
@@ -353,7 +353,7 @@ extension CzOutcome {
 
   // A `CapabilityParsingError`: its case, and the value it carries.
 
-  func capabilityParsingErrorCase() -> CapabilityParsingErrorCase {
+  func capabilityParsingErrorKind() -> CapabilityParsingErrorKind {
     switch taken() as CapabilityParsingError {
     case .invalidCapabilitySet: .InvalidCapabilitySet
     case .invalidCapabilityName: .InvalidCapabilityName
@@ -374,7 +374,7 @@ extension CzOutcome {
 
   // A `SocketError`: its case, and a list of what the case carries.
 
-  func socketErrorCase() -> SocketErrorCase {
+  func socketErrorKind() -> SocketErrorKind {
     switch taken() as SocketError {
     case .closed: .Closed
     case .acceptStreamExists: .AcceptStreamExists
@@ -385,7 +385,7 @@ extension CzOutcome {
     }
   }
 
-  func socketErrorPayload() -> CzOutcome {
+  func socketErrorPayload() -> CzResult {
     switch taken() as SocketError {
     case .invalidOperationOnSocket(let operation): .holding([operation] as [Any])
     case .withErrno(let message, let errno): .holding([message, errno] as [Any])

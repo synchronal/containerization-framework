@@ -1,6 +1,6 @@
 //! Stand-ins for `Model/ImageModel.swift`: platforms and the OCI image types.
 
-use super::CzOutcome;
+use super::CzResult;
 use crate::containerization_oci;
 
 taken!(

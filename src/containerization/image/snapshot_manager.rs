@@ -52,12 +52,12 @@ impl SnapshotManager {
   /// directory if it is missing. Swift's `capacityInBytes`, the least
   /// capacity of each new snapshot's sparse filesystem, defaults to 512 GiB.
   pub fn new(path: &Path, capacity_in_bytes: u64) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_snapshot_manager_new(platform::path(path)?, capacity_in_bytes),
       format!("make a snapshot manager in {}", path.display()),
     )
-    .map(|outcome| Self {
-      handle: outcome.snapshot_manager(),
+    .map(|result| Self {
+      handle: result.snapshot_manager(),
     })
   }
 
@@ -81,7 +81,7 @@ impl SnapshotManager {
         format!("unpack a snapshot of {}", image.reference()),
       )
     })
-    .map(|outcome| PathBuf::from(outcome.text()))
+    .map(|result| PathBuf::from(result.text()))
     .await
   }
 
@@ -102,7 +102,7 @@ impl SnapshotManager {
       },
       format!("find the snapshot of {}", image.reference()),
     )
-    .map(|outcome| outcome.is_some().then(|| PathBuf::from(outcome.text())))
+    .map(|result| result.is_some().then(|| PathBuf::from(result.text())))
     .await
   }
 
@@ -119,8 +119,8 @@ impl SnapshotManager {
       |completion| ffi::cz_snapshot_manager_key(image.handle.duplicate(), has_platform, platform, completion),
       format!("key the snapshot of {}", image.reference()),
     )
-    .map(|outcome| containerization_oci::content::ParsedDigest {
-      encoded: outcome.parsed_digest_encoded(),
+    .map(|result| containerization_oci::content::ParsedDigest {
+      encoded: result.parsed_digest_encoded(),
     })
     .await
   }
@@ -146,7 +146,7 @@ impl SnapshotManager {
       },
       format!("clone the snapshot of {} to {}", image.reference(), to.display()),
     )
-    .map(|outcome| outcome.mount())
+    .map(|result| result.mount())
     .await
   }
 
@@ -160,7 +160,7 @@ impl SnapshotManager {
     }
 
     platform::awaiting(|completion| self.handle.delete(images, completion), "delete snapshots")
-      .map(|outcome| (outcome.strings(), outcome.number()))
+      .map(|result| (result.strings(), result.number()))
       .await
   }
 }

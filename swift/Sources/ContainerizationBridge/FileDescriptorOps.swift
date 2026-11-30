@@ -9,16 +9,16 @@
 import ContainerizationOS
 import SystemPackage
 
-func fdOpsEntryType(fd: Int32, name: RustStr) -> CzOutcome {
-  CzOutcome { absent(try FileDescriptorOps.entryType(FileDescriptor(rawValue: fd), try component(name))) }
+func fdOpsEntryType(fd: Int32, name: RustStr) -> CzResult {
+  CzResult { absent(try FileDescriptorOps.entryType(FileDescriptor(rawValue: fd), try component(name))) }
 }
 
-func fdOpsOpenDirectory(fd: Int32, name: RustStr) -> CzOutcome {
-  CzOutcome { try FileDescriptorOps.openDirectory(FileDescriptor(rawValue: fd), try component(name)).rawValue }
+func fdOpsOpenDirectory(fd: Int32, name: RustStr) -> CzResult {
+  CzResult { try FileDescriptorOps.openDirectory(FileDescriptor(rawValue: fd), try component(name)).rawValue }
 }
 
-func fdOpsMakeDirectory(fd: Int32, name: RustStr, hasPermissions: Bool, permissions: UInt16) -> CzOutcome {
-  CzOutcome {
+func fdOpsMakeDirectory(fd: Int32, name: RustStr, hasPermissions: Bool, permissions: UInt16) -> CzResult {
+  CzResult {
     try FileDescriptorOps.makeDirectory(
       FileDescriptor(rawValue: fd),
       try component(name),
@@ -27,22 +27,22 @@ func fdOpsMakeDirectory(fd: Int32, name: RustStr, hasPermissions: Bool, permissi
   }
 }
 
-func fdOpsUnlink(fd: Int32, name: RustStr) -> CzOutcome {
-  CzOutcome { try FileDescriptorOps.unlink(FileDescriptor(rawValue: fd), try component(name)) }
+func fdOpsUnlink(fd: Int32, name: RustStr) -> CzResult {
+  CzResult { try FileDescriptorOps.unlink(FileDescriptor(rawValue: fd), try component(name)) }
 }
 
-func fdOpsStatusOf(fd: Int32) -> CzOutcome {
-  CzOutcome { try FileDescriptorOps.status(of: FileDescriptor(rawValue: fd)) }
+func fdOpsStatusOf(fd: Int32) -> CzResult {
+  CzResult { try FileDescriptorOps.status(of: FileDescriptor(rawValue: fd)) }
 }
 
-func fdOpsStatus(fd: Int32, name: RustStr) -> CzOutcome {
-  CzOutcome { absent(try FileDescriptorOps.status(FileDescriptor(rawValue: fd), try component(name))) }
+func fdOpsStatus(fd: Int32, name: RustStr) -> CzResult {
+  CzResult { absent(try FileDescriptorOps.status(FileDescriptor(rawValue: fd), try component(name))) }
 }
 
-func fdOpsStatusRelativePath(fd: Int32, relativePath: RustStr, symlinks: FdOpsSymlinkPolicy) -> CzOutcome {
+func fdOpsStatusRelativePath(fd: Int32, relativePath: RustStr, symlinks: FdOpsSymlinkPolicy) -> CzResult {
   let relativePath = FilePath(relativePath.toString())
 
-  return CzOutcome {
+  return CzResult {
     absent(
       try FileDescriptorOps.status(
         FileDescriptor(rawValue: fd),
@@ -53,14 +53,14 @@ func fdOpsStatusRelativePath(fd: Int32, relativePath: RustStr, symlinks: FdOpsSy
   }
 }
 
-func fdOpsOpenFile(fd: Int32, name: RustStr) -> CzOutcome {
-  CzOutcome { try FileDescriptorOps.openFile(FileDescriptor(rawValue: fd), try component(name)).rawValue }
+func fdOpsOpenFile(fd: Int32, name: RustStr) -> CzResult {
+  CzResult { try FileDescriptorOps.openFile(FileDescriptor(rawValue: fd), try component(name)).rawValue }
 }
 
-func fdOpsOpenFileRelativePath(fd: Int32, relativePath: RustStr, symlinks: FdOpsSymlinkPolicy) -> CzOutcome {
+func fdOpsOpenFileRelativePath(fd: Int32, relativePath: RustStr, symlinks: FdOpsSymlinkPolicy) -> CzResult {
   let relativePath = FilePath(relativePath.toString())
 
-  return CzOutcome {
+  return CzResult {
     try FileDescriptorOps.openFile(
       FileDescriptor(rawValue: fd),
       relativePath: relativePath,
@@ -69,8 +69,8 @@ func fdOpsOpenFileRelativePath(fd: Int32, relativePath: RustStr, symlinks: FdOps
   }
 }
 
-func fdOpsCreateFile(fd: Int32, name: RustStr, hasPermissions: Bool, permissions: UInt16) -> CzOutcome {
-  CzOutcome {
+func fdOpsCreateFile(fd: Int32, name: RustStr, hasPermissions: Bool, permissions: UInt16) -> CzResult {
+  CzResult {
     try FileDescriptorOps.createFile(
       FileDescriptor(rawValue: fd),
       try component(name),
@@ -79,25 +79,25 @@ func fdOpsCreateFile(fd: Int32, name: RustStr, hasPermissions: Bool, permissions
   }
 }
 
-func fdOpsMakeSymlink(fd: Int32, name: RustStr, target: RustStr) -> CzOutcome {
+func fdOpsMakeSymlink(fd: Int32, name: RustStr, target: RustStr) -> CzResult {
   let target = target.toString()
 
-  return CzOutcome {
+  return CzResult {
     try FileDescriptorOps.makeSymlink(FileDescriptor(rawValue: fd), try component(name), target: target)
   }
 }
 
-func fdOpsReadSymlink(fd: Int32, name: RustStr) -> CzOutcome {
-  CzOutcome { try FileDescriptorOps.readSymlink(FileDescriptor(rawValue: fd), try component(name)) }
+func fdOpsReadSymlink(fd: Int32, name: RustStr) -> CzResult {
+  CzResult { try FileDescriptorOps.readSymlink(FileDescriptor(rawValue: fd), try component(name)) }
 }
 
-func fdOpsUnlinkRecursive(fd: Int32, filename: RustStr) -> CzOutcome {
-  CzOutcome { try FileDescriptorOps.unlinkRecursive(FileDescriptor(rawValue: fd), filename: try component(filename)) }
+func fdOpsUnlinkRecursive(fd: Int32, filename: RustStr) -> CzResult {
+  CzResult { try FileDescriptorOps.unlinkRecursive(FileDescriptor(rawValue: fd), filename: try component(filename)) }
 }
 
 /// `body` runs on this thread, once for each entry, and says whether it threw.
-func fdOpsEnumerate(fd: Int32, body: RustEnumerate) -> CzOutcome {
-  CzOutcome {
+func fdOpsEnumerate(fd: Int32, body: RustEnumerate) -> CzResult {
+  CzResult {
     try FileDescriptorOps.enumerate(FileDescriptor(rawValue: fd)) { path, type, parent in
       if body.call(path.string.intoRustString(), type.kind, parent.rawValue) {
         throw BridgeError.bodyFailed
@@ -106,8 +106,8 @@ func fdOpsEnumerate(fd: Int32, body: RustEnumerate) -> CzOutcome {
   }
 }
 
-func fdOpsGetCanonicalPath(fd: Int32) -> CzOutcome {
-  CzOutcome { try FileDescriptorOps.getCanonicalPath(FileDescriptor(rawValue: fd)).string }
+func fdOpsGetCanonicalPath(fd: Int32) -> CzResult {
+  CzResult { try FileDescriptorOps.getCanonicalPath(FileDescriptor(rawValue: fd)).string }
 }
 
 /// `completion` runs on this thread, at most once, and says whether it threw.
@@ -118,10 +118,10 @@ func fdOpsMkdir(
   permissions: UInt16,
   makeIntermediates: Bool,
   completion: RustWithDescriptor
-) -> CzOutcome {
+) -> CzResult {
   let relativePath = FilePath(relativePath.toString())
 
-  return CzOutcome {
+  return CzResult {
     try FileDescriptorOps.mkdir(
       FileDescriptor(rawValue: fd),
       relativePath,
@@ -174,44 +174,44 @@ extension FdOpsSymlinkPolicy {
   }
 }
 
-extension CzOutcome {
-  func heldEntryType() -> FdOpsEntryType {
+extension CzResult {
+  func entryType() -> FdOpsEntryType {
     (taken() as FileDescriptorOps.EntryType).kind
   }
 
   // A held `FileStatus`, field by field: Rust builds its own.
 
-  func heldStatusType() -> FdOpsEntryType {
+  func statusType() -> FdOpsEntryType {
     (taken() as FileDescriptorOps.FileStatus).type.kind
   }
 
-  func heldStatusPermissions() -> UInt16 {
+  func statusPermissions() -> UInt16 {
     (taken() as FileDescriptorOps.FileStatus).permissions.rawValue
   }
 
-  func heldStatusSize() -> Int64 {
+  func statusSize() -> Int64 {
     (taken() as FileDescriptorOps.FileStatus).size
   }
 
-  func heldStatusUserId() -> UInt32 {
+  func statusUserId() -> UInt32 {
     (taken() as FileDescriptorOps.FileStatus).userID
   }
 
-  func heldStatusGroupId() -> UInt32 {
+  func statusGroupId() -> UInt32 {
     (taken() as FileDescriptorOps.FileStatus).groupID
   }
 
-  func heldStatusModificationSeconds() -> Int64 {
+  func statusModificationSeconds() -> Int64 {
     (taken() as FileDescriptorOps.FileStatus).modificationSeconds
   }
 
-  func heldStatusModificationNanoseconds() -> Int64 {
+  func statusModificationNanoseconds() -> Int64 {
     Int64((taken() as FileDescriptorOps.FileStatus).modificationNanoseconds)
   }
 
-  // A held `FileDescriptorOps.Error`: its case, and what the case carries.
+  // A `FileDescriptorOps.Error`: its case, and what the case carries.
 
-  func heldFdOpsErrorKind() -> FdOpsErrorKind {
+  func fdOpsErrorKind() -> FdOpsErrorKind {
     switch taken() as FileDescriptorOps.Error {
     case .invalidRelativePath: .InvalidRelativePath
     case .invalidPathComponent: .InvalidPathComponent
@@ -224,7 +224,7 @@ extension CzOutcome {
   }
 
   /// A `conflict`'s entry type.
-  func heldFdOpsErrorEntryType() -> FdOpsEntryType {
+  func fdOpsErrorEntryType() -> FdOpsEntryType {
     guard case .conflict(let type) = taken() as FileDescriptorOps.Error else {
       preconditionFailure("Rust asks for the entry type only of a conflict")
     }
@@ -232,7 +232,7 @@ extension CzOutcome {
   }
 
   /// A `systemError`'s operation.
-  func heldFdOpsErrorOperation() -> String {
+  func fdOpsErrorOperation() -> String {
     guard case .systemError(let operation, _) = taken() as FileDescriptorOps.Error else {
       preconditionFailure("Rust asks for the operation only of a system error")
     }
@@ -240,7 +240,7 @@ extension CzOutcome {
   }
 
   /// A `systemError`'s `errno`.
-  func heldFdOpsErrorNumber() -> Int32 {
+  func fdOpsErrorNumber() -> Int32 {
     guard case .systemError(_, let number) = taken() as FileDescriptorOps.Error else {
       preconditionFailure("Rust asks for the number only of a system error")
     }

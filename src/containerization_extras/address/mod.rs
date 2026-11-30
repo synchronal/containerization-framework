@@ -29,13 +29,13 @@ use crate::platform::ffi;
 use std::cmp::Ordering;
 
 /// A Swift `Bool`.
-fn boolean(outcome: ffi::CzOutcome, action: &str) -> Result<bool, Error> {
-  platform::outcome(outcome, action).map(|outcome| outcome.boolean())
+fn boolean(result: ffi::CzResult, action: &str) -> Result<bool, Error> {
+  platform::get(result, action).map(|result| result.boolean())
 }
 
 /// A Swift `description`.
-fn description(outcome: ffi::CzOutcome, action: &str) -> Result<String, Error> {
-  platform::outcome(outcome, action).map(|outcome| outcome.text())
+fn description(result: ffi::CzResult, action: &str) -> Result<String, Error> {
+  platform::get(result, action).map(|result| result.text())
 }
 
 /// Swift's `<`, asked both ways, as Rust's partial order. It returns `None`

@@ -73,15 +73,15 @@ impl ReadStream {
     )
   }
 
-  fn opened(outcome: ffi::CzOutcome, action: impl Into<String>) -> Result<Self, error::Error> {
-    platform::outcome(outcome, action).map(|outcome| Self {
-      handle: outcome.read_stream(),
+  fn opened(result: ffi::CzResult, action: impl Into<String>) -> Result<Self, error::Error> {
+    platform::get(result, action).map(|result| Self {
+      handle: result.read_stream(),
     })
   }
 
   /// `ReadStream.reset()`.
   pub fn reset(&self) -> Result<(), error::Error> {
-    platform::outcome(self.handle.reset(), "reset a read stream").map(drop)
+    platform::get(self.handle.reset(), "reset a read stream").map(drop)
   }
 
   /// `ReadStream.dataStream`. Like Swift's, it reads the whole source when it
@@ -133,7 +133,7 @@ impl Stream for DataStream<'_> {
         |completion| handle.next(completion),
         "read the next chunk of a data stream",
       )
-      .map(|outcome| outcome.is_some().then(|| outcome.bytes()))
+      .map(|result| result.is_some().then(|| result.bytes()))
     });
     let chunk = std::task::ready!(Pin::new(next).poll(context));
 

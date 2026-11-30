@@ -10,7 +10,7 @@ use crate::containerization::process;
 use crate::containerization::vm;
 use crate::containerization_oci::runtime;
 
-impl From<&mount::RuntimeOptions> for ffi::RuntimeKind {
+impl From<&mount::RuntimeOptions> for ffi::RuntimeOptionsKind {
   fn from(options: &mount::RuntimeOptions) -> Self {
     match options {
       mount::RuntimeOptions::Virtioblk(_) => Self::Virtioblk,
@@ -24,28 +24,28 @@ impl From<&mount::RuntimeOptions> for ffi::RuntimeKind {
 /// The `RuntimeOptions` of a kind, carrying `options`. A `Shared` mount's
 /// subpath, if any, is its only option. Unlike the other direction this isn't
 /// a `From`, since the kind alone doesn't hold the options.
-fn runtime_options_of(kind: ffi::RuntimeKind, options: Vec<String>) -> mount::RuntimeOptions {
+fn runtime_options_of(kind: ffi::RuntimeOptionsKind, options: Vec<String>) -> mount::RuntimeOptions {
   match kind {
-    ffi::RuntimeKind::Virtioblk => mount::RuntimeOptions::Virtioblk(options),
-    ffi::RuntimeKind::Virtiofs => mount::RuntimeOptions::Virtiofs(options),
-    ffi::RuntimeKind::Shared => mount::RuntimeOptions::Shared(options.into_iter().next()),
-    ffi::RuntimeKind::Generic => mount::RuntimeOptions::Any(options),
+    ffi::RuntimeOptionsKind::Virtioblk => mount::RuntimeOptions::Virtioblk(options),
+    ffi::RuntimeOptionsKind::Virtiofs => mount::RuntimeOptions::Virtiofs(options),
+    ffi::RuntimeOptionsKind::Shared => mount::RuntimeOptions::Shared(options.into_iter().next()),
+    ffi::RuntimeOptionsKind::Generic => mount::RuntimeOptions::Any(options),
   }
 }
 
-impl ffi::CzOutcome {
-  /// The `Mount` an outcome holds, read field by field.
+impl ffi::CzResult {
+  /// The `Mount` a result holds, read field by field.
   pub(crate) fn mount(&self) -> container::Mount {
     container::Mount {
       r#type: self.mount_type(),
       source: self.mount_source(),
       destination: self.mount_destination(),
       options: self.mount_options(),
-      runtime_options: runtime_options_of(self.mount_runtime_kind(), self.mount_runtime_options()),
+      runtime_options: runtime_options_of(self.mount_runtime_options_kind(), self.mount_runtime_options()),
     }
   }
 
-  /// The `Mount?` an outcome holds.
+  /// The `Mount?` a result holds.
   pub(crate) fn optional_mount(&self) -> Option<container::Mount> {
     self.optional(Self::mount)
   }
@@ -59,7 +59,7 @@ impl container::Mount {
     list options: str => options_len, options_at;
   }
 
-  pub(crate) fn runtime_kind(&self) -> ffi::RuntimeKind {
+  pub(crate) fn runtime_options_kind(&self) -> ffi::RuntimeOptionsKind {
     (&self.runtime_options).into()
   }
 
@@ -161,7 +161,7 @@ impl linux_container::Configuration {
     source: String,
     destination: String,
     options: Vec<String>,
-    kind: ffi::RuntimeKind,
+    kind: ffi::RuntimeOptionsKind,
     runtime_options: Vec<String>,
   ) {
     self.mounts.push(container::Mount {
@@ -203,7 +203,7 @@ impl linux_container::Configuration {
 /// `profile` holds the `LinuxSeccomp` of a `Profile`, or `Absent`.
 pub(super) fn seccomp_profile(
   mode: ffi::SeccompMode,
-  profile: ffi::CzOutcome,
+  profile: ffi::CzResult,
 ) -> linux_container::configuration::SeccompProfile {
   match mode {
     ffi::SeccompMode::Unconfined => linux_container::configuration::SeccompProfile::Unconfined,
@@ -242,7 +242,7 @@ mod tests {
   #[test]
   fn copies_swifts_container_defaults() {
     assert_eq!(
-      ffi::cz_linux_container_default_mounts().list(|mounts| mounts.list(ffi::CzOutcome::mount)),
+      ffi::cz_linux_container_default_mounts().list(|mounts| mounts.list(ffi::CzResult::mount)),
       [
         container::LinuxContainer::default_mounts(),
         container::LinuxContainer::default_oci_mounts(),
@@ -302,7 +302,7 @@ mod tests {
   }
 
   #[test]
-  fn reads_an_enum_as_its_kind_and_what_it_carries() {
+  fn reads_an_enum_as_its_case_and_what_it_carries() {
     let profile = runtime::LinuxSeccomp::new(
       runtime::LinuxSeccompAction::ActErrno,
       None,
@@ -321,7 +321,10 @@ mod tests {
     assert_eq!(configuration.seccomp_profile(), &profile);
 
     let mount = container::Mount::block("ext4", "/images/data.ext4", "/data", &[], &[]);
-    assert!(matches!(mount.runtime_kind(), ffi::RuntimeKind::Virtioblk));
+    assert!(matches!(
+      mount.runtime_options_kind(),
+      ffi::RuntimeOptionsKind::Virtioblk
+    ));
     assert_eq!(mount.mount_type(), "ext4");
   }
 
@@ -334,7 +337,7 @@ mod tests {
       "/host".into(),
       "/guest".into(),
       vec!["ro".into()],
-      ffi::RuntimeKind::Shared,
+      ffi::RuntimeOptionsKind::Shared,
       Vec::new(),
     );
     configuration.set_hosts(None);
@@ -359,10 +362,10 @@ mod tests {
     assert_eq!(configuration.sockets, [socket]);
     assert_eq!(configuration.mounts_len(), 1, "Swift's mounts replace the defaults");
     assert!(matches!(
-      configuration.mounts_at(0).runtime_kind(),
-      ffi::RuntimeKind::Shared
+      configuration.mounts_at(0).runtime_options_kind(),
+      ffi::RuntimeOptionsKind::Shared
     ));
-    assert!(matches!(configuration.interface_kind_at(0), ffi::InterfaceKind::Nat));
+    assert!(matches!(configuration.interface_type_at(0), ffi::InterfaceType::Nat));
     let interface = configuration.nat_interface_at(0);
     assert_eq!(interface.ipv4_address_value(), 0xc0a8_4002);
     assert_eq!(interface.ipv4_prefix(), 24);

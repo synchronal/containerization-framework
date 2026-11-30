@@ -11,16 +11,16 @@ macro_rules! interface_getters {
       self.interfaces.len()
     }
 
-    pub(crate) fn interface_kind_at(&self, index: usize) -> $crate::bridge::ffi::InterfaceKind {
-      $crate::bridge::accessors::container::network::interface_kind(&self.interfaces[index])
+    pub(crate) fn interface_type_at(&self, index: usize) -> $crate::bridge::ffi::InterfaceType {
+      $crate::bridge::accessors::container::network::interface_type(&self.interfaces[index])
     }
 
-    /// Swift calls this only when [`Self::interface_kind_at`] is `Nat`.
+    /// Swift calls this only when [`Self::interface_type_at`] is `Nat`.
     pub(crate) fn nat_interface_at(&self, index: usize) -> &$crate::containerization::network::NATInterface {
       $crate::bridge::accessors::container::network::nat_interface(&self.interfaces[index])
     }
 
-    /// Swift calls this only when [`Self::interface_kind_at`] is `Vmnet`.
+    /// Swift calls this only when [`Self::interface_type_at`] is `Vmnet`.
     pub(crate) fn vmnet_interface_at(&self, index: usize) -> $crate::bridge::ffi::CzVmnetInterface {
       $crate::bridge::accessors::container::network::vmnet_interface(&self.interfaces[index])
     }
@@ -132,7 +132,7 @@ macro_rules! seccomp_accessors {
     pub(crate) fn set_seccomp_profile(
       &mut self,
       mode: $crate::bridge::ffi::SeccompMode,
-      profile: $crate::bridge::ffi::CzOutcome,
+      profile: $crate::bridge::ffi::CzResult,
     ) {
       self.seccomp_profile = $crate::bridge::accessors::container::configuration::seccomp_profile(mode, profile);
     }

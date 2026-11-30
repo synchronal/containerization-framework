@@ -53,7 +53,7 @@ extension ContainerizationOCI.LinuxCapabilities {
 
 // MARK: Swift to Rust
 
-extension CzOutcome {
+extension CzResult {
   // `Process`.
 
   func processCwd() -> String {
@@ -64,8 +64,8 @@ extension CzOutcome {
     rustStrings((taken() as ContainerizationOCI.Process).env)
   }
 
-  func processConsoleSize() -> CzOutcome {
-    CzOutcome.holding((taken() as ContainerizationOCI.Process).consoleSize)
+  func processConsoleSize() -> CzResult {
+    CzResult.holding((taken() as ContainerizationOCI.Process).consoleSize)
   }
 
   func processSelinuxLabel() -> String {
@@ -84,20 +84,20 @@ extension CzOutcome {
     (taken() as ContainerizationOCI.Process).oomScoreAdj
   }
 
-  func processCapabilities() -> CzOutcome {
-    CzOutcome.holding((taken() as ContainerizationOCI.Process).capabilities)
+  func processCapabilities() -> CzResult {
+    CzResult.holding((taken() as ContainerizationOCI.Process).capabilities)
   }
 
   func processApparmorProfile() -> String {
     (taken() as ContainerizationOCI.Process).apparmorProfile
   }
 
-  func processUser() -> CzOutcome {
-    CzOutcome.holding((taken() as ContainerizationOCI.Process).user)
+  func processUser() -> CzResult {
+    CzResult.holding((taken() as ContainerizationOCI.Process).user)
   }
 
-  func processRlimits() -> CzOutcome {
-    CzOutcome.holding((taken() as ContainerizationOCI.Process).rlimits)
+  func processRlimits() -> CzResult {
+    CzResult.holding((taken() as ContainerizationOCI.Process).rlimits)
   }
 
   func processArgs() -> RustVec<RustString> {
@@ -142,7 +142,7 @@ extension CzOutcome {
 
   // `LinuxCapabilities`.
 
-  func capabilitiesSet(set: CapabilitySet) -> CzOutcome {
+  func capabilitiesSet(set: CapabilitySet) -> CzResult {
     let capabilities: ContainerizationOCI.LinuxCapabilities = taken()
     let names: [String]? =
       switch set {
@@ -153,7 +153,7 @@ extension CzOutcome {
       case .Ambient: capabilities.ambient
       }
 
-    return CzOutcome.holding(names)
+    return CzResult.holding(names)
   }
 
   // `POSIXRlimit`.

@@ -65,7 +65,7 @@ impl ProcNetSnmp {
   /// `/proc/net/snmp6`. Swift matches fields by name, so columns that newer
   /// kernels add don't break parsing.
   pub fn new(snmp: &str, options: ProcNetSnmpOptions<'_>) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_proc_net_snmp_new(
         snmp,
         options.netstat.map(str::to_string),
@@ -73,7 +73,7 @@ impl ProcNetSnmp {
       ),
       "parse network protocol counters",
     )
-    .map(|outcome| outcome.proc_net_snmp())
+    .map(|result| result.proc_net_snmp())
   }
 
   /// `ProcNetSnmp.read(pid:)`, which reads the counters of the network
@@ -81,7 +81,7 @@ impl ProcNetSnmp {
   /// is Swift's default. Only
   /// Linux has these files, so on macOS it fails.
   pub fn read(pid: Option<i32>) -> Result<Self, Error> {
-    platform::outcome(ffi::cz_proc_net_snmp_read(pid), "read network protocol counters")
-      .map(|outcome| outcome.proc_net_snmp())
+    platform::get(ffi::cz_proc_net_snmp_read(pid), "read network protocol counters")
+      .map(|result| result.proc_net_snmp())
   }
 }

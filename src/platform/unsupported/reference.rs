@@ -1,6 +1,6 @@
 //! Stand-ins for `Reference.swift`: `Reference` and `ParsedDigest`.
 
-use super::CzOutcome;
+use super::CzResult;
 use std::convert::Infallible;
 
 taken!(
@@ -30,7 +30,7 @@ uninhabited!(CzReference {
   fn digest() -> Option<String>;
   fn name() -> String;
   fn description() -> String;
-  fn with_tag(&str) -> CzOutcome;
-  fn with_digest(&str) -> CzOutcome;
+  fn with_tag(&str) -> CzResult;
+  fn with_digest(&str) -> CzResult;
   fn normalize();
 });

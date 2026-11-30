@@ -40,7 +40,7 @@ impl KernelImage {
       |completion| self.handle.kernel(platform, completion),
       format!("find the kernel in {}", self.name()),
     )
-    .map(|outcome| outcome.kernel())
+    .map(|result| result.kernel())
     .await
   }
 
@@ -66,8 +66,8 @@ impl KernelImage {
       },
       format!("create kernel image {reference}"),
     )
-    .map(|outcome| Self {
-      handle: outcome.kernel_image(),
+    .map(|result| Self {
+      handle: result.kernel_image(),
     })
     .await
   }

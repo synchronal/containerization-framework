@@ -42,12 +42,12 @@ unsafe impl Sync for Authentication {}
 impl Authentication {
   /// `BasicAuthentication(username:password:)`.
   pub fn basic(username: &str, password: &str) -> Result<Self, error::Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_basic_authentication(username, password),
       "make a basic authentication",
     )
-    .map(|outcome| Self {
-      handle: outcome.authentication(),
+    .map(|result| Self {
+      handle: result.authentication(),
     })
   }
 
@@ -57,7 +57,7 @@ impl Authentication {
       |completion| self.handle.token(completion),
       "make an authentication token",
     )
-    .map(|outcome| outcome.text())
+    .map(|result| result.text())
     .await
   }
 
@@ -66,7 +66,7 @@ impl Authentication {
     match auth {
       Some(auth) => Ok(auth.handle.duplicate()),
       None => {
-        platform::outcome(ffi::cz_no_authentication(), "pass no authentication").map(|outcome| outcome.authentication())
+        platform::get(ffi::cz_no_authentication(), "pass no authentication").map(|result| result.authentication())
       }
     }
   }

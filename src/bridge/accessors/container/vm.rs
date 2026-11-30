@@ -9,8 +9,8 @@ use crate::containerization::vm::system_platform;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-impl ffi::CzOutcome {
-  /// The `AttachedFilesystem` an outcome holds, read field by field.
+impl ffi::CzResult {
+  /// The `AttachedFilesystem` a result holds, read field by field.
   pub(crate) fn attached_filesystem(&self) -> vm::AttachedFilesystem {
     vm::AttachedFilesystem {
       r#type: self.attached_filesystem_type(),

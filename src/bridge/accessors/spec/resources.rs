@@ -7,7 +7,7 @@ use crate::bridge::ffi;
 use crate::containerization_oci::runtime;
 use std::collections::BTreeMap;
 
-impl ffi::CzOutcome {
+impl ffi::CzResult {
   pub(super) fn resources(&self) -> runtime::LinuxResources {
     runtime::LinuxResources {
       devices: self.resources_devices().list(Self::device_cgroup),
@@ -94,10 +94,10 @@ impl ffi::CzOutcome {
           weight: device.weight_device_weight(),
           leaf_weight: device.weight_device_leaf_weight(),
         }),
-      throttle_read_bps_device: throttle(ffi::ThrottleKind::ReadBps),
-      throttle_write_bps_device: throttle(ffi::ThrottleKind::WriteBps),
-      throttle_read_iops_device: throttle(ffi::ThrottleKind::ReadIops),
-      throttle_write_iops_device: throttle(ffi::ThrottleKind::WriteIops),
+      throttle_read_bps_device: throttle(ffi::ThrottleProperty::ReadBps),
+      throttle_write_bps_device: throttle(ffi::ThrottleProperty::WriteBps),
+      throttle_read_iops_device: throttle(ffi::ThrottleProperty::ReadIops),
+      throttle_write_iops_device: throttle(ffi::ThrottleProperty::WriteIops),
     }
   }
 
@@ -238,28 +238,28 @@ impl runtime::LinuxBlockIO {
     self.weight_device[index].leaf_weight
   }
 
-  pub(crate) fn throttle_len(&self, kind: ffi::ThrottleKind) -> usize {
+  pub(crate) fn throttle_len(&self, kind: ffi::ThrottleProperty) -> usize {
     self.throttle(kind).len()
   }
 
-  pub(crate) fn throttle_major_at(&self, kind: ffi::ThrottleKind, index: usize) -> i64 {
+  pub(crate) fn throttle_major_at(&self, kind: ffi::ThrottleProperty, index: usize) -> i64 {
     self.throttle(kind)[index].major
   }
 
-  pub(crate) fn throttle_minor_at(&self, kind: ffi::ThrottleKind, index: usize) -> i64 {
+  pub(crate) fn throttle_minor_at(&self, kind: ffi::ThrottleProperty, index: usize) -> i64 {
     self.throttle(kind)[index].minor
   }
 
-  pub(crate) fn throttle_rate_at(&self, kind: ffi::ThrottleKind, index: usize) -> u64 {
+  pub(crate) fn throttle_rate_at(&self, kind: ffi::ThrottleProperty, index: usize) -> u64 {
     self.throttle(kind)[index].rate
   }
 
-  fn throttle(&self, kind: ffi::ThrottleKind) -> &[runtime::LinuxThrottleDevice] {
+  fn throttle(&self, kind: ffi::ThrottleProperty) -> &[runtime::LinuxThrottleDevice] {
     match kind {
-      ffi::ThrottleKind::ReadBps => &self.throttle_read_bps_device,
-      ffi::ThrottleKind::WriteBps => &self.throttle_write_bps_device,
-      ffi::ThrottleKind::ReadIops => &self.throttle_read_iops_device,
-      ffi::ThrottleKind::WriteIops => &self.throttle_write_iops_device,
+      ffi::ThrottleProperty::ReadBps => &self.throttle_read_bps_device,
+      ffi::ThrottleProperty::WriteBps => &self.throttle_write_bps_device,
+      ffi::ThrottleProperty::ReadIops => &self.throttle_read_iops_device,
+      ffi::ThrottleProperty::WriteIops => &self.throttle_write_iops_device,
     }
   }
 }

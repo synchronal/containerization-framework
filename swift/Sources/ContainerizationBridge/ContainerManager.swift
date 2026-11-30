@@ -16,13 +16,13 @@ extension CzImageStore {
     rosetta: Bool,
     nestedVirtualization: Bool,
     snapshots: CzSnapshots
-  ) -> CzOutcome {
+  ) -> CzResult {
     let initfs = Containerization.Mount(initfs)
     let network = network.network
     let snapshots = snapshots.snapshots
     let store = store
 
-    return CzOutcome {
+    return CzResult {
       CzContainerManager(
         try ContainerManager(
           kernel: try Kernel(kernel),
@@ -80,13 +80,13 @@ func containerManagerAtRoot(
   rosetta: Bool,
   nestedVirtualization: Bool,
   snapshots: CzSnapshots
-) -> CzOutcome {
+) -> CzResult {
   let initfs = Containerization.Mount(initfs)
   let root = root.map { URL(filePath: $0.toString()) }
   let network = network.network
   let snapshots = snapshots.snapshots
 
-  return CzOutcome {
+  return CzResult {
     CzContainerManager(
       try ContainerManager(
         kernel: try Kernel(kernel),
@@ -135,12 +135,12 @@ func containerManagerAtRoot(
   }
 }
 
-func containerManager(vmm: CzVirtualMachineManager, network: CzNetwork, snapshots: CzSnapshots) -> CzOutcome {
+func containerManager(vmm: CzVirtualMachineManager, network: CzNetwork, snapshots: CzSnapshots) -> CzResult {
   let vmm = vmm.manager
   let network = network.network
   let snapshots = snapshots.snapshots
 
-  return CzOutcome { CzContainerManager(try ContainerManager(vmm: vmm, network: network, snapshots: snapshots)) }
+  return CzResult { CzContainerManager(try ContainerManager(vmm: vmm, network: network, snapshots: snapshots)) }
 }
 
 /// The manager's configuration closure, as `configuring` makes it.
@@ -198,8 +198,8 @@ final class CzContainerManager: @unchecked Sendable {
   }
 
   /// Holds a `CzSnapshotManager`, or `Absent` for `nil`.
-  func snapshots() -> CzOutcome {
-    CzOutcome.holding(manager.snapshots.map(CzSnapshotManager.init))
+  func snapshots() -> CzResult {
+    CzResult.holding(manager.snapshots.map(CzSnapshotManager.init))
   }
 
   /// `create(_:reference:...)`, with `seed` and `configuration` as in
@@ -303,19 +303,19 @@ final class CzContainerManager: @unchecked Sendable {
     }
   }
 
-  func releaseNetwork(id: RustStr) -> CzOutcome {
+  func releaseNetwork(id: RustStr) -> CzResult {
     let id = id.toString()
 
-    return CzOutcome { try self.manager.releaseNetwork(id) }
+    return CzResult { try self.manager.releaseNetwork(id) }
   }
 
-  func delete(id: RustStr) -> CzOutcome {
+  func delete(id: RustStr) -> CzResult {
     let id = id.toString()
 
-    return CzOutcome { try self.manager.delete(id) }
+    return CzResult { try self.manager.delete(id) }
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   func containerManager() -> CzContainerManager { taken() }
 }

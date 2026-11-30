@@ -21,38 +21,36 @@ impl IPv6Address {
 
   /// `IPv6Address(_ address: String)`.
   pub fn parse(address: &str) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_ipv6_address_parse(address),
       format!("parse {address:?} as an IPv6 address"),
     )
-    .map(|outcome| outcome.ipv6_address())
+    .map(|result| result.ipv6_address())
   }
 
   /// `IPv6Address(_ bytes: [UInt8], zone:)`.
   pub fn from_bytes(bytes: &[u8], zone: Option<&str>) -> Result<Self, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_ipv6_address_from_bytes(bytes.to_vec(), zone.map(str::to_string)),
       format!("read {bytes:?} as an IPv6 address"),
     )
-    .map(|outcome| outcome.ipv6_address())
+    .map(|result| result.ipv6_address())
   }
 
   /// `IPv6Address.unspecified`.
   pub fn unspecified() -> Result<Self, Error> {
-    platform::outcome(ffi::cz_ipv6_address_unspecified(), "read the unspecified IPv6 address")
-      .map(|outcome| outcome.ipv6_address())
+    platform::get(ffi::cz_ipv6_address_unspecified(), "read the unspecified IPv6 address")
+      .map(|result| result.ipv6_address())
   }
 
   /// `IPv6Address.loopback`.
   pub fn loopback() -> Result<Self, Error> {
-    platform::outcome(ffi::cz_ipv6_address_loopback(), "read the loopback IPv6 address")
-      .map(|outcome| outcome.ipv6_address())
+    platform::get(ffi::cz_ipv6_address_loopback(), "read the loopback IPv6 address").map(|result| result.ipv6_address())
   }
 
   /// `IPv6Address.bytes`.
   pub fn bytes(&self) -> Result<Vec<u8>, Error> {
-    platform::outcome(ffi::cz_ipv6_address_bytes(self.clone()), "read an IPv6 address's bytes")
-      .map(|outcome| outcome.bytes())
+    platform::get(ffi::cz_ipv6_address_bytes(self.clone()), "read an IPv6 address's bytes").map(|result| result.bytes())
   }
 
   /// `IPv6Address.description`.

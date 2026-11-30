@@ -17,10 +17,10 @@ final class CzVirtualMachineManager: Sendable {
     CzVirtualMachineManager(manager)
   }
 
-  func create(config: RustVmConfiguration) -> CzOutcome {
+  func create(config: RustVmConfiguration) -> CzResult {
     let manager = manager
 
-    return CzOutcome {
+    return CzResult {
       CzVirtualMachineInstance(
         try manager.create(config: StandardVMConfig(configuration: try VMConfiguration(config)))
       )
@@ -33,10 +33,10 @@ func virtualMachineManager(
   initialFilesystem: RustMount,
   rosetta: Bool,
   nestedVirtualization: Bool
-) -> CzOutcome {
+) -> CzResult {
   let initialFilesystem = Containerization.Mount(initialFilesystem)
 
-  return CzOutcome {
+  return CzResult {
     CzVirtualMachineManager(
       VZVirtualMachineManager(
         kernel: try Kernel(kernel),
@@ -69,8 +69,8 @@ final class CzVirtualMachineInstance: Sendable {
     }
   }
 
-  func mounts() -> CzOutcome {
-    CzOutcome.holding(instance.mounts)
+  func mounts() -> CzResult {
+    CzResult.holding(instance.mounts)
   }
 
   func virtiofsLayout() -> VirtiofsLayoutKind {
@@ -101,8 +101,8 @@ final class CzVirtualMachineInstance: Sendable {
     .awaiting(completion) { try await self.instance.dial(port).fileDescriptor }
   }
 
-  func listen(port: UInt32) -> CzOutcome {
-    CzOutcome { CzVsockListener(try instance.listen(port)) }
+  func listen(port: UInt32) -> CzResult {
+    CzResult { CzVsockListener(try instance.listen(port)) }
   }
 
   func hotplug(block: RustMount, id: RustStr, completion: RustCompletion) -> CzTask {
@@ -112,12 +112,12 @@ final class CzVirtualMachineInstance: Sendable {
     return .awaiting(completion) { try await self.instance.hotplug(block, id: id) }
   }
 
-  func registerMounts(id: RustStr, rootfs: RustAttachedFilesystem, additionalMounts: RustVec<RustMount>) -> CzOutcome {
+  func registerMounts(id: RustStr, rootfs: RustAttachedFilesystem, additionalMounts: RustVec<RustMount>) -> CzResult {
     let id = id.toString()
     let rootfs = AttachedFilesystem(rootfs)
     let additionalMounts = additionalMounts.map { Containerization.Mount($0) }
 
-    return CzOutcome { try instance.registerMounts(id: id, rootfs: rootfs, additionalMounts: additionalMounts) }
+    return CzResult { try instance.registerMounts(id: id, rootfs: rootfs, additionalMounts: additionalMounts) }
   }
 
   func releaseHotplug(id: RustStr, completion: RustCompletion) -> CzTask {
@@ -160,7 +160,7 @@ final class CzVsockListener: @unchecked Sendable {
     listener.port
   }
 
-  /// The outcome holds the connection's descriptor, or `Absent` once the
+  /// The result holds the connection's descriptor, or `Absent` once the
   /// listener is finished. Rust takes the descriptor, because the handle
   /// doesn't close it. The task puts the iterator back before it completes, so
   /// the following `next` call starts where this one left off.
@@ -173,12 +173,12 @@ final class CzVsockListener: @unchecked Sendable {
     }
   }
 
-  func finish() -> CzOutcome {
-    CzOutcome { try listener.finish() }
+  func finish() -> CzResult {
+    CzResult { try listener.finish() }
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   func virtualMachineManager() -> CzVirtualMachineManager { taken() }
   func virtualMachineInstance() -> CzVirtualMachineInstance { taken() }
   func vsockListener() -> CzVsockListener { taken() }

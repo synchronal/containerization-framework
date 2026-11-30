@@ -35,7 +35,7 @@ extension VMConfiguration {
       memoryInBytes: configuration.memoryInBytes(),
       interfaces: try lentInterfaces(
         configuration.interfacesLen(),
-        configuration.interfaceKindAt,
+        configuration.interfaceTypeAt,
         configuration.natInterfaceAt,
         configuration.vmnetInterfaceAt
       ),
@@ -138,7 +138,7 @@ func representation(of bootLog: BootLog) -> BootLogRepresentation {
 }
 
 // An `AttachedFilesystem`, field by field: Rust builds its own.
-extension CzOutcome {
+extension CzResult {
   func attachedFilesystemType() -> String {
     (taken() as AttachedFilesystem).type
   }

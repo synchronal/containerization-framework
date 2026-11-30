@@ -5,7 +5,7 @@
 //!
 //! Containerization's objects cross as opaque Swift classes (`Cz`-prefixed, so
 //! they don't shadow the types they hold). A method that throws returns a
-//! `CzOutcome` holding its value or its error: swift-bridge 0.1.59's
+//! `CzResult` holding its value or its error: swift-bridge 0.1.59's
 //! `Result<_, String>` from Swift miscompiles with most argument and value
 //! types.
 //!
@@ -93,7 +93,7 @@ use crate::task::Completion as RustCompletion;
 pub(crate) mod ffi {
   // `Mount.RuntimeOptions`, less its options or a `shared` mount's subpath.
   // Its `any` case is `Generic`, because `Any` is a Swift keyword.
-  enum RuntimeKind {
+  enum RuntimeOptionsKind {
     Virtioblk,
     Virtiofs,
     Shared,
@@ -161,7 +161,7 @@ pub(crate) mod ffi {
   }
 
   // `ProgressEvent`, less its value: `addItems` is `Items`, and so on.
-  enum ProgressKind {
+  enum ProgressEventKind {
     Items,
     TotalItems,
     Size,
@@ -176,7 +176,7 @@ pub(crate) mod ffi {
   }
 
   // `Options`, less its payload, with `compression`'s cases spelled out.
-  enum ArchiveOptionKind {
+  enum ArchiveOptionsKind {
     CompressionLevel,
     CompressionStore,
     CompressionDeflate,
@@ -184,7 +184,7 @@ pub(crate) mod ffi {
   }
 
   // The lists of `Hooks`.
-  enum HookKind {
+  enum HooksProperty {
     Prestart,
     CreateRuntime,
     CreateContainer,
@@ -194,7 +194,7 @@ pub(crate) mod ffi {
   }
 
   // The throttle lists of `LinuxBlockIO`.
-  enum ThrottleKind {
+  enum ThrottleProperty {
     ReadBps,
     WriteBps,
     ReadIops,
@@ -288,11 +288,12 @@ pub(crate) mod ffi {
     Allocator,
     UnixType,
     Socket,
+    POSIX,
     Other,
   }
 
   // `AllocatorError`, less what its cases carry.
-  enum AllocatorErrorCase {
+  enum AllocatorErrorKind {
     AllocatorDisabled,
     AllocatorFull,
     AlreadyAllocated,
@@ -304,7 +305,7 @@ pub(crate) mod ffi {
   }
 
   // `SocketError`, less what its cases carry.
-  enum SocketErrorCase {
+  enum SocketErrorKind {
     Closed,
     AcceptStreamExists,
     InvalidOperationOnSocket,
@@ -314,7 +315,7 @@ pub(crate) mod ffi {
   }
 
   // `AddressError`'s static properties.
-  enum AddressErrorCase {
+  enum AddressErrorKind {
     UnableToParse,
     InvalidZoneIdentifier,
     InvalidIPv4SuffixInIPv6Address,
@@ -325,20 +326,20 @@ pub(crate) mod ffi {
   }
 
   // `CIDR.Error`, less what its cases carry.
-  enum CIDRErrorCase {
+  enum CIDRErrorKind {
     InvalidCIDR,
     InvalidAddressRange,
   }
 
   // `KeychainHelper.Error`, less what its cases carry.
-  enum KeychainHelperErrorCase {
+  enum KeychainHelperErrorKind {
     KeyNotFound,
     InvalidInput,
     QueryError,
   }
 
   // `KeychainQuery.Error`, less what its cases carry.
-  enum KeychainQueryErrorCase {
+  enum KeychainQueryErrorKind {
     UnhandledError,
     UnexpectedDataFetched,
     KeyNotPresent,
@@ -346,19 +347,19 @@ pub(crate) mod ffi {
   }
 
   // `ReadStream.Error`, less what its cases carry.
-  enum ReadStreamErrorCase {
+  enum ReadStreamErrorKind {
     FailedToCreateStream,
     NoSuchFileOrDirectory,
   }
 
   // `CapabilityParsingError`, less the value each case carries.
-  enum CapabilityParsingErrorCase {
+  enum CapabilityParsingErrorKind {
     InvalidCapabilitySet,
     InvalidCapabilityName,
   }
 
   // `EXT4.Error`, less what its cases carry.
-  enum EXT4ErrorCase {
+  enum EXT4ErrorKind {
     NotFound,
     CouldNotReadSuperBlock,
     InvalidSuperBlock,
@@ -372,7 +373,7 @@ pub(crate) mod ffi {
   }
 
   // `EXT4.PathIOError`, less the path each case carries.
-  enum PathIOErrorCase {
+  enum PathIOErrorKind {
     NotFound,
     NotAFile,
     IsDirectory,
@@ -382,7 +383,7 @@ pub(crate) mod ffi {
   }
 
   // `EXT4.Formatter.Error`, less what its cases carry.
-  enum FormatterErrorCase {
+  enum FormatterErrorKind {
     NotDirectory,
     NotFile,
     NotFound,
@@ -405,7 +406,7 @@ pub(crate) mod ffi {
   }
 
   // `EXT4.FileXattrsState.Error`, less what its cases carry.
-  enum FileXattrsStateErrorCase {
+  enum FileXattrsStateErrorKind {
     InsufficientSpace,
     MalformedXattrBuffer,
     ConvertAsciiString,
@@ -415,20 +416,20 @@ pub(crate) mod ffi {
   }
 
   // `UnpackError`, less what its cases carry.
-  enum UnpackErrorCase {
+  enum UnpackErrorKind {
     InvalidName,
     CircularLinks,
     PathTraversal,
   }
 
   // `RegistryClient.Error`, less what its cases carry.
-  enum RegistryClientErrorCase {
+  enum RegistryClientErrorKind {
     InvalidStatus,
     InsecureCredentialExchange,
   }
 
   // `ArchiveError`, less what its cases carry.
-  enum ArchiveErrorCase {
+  enum ArchiveErrorKind {
     UnableToCreateArchive,
     NoUnderlyingArchive,
     NoArchiveInCallback,
@@ -473,7 +474,7 @@ pub(crate) mod ffi {
   }
 
   // Which type conforming to `Interface` a configuration holds.
-  enum InterfaceKind {
+  enum InterfaceType {
     Nat,
     Vmnet,
   }
@@ -494,7 +495,7 @@ pub(crate) mod ffi {
   }
 
   // `LinuxPod.PodVolume.Source`, less what it carries.
-  enum PodVolumeKind {
+  enum PodVolumeSourceKind {
     Nbd,
     DiskImage,
     Tmpfs,
@@ -592,9 +593,9 @@ pub(crate) mod ffi {
     type RustIngest;
 
     // An async call's completion. Swift calls it once, from the task, with
-    // the call's outcome. It is declared here because it takes a Swift type.
+    // the call's result. It is declared here because it takes a Swift type.
     type RustCompletion;
-    fn call(self: &RustCompletion, outcome: CzOutcome);
+    fn call(self: &RustCompletion, result: CzResult);
 
     // The configurations that hold Swift objects stay with the Swift types:
     // swift-bridge can't declare a Swift type in a second module.
@@ -672,7 +673,7 @@ pub(crate) mod ffi {
       source: String,
       destination: String,
       options: Vec<String>,
-      kind: RuntimeKind,
+      kind: RuntimeOptionsKind,
       runtime_options: Vec<String>,
     );
     #[swift_bridge(swift_name = "setDns")]
@@ -697,7 +698,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "setBootLogFileHandle")]
     fn set_boot_log_file_handle(self: &mut RustLinuxContainerConfiguration, descriptor: i32);
     #[swift_bridge(swift_name = "setSeccompProfile")]
-    fn set_seccomp_profile(self: &mut RustLinuxContainerConfiguration, mode: SeccompMode, profile: CzOutcome);
+    fn set_seccomp_profile(self: &mut RustLinuxContainerConfiguration, mode: SeccompMode, profile: CzResult);
     fn process(self: &RustLinuxContainerConfiguration) -> &RustLinuxProcessConfiguration;
     fn cpus(self: &RustLinuxContainerConfiguration) -> u32;
     #[swift_bridge(swift_name = "memoryInBytes")]
@@ -711,8 +712,8 @@ pub(crate) mod ffi {
     fn sysctl_value_at(self: &RustLinuxContainerConfiguration, index: usize) -> &str;
     #[swift_bridge(swift_name = "interfacesLen")]
     fn interfaces_len(self: &RustLinuxContainerConfiguration) -> usize;
-    #[swift_bridge(swift_name = "interfaceKindAt")]
-    fn interface_kind_at(self: &RustLinuxContainerConfiguration, index: usize) -> InterfaceKind;
+    #[swift_bridge(swift_name = "interfaceTypeAt")]
+    fn interface_type_at(self: &RustLinuxContainerConfiguration, index: usize) -> InterfaceType;
     #[swift_bridge(swift_name = "natInterfaceAt")]
     fn nat_interface_at(self: &RustLinuxContainerConfiguration, index: usize) -> &RustNatInterface;
     #[swift_bridge(swift_name = "vmnetInterfaceAt")]
@@ -767,8 +768,8 @@ pub(crate) mod ffi {
     fn memory_in_bytes(self: &RustVmConfiguration) -> u64;
     #[swift_bridge(swift_name = "interfacesLen")]
     fn interfaces_len(self: &RustVmConfiguration) -> usize;
-    #[swift_bridge(swift_name = "interfaceKindAt")]
-    fn interface_kind_at(self: &RustVmConfiguration, index: usize) -> InterfaceKind;
+    #[swift_bridge(swift_name = "interfaceTypeAt")]
+    fn interface_type_at(self: &RustVmConfiguration, index: usize) -> InterfaceType;
     #[swift_bridge(swift_name = "natInterfaceAt")]
     fn nat_interface_at(self: &RustVmConfiguration, index: usize) -> &RustNatInterface;
     #[swift_bridge(swift_name = "vmnetInterfaceAt")]
@@ -849,7 +850,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "setBootLogFileHandle")]
     fn set_boot_log_file_handle(self: &mut RustPodConfiguration, descriptor: i32);
     #[swift_bridge(swift_name = "setSeccompProfile")]
-    fn set_seccomp_profile(self: &mut RustPodConfiguration, mode: SeccompMode, profile: CzOutcome);
+    fn set_seccomp_profile(self: &mut RustPodConfiguration, mode: SeccompMode, profile: CzResult);
     #[swift_bridge(swift_name = "clearVolumes")]
     fn clear_volumes(self: &mut RustPodConfiguration);
     #[swift_bridge(swift_name = "pushVolume")]
@@ -857,7 +858,7 @@ pub(crate) mod ffi {
       self: &mut RustPodConfiguration,
       name: String,
       format: String,
-      kind: PodVolumeKind,
+      kind: PodVolumeSourceKind,
       location: String,
       timeout: Option<f64>,
       read_only: bool,
@@ -865,8 +866,8 @@ pub(crate) mod ffi {
     );
     #[swift_bridge(swift_name = "interfacesLen")]
     fn interfaces_len(self: &RustPodConfiguration) -> usize;
-    #[swift_bridge(swift_name = "interfaceKindAt")]
-    fn interface_kind_at(self: &RustPodConfiguration, index: usize) -> InterfaceKind;
+    #[swift_bridge(swift_name = "interfaceTypeAt")]
+    fn interface_type_at(self: &RustPodConfiguration, index: usize) -> InterfaceType;
     #[swift_bridge(swift_name = "natInterfaceAt")]
     fn nat_interface_at(self: &RustPodConfiguration, index: usize) -> &RustNatInterface;
     #[swift_bridge(swift_name = "vmnetInterfaceAt")]
@@ -949,7 +950,7 @@ pub(crate) mod ffi {
   }
 
   // One `extern "Swift"` block per Swift file, in the order below, each
-  // headed by the file's name. A type's getters on `CzOutcome` are in the
+  // headed by the file's name. A type's getters on `CzResult` are in the
   // block of the file that binds the type.
 
   extern "Swift" {
@@ -958,43 +959,43 @@ pub(crate) mod ffi {
     // What a throwing call returned, or why it failed. Rust asks `error`
     // first, then takes the one value the call makes, once. These getters
     // read a shape rather than a type.
-    type CzOutcome;
+    type CzResult;
     // What was thrown, as Swift describes it.
-    fn error(self: &CzOutcome) -> Option<String>;
-    // An outcome holding what Containerization threw, for the getters in
+    fn error(self: &CzResult) -> Option<String>;
+    // A result holding what Containerization threw, for the getters in
     // Errors.swift, or `Absent` when the bridge itself failed.
-    fn thrown(self: &CzOutcome) -> CzOutcome;
+    fn thrown(self: &CzResult) -> CzResult;
     // Whether an optional result is there.
     #[swift_bridge(swift_name = "isSome")]
-    fn is_some(self: &CzOutcome) -> bool;
+    fn is_some(self: &CzResult) -> bool;
     // A held list's length and elements, and a held `[String: String]`'s keys
     // and values in the same order.
-    fn len(self: &CzOutcome) -> usize;
-    fn at(self: &CzOutcome, index: usize) -> CzOutcome;
+    fn len(self: &CzResult) -> usize;
+    fn at(self: &CzResult, index: usize) -> CzResult;
     #[swift_bridge(swift_name = "mapKeys")]
-    fn map_keys(self: &CzOutcome) -> Vec<String>;
+    fn map_keys(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "mapValues")]
-    fn map_values(self: &CzOutcome) -> Vec<String>;
-    // A held `[String: T]`'s keys, sorted, and an outcome holding its values
+    fn map_values(self: &CzResult) -> Vec<String>;
+    // A held `[String: T]`'s keys, sorted, and a result holding its values
     // in the same order.
     #[swift_bridge(swift_name = "entryKeys")]
-    fn entry_keys(self: &CzOutcome) -> Vec<String>;
+    fn entry_keys(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "entryValues")]
-    fn entry_values(self: &CzOutcome) -> CzOutcome;
-    fn boolean(self: &CzOutcome) -> bool;
-    fn int32(self: &CzOutcome) -> i32;
-    fn integer(self: &CzOutcome) -> i64;
-    fn number(self: &CzOutcome) -> u64;
+    fn entry_values(self: &CzResult) -> CzResult;
+    fn boolean(self: &CzResult) -> bool;
+    fn int32(self: &CzResult) -> i32;
+    fn integer(self: &CzResult) -> i64;
+    fn number(self: &CzResult) -> u64;
     // A `UInt128`, in two halves.
     #[swift_bridge(swift_name = "wideHigh")]
-    fn wide_high(self: &CzOutcome) -> u64;
+    fn wide_high(self: &CzResult) -> u64;
     #[swift_bridge(swift_name = "wideLow")]
-    fn wide_low(self: &CzOutcome) -> u64;
-    fn text(self: &CzOutcome) -> String;
-    fn strings(self: &CzOutcome) -> Vec<String>;
+    fn wide_low(self: &CzResult) -> u64;
+    fn text(self: &CzResult) -> String;
+    fn strings(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "hasBytes")]
-    fn has_bytes(self: &CzOutcome) -> bool;
-    fn bytes(self: &CzOutcome) -> Vec<u8>;
+    fn has_bytes(self: &CzResult) -> bool;
+    fn bytes(self: &CzResult) -> Vec<u8>;
   }
 
   extern "Swift" {
@@ -1004,16 +1005,19 @@ pub(crate) mod ffi {
     // fields. Each other type's fields are read through getters in the block
     // of the file that binds its module.
     #[swift_bridge(swift_name = "errorType")]
-    fn error_type(self: &CzOutcome) -> ErrorType;
+    fn error_type(self: &CzResult) -> ErrorType;
     #[swift_bridge(swift_name = "errorDescription")]
-    fn error_description(self: &CzOutcome) -> String;
+    fn error_description(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "containerizationErrorCode")]
-    fn containerization_error_code(self: &CzOutcome) -> ContainerizationErrorCode;
+    fn containerization_error_code(self: &CzResult) -> ContainerizationErrorCode;
     #[swift_bridge(swift_name = "containerizationErrorMessage")]
-    fn containerization_error_message(self: &CzOutcome) -> String;
+    fn containerization_error_message(self: &CzResult) -> String;
     // The `cause`, or `Absent`.
     #[swift_bridge(swift_name = "containerizationErrorCause")]
-    fn containerization_error_cause(self: &CzOutcome) -> CzOutcome;
+    fn containerization_error_cause(self: &CzResult) -> CzResult;
+    // A `POSIXError`'s code, as its `rawValue`.
+    #[swift_bridge(swift_name = "posixErrorCode")]
+    fn posix_error_code(self: &CzResult) -> i32;
   }
 
   extern "Swift" {
@@ -1029,112 +1033,112 @@ pub(crate) mod ffi {
     // Model/ImageModel.swift
     //
     // A `Platform`, and the OCI image types, field by field. A list, a map, a
-    // nested value or an optional one of those is an outcome of its own.
+    // nested value or an optional one of those is a result of its own.
     #[swift_bridge(swift_name = "platformArchitecture")]
-    fn platform_architecture(self: &CzOutcome) -> String;
+    fn platform_architecture(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "platformOs")]
-    fn platform_os(self: &CzOutcome) -> String;
+    fn platform_os(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "platformOsVersion")]
-    fn platform_os_version(self: &CzOutcome) -> Option<String>;
+    fn platform_os_version(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "platformOsFeatures")]
-    fn platform_os_features(self: &CzOutcome) -> CzOutcome;
+    fn platform_os_features(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "platformVariant")]
-    fn platform_variant(self: &CzOutcome) -> Option<String>;
+    fn platform_variant(self: &CzResult) -> Option<String>;
 
     #[swift_bridge(swift_name = "descriptorMediaType")]
-    fn descriptor_media_type(self: &CzOutcome) -> String;
+    fn descriptor_media_type(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "descriptorDigest")]
-    fn descriptor_digest(self: &CzOutcome) -> String;
+    fn descriptor_digest(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "descriptorSize")]
-    fn descriptor_size(self: &CzOutcome) -> i64;
+    fn descriptor_size(self: &CzResult) -> i64;
     #[swift_bridge(swift_name = "descriptorUrls")]
-    fn descriptor_urls(self: &CzOutcome) -> CzOutcome;
+    fn descriptor_urls(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "descriptorAnnotations")]
-    fn descriptor_annotations(self: &CzOutcome) -> CzOutcome;
+    fn descriptor_annotations(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "descriptorPlatform")]
-    fn descriptor_platform(self: &CzOutcome) -> CzOutcome;
+    fn descriptor_platform(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "descriptorArtifactType")]
-    fn descriptor_artifact_type(self: &CzOutcome) -> Option<String>;
+    fn descriptor_artifact_type(self: &CzResult) -> Option<String>;
 
     #[swift_bridge(swift_name = "indexSchemaVersion")]
-    fn index_schema_version(self: &CzOutcome) -> isize;
+    fn index_schema_version(self: &CzResult) -> isize;
     #[swift_bridge(swift_name = "indexMediaType")]
-    fn index_media_type(self: &CzOutcome) -> String;
+    fn index_media_type(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "indexManifests")]
-    fn index_manifests(self: &CzOutcome) -> CzOutcome;
+    fn index_manifests(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "indexAnnotations")]
-    fn index_annotations(self: &CzOutcome) -> CzOutcome;
+    fn index_annotations(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "indexSubject")]
-    fn index_subject(self: &CzOutcome) -> CzOutcome;
+    fn index_subject(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "indexArtifactType")]
-    fn index_artifact_type(self: &CzOutcome) -> Option<String>;
+    fn index_artifact_type(self: &CzResult) -> Option<String>;
 
     #[swift_bridge(swift_name = "manifestSchemaVersion")]
-    fn manifest_schema_version(self: &CzOutcome) -> isize;
+    fn manifest_schema_version(self: &CzResult) -> isize;
     #[swift_bridge(swift_name = "manifestMediaType")]
-    fn manifest_media_type(self: &CzOutcome) -> Option<String>;
+    fn manifest_media_type(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "manifestConfig")]
-    fn manifest_config(self: &CzOutcome) -> CzOutcome;
+    fn manifest_config(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "manifestLayers")]
-    fn manifest_layers(self: &CzOutcome) -> CzOutcome;
+    fn manifest_layers(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "manifestAnnotations")]
-    fn manifest_annotations(self: &CzOutcome) -> CzOutcome;
+    fn manifest_annotations(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "manifestSubject")]
-    fn manifest_subject(self: &CzOutcome) -> CzOutcome;
+    fn manifest_subject(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "manifestArtifactType")]
-    fn manifest_artifact_type(self: &CzOutcome) -> Option<String>;
+    fn manifest_artifact_type(self: &CzResult) -> Option<String>;
 
     #[swift_bridge(swift_name = "imageConfigUser")]
-    fn image_config_user(self: &CzOutcome) -> Option<String>;
+    fn image_config_user(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "imageConfigEnv")]
-    fn image_config_env(self: &CzOutcome) -> CzOutcome;
+    fn image_config_env(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "imageConfigEntrypoint")]
-    fn image_config_entrypoint(self: &CzOutcome) -> CzOutcome;
+    fn image_config_entrypoint(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "imageConfigCmd")]
-    fn image_config_cmd(self: &CzOutcome) -> CzOutcome;
+    fn image_config_cmd(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "imageConfigWorkingDir")]
-    fn image_config_working_dir(self: &CzOutcome) -> Option<String>;
+    fn image_config_working_dir(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "imageConfigLabels")]
-    fn image_config_labels(self: &CzOutcome) -> CzOutcome;
+    fn image_config_labels(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "imageConfigStopSignal")]
-    fn image_config_stop_signal(self: &CzOutcome) -> Option<String>;
+    fn image_config_stop_signal(self: &CzResult) -> Option<String>;
 
     #[swift_bridge(swift_name = "rootfsType")]
-    fn rootfs_type(self: &CzOutcome) -> String;
+    fn rootfs_type(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "rootfsDiffIDs")]
-    fn rootfs_diff_ids(self: &CzOutcome) -> Vec<String>;
+    fn rootfs_diff_ids(self: &CzResult) -> Vec<String>;
 
     #[swift_bridge(swift_name = "historyCreated")]
-    fn history_created(self: &CzOutcome) -> Option<String>;
+    fn history_created(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "historyCreatedBy")]
-    fn history_created_by(self: &CzOutcome) -> Option<String>;
+    fn history_created_by(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "historyAuthor")]
-    fn history_author(self: &CzOutcome) -> Option<String>;
+    fn history_author(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "historyComment")]
-    fn history_comment(self: &CzOutcome) -> Option<String>;
+    fn history_comment(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "historyEmptyLayer")]
-    fn history_empty_layer(self: &CzOutcome) -> Option<bool>;
+    fn history_empty_layer(self: &CzResult) -> Option<bool>;
 
     #[swift_bridge(swift_name = "ociImageCreated")]
-    fn oci_image_created(self: &CzOutcome) -> Option<String>;
+    fn oci_image_created(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "ociImageAuthor")]
-    fn oci_image_author(self: &CzOutcome) -> Option<String>;
+    fn oci_image_author(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "ociImageArchitecture")]
-    fn oci_image_architecture(self: &CzOutcome) -> String;
+    fn oci_image_architecture(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "ociImageOs")]
-    fn oci_image_os(self: &CzOutcome) -> String;
+    fn oci_image_os(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "ociImageOsVersion")]
-    fn oci_image_os_version(self: &CzOutcome) -> Option<String>;
+    fn oci_image_os_version(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "ociImageOsFeatures")]
-    fn oci_image_os_features(self: &CzOutcome) -> CzOutcome;
+    fn oci_image_os_features(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "ociImageVariant")]
-    fn oci_image_variant(self: &CzOutcome) -> Option<String>;
+    fn oci_image_variant(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "ociImageConfig")]
-    fn oci_image_config(self: &CzOutcome) -> CzOutcome;
+    fn oci_image_config(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "ociImageRootfs")]
-    fn oci_image_rootfs(self: &CzOutcome) -> CzOutcome;
+    fn oci_image_rootfs(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "ociImageHistory")]
-    fn oci_image_history(self: &CzOutcome) -> CzOutcome;
+    fn oci_image_history(self: &CzResult) -> CzResult;
 
     // Swift's `MediaTypes` and `AnnotationKeys`, in the order of Rust's
     // `ALL`, for a test that compares Rust's copies with them.
@@ -1144,19 +1148,19 @@ pub(crate) mod ffi {
     fn cz_annotation_keys() -> Vec<String>;
 
     #[swift_bridge(swift_name = "currentPlatform")]
-    fn cz_platform_current() -> CzOutcome;
+    fn cz_platform_current() -> CzResult;
     #[swift_bridge(swift_name = "parsePlatform")]
-    fn cz_platform_parse(platform: &str) -> CzOutcome;
+    fn cz_platform_parse(platform: &str) -> CzResult;
     #[swift_bridge(swift_name = "platformDescription")]
-    fn cz_platform_description(platform: RustPlatform) -> CzOutcome;
+    fn cz_platform_description(platform: RustPlatform) -> CzResult;
     #[swift_bridge(swift_name = "platformEquals")]
-    fn cz_platform_equals(lhs: RustPlatform, rhs: RustPlatform) -> CzOutcome;
+    fn cz_platform_equals(lhs: RustPlatform, rhs: RustPlatform) -> CzResult;
     #[swift_bridge(swift_name = "platformMatches")]
-    fn cz_platform_matches(lhs: RustPlatform, rhs: RustPlatform) -> CzOutcome;
+    fn cz_platform_matches(lhs: RustPlatform, rhs: RustPlatform) -> CzResult;
 
     // `Index.runnablePlatforms`, held as a list of platforms.
     #[swift_bridge(swift_name = "indexRunnablePlatforms")]
-    fn cz_index_runnable_platforms(index: RustIndex) -> CzOutcome;
+    fn cz_index_runnable_platforms(index: RustIndex) -> CzResult;
   }
 
   extern "Swift" {
@@ -1165,19 +1169,19 @@ pub(crate) mod ffi {
     // CloudHypervisor's `DiskConfig`, field by field, its `ImageType` as its
     // `rawValue`. For a unit test: `ImageType`'s raw values, in Swift's order.
     #[swift_bridge(swift_name = "diskConfigPath")]
-    fn disk_config_path(self: &CzOutcome) -> String;
+    fn disk_config_path(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "diskConfigReadonly")]
-    fn disk_config_readonly(self: &CzOutcome) -> Option<bool>;
+    fn disk_config_readonly(self: &CzResult) -> Option<bool>;
     #[swift_bridge(swift_name = "diskConfigDirect")]
-    fn disk_config_direct(self: &CzOutcome) -> Option<bool>;
+    fn disk_config_direct(self: &CzResult) -> Option<bool>;
     #[swift_bridge(swift_name = "diskConfigIommu")]
-    fn disk_config_iommu(self: &CzOutcome) -> Option<bool>;
+    fn disk_config_iommu(self: &CzResult) -> Option<bool>;
     #[swift_bridge(swift_name = "diskConfigId")]
-    fn disk_config_id(self: &CzOutcome) -> Option<String>;
+    fn disk_config_id(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "diskConfigPciSegment")]
-    fn disk_config_pci_segment(self: &CzOutcome) -> Option<u16>;
+    fn disk_config_pci_segment(self: &CzResult) -> Option<u16>;
     #[swift_bridge(swift_name = "diskConfigImageType")]
-    fn disk_config_image_type(self: &CzOutcome) -> Option<String>;
+    fn disk_config_image_type(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "imageTypeRawValues")]
     fn cz_image_type_raw_values() -> Vec<String>;
   }
@@ -1187,386 +1191,386 @@ pub(crate) mod ffi {
     //
     // The OCI runtime spec, field by field. An enum is its `rawValue`.
     #[swift_bridge(swift_name = "specVersion")]
-    fn spec_version(self: &CzOutcome) -> String;
+    fn spec_version(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "specHooks")]
-    fn spec_hooks(self: &CzOutcome) -> CzOutcome;
+    fn spec_hooks(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "specProcess")]
-    fn spec_process(self: &CzOutcome) -> CzOutcome;
+    fn spec_process(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "specHostname")]
-    fn spec_hostname(self: &CzOutcome) -> String;
+    fn spec_hostname(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "specDomainname")]
-    fn spec_domainname(self: &CzOutcome) -> String;
+    fn spec_domainname(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "specMounts")]
-    fn spec_mounts(self: &CzOutcome) -> CzOutcome;
+    fn spec_mounts(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "specAnnotations")]
-    fn spec_annotations(self: &CzOutcome) -> CzOutcome;
+    fn spec_annotations(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "specRoot")]
-    fn spec_root(self: &CzOutcome) -> CzOutcome;
+    fn spec_root(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "specLinux")]
-    fn spec_linux(self: &CzOutcome) -> CzOutcome;
+    fn spec_linux(self: &CzResult) -> CzResult;
 
     #[swift_bridge(swift_name = "rootPath")]
-    fn root_path(self: &CzOutcome) -> String;
+    fn root_path(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "rootReadonly")]
-    fn root_readonly(self: &CzOutcome) -> bool;
+    fn root_readonly(self: &CzResult) -> bool;
 
     #[swift_bridge(swift_name = "runtimeSpecVersionMajor")]
-    fn runtime_spec_version_major(self: &CzOutcome) -> isize;
+    fn runtime_spec_version_major(self: &CzResult) -> isize;
     #[swift_bridge(swift_name = "runtimeSpecVersionMinor")]
-    fn runtime_spec_version_minor(self: &CzOutcome) -> isize;
+    fn runtime_spec_version_minor(self: &CzResult) -> isize;
     #[swift_bridge(swift_name = "runtimeSpecVersionPatch")]
-    fn runtime_spec_version_patch(self: &CzOutcome) -> isize;
+    fn runtime_spec_version_patch(self: &CzResult) -> isize;
     #[swift_bridge(swift_name = "runtimeSpecVersionDev")]
-    fn runtime_spec_version_dev(self: &CzOutcome) -> String;
+    fn runtime_spec_version_dev(self: &CzResult) -> String;
   }
 
   extern "Swift" {
     // Model/Spec/Process.swift
     #[swift_bridge(swift_name = "processCwd")]
-    fn process_cwd(self: &CzOutcome) -> String;
+    fn process_cwd(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "processEnv")]
-    fn process_env(self: &CzOutcome) -> Vec<String>;
+    fn process_env(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "processConsoleSize")]
-    fn process_console_size(self: &CzOutcome) -> CzOutcome;
+    fn process_console_size(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "processSelinuxLabel")]
-    fn process_selinux_label(self: &CzOutcome) -> String;
+    fn process_selinux_label(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "processNoNewPrivileges")]
-    fn process_no_new_privileges(self: &CzOutcome) -> bool;
+    fn process_no_new_privileges(self: &CzResult) -> bool;
     #[swift_bridge(swift_name = "processCommandLine")]
-    fn process_command_line(self: &CzOutcome) -> String;
+    fn process_command_line(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "processOomScoreAdj")]
-    fn process_oom_score_adj(self: &CzOutcome) -> Option<isize>;
+    fn process_oom_score_adj(self: &CzResult) -> Option<isize>;
     #[swift_bridge(swift_name = "processCapabilities")]
-    fn process_capabilities(self: &CzOutcome) -> CzOutcome;
+    fn process_capabilities(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "processApparmorProfile")]
-    fn process_apparmor_profile(self: &CzOutcome) -> String;
+    fn process_apparmor_profile(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "processUser")]
-    fn process_user(self: &CzOutcome) -> CzOutcome;
+    fn process_user(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "processRlimits")]
-    fn process_rlimits(self: &CzOutcome) -> CzOutcome;
+    fn process_rlimits(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "processArgs")]
-    fn process_args(self: &CzOutcome) -> Vec<String>;
+    fn process_args(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "processTerminal")]
-    fn process_terminal(self: &CzOutcome) -> bool;
+    fn process_terminal(self: &CzResult) -> bool;
 
     // `Box`'s fields are internal, so Swift reads them by reflection.
     #[swift_bridge(swift_name = "boxHeight")]
-    fn box_height(self: &CzOutcome) -> usize;
+    fn box_height(self: &CzResult) -> usize;
     #[swift_bridge(swift_name = "boxWidth")]
-    fn box_width(self: &CzOutcome) -> usize;
+    fn box_width(self: &CzResult) -> usize;
 
     #[swift_bridge(swift_name = "userUid")]
-    fn user_uid(self: &CzOutcome) -> u32;
+    fn user_uid(self: &CzResult) -> u32;
     #[swift_bridge(swift_name = "userGid")]
-    fn user_gid(self: &CzOutcome) -> u32;
+    fn user_gid(self: &CzResult) -> u32;
     #[swift_bridge(swift_name = "userUmask")]
-    fn user_umask(self: &CzOutcome) -> Option<u32>;
+    fn user_umask(self: &CzResult) -> Option<u32>;
     #[swift_bridge(swift_name = "userAdditionalGids")]
-    fn user_additional_gids(self: &CzOutcome) -> Vec<u32>;
+    fn user_additional_gids(self: &CzResult) -> Vec<u32>;
     #[swift_bridge(swift_name = "userUsername")]
-    fn user_username(self: &CzOutcome) -> String;
+    fn user_username(self: &CzResult) -> String;
 
     #[swift_bridge(swift_name = "capabilitiesSet")]
-    fn capabilities_set(self: &CzOutcome, set: CapabilitySet) -> CzOutcome;
+    fn capabilities_set(self: &CzResult, set: CapabilitySet) -> CzResult;
 
     #[swift_bridge(swift_name = "rlimitType")]
-    fn rlimit_type(self: &CzOutcome) -> String;
+    fn rlimit_type(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "rlimitHard")]
-    fn rlimit_hard(self: &CzOutcome) -> u64;
+    fn rlimit_hard(self: &CzResult) -> u64;
     #[swift_bridge(swift_name = "rlimitSoft")]
-    fn rlimit_soft(self: &CzOutcome) -> u64;
+    fn rlimit_soft(self: &CzResult) -> u64;
   }
 
   extern "Swift" {
     // Model/Spec/Mount.swift
     #[swift_bridge(swift_name = "ociMountType")]
-    fn oci_mount_type(self: &CzOutcome) -> String;
+    fn oci_mount_type(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "ociMountSource")]
-    fn oci_mount_source(self: &CzOutcome) -> String;
+    fn oci_mount_source(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "ociMountDestination")]
-    fn oci_mount_destination(self: &CzOutcome) -> String;
+    fn oci_mount_destination(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "ociMountOptions")]
-    fn oci_mount_options(self: &CzOutcome) -> Vec<String>;
+    fn oci_mount_options(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "ociMountUidMappings")]
-    fn oci_mount_uid_mappings(self: &CzOutcome) -> CzOutcome;
+    fn oci_mount_uid_mappings(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "ociMountGidMappings")]
-    fn oci_mount_gid_mappings(self: &CzOutcome) -> CzOutcome;
+    fn oci_mount_gid_mappings(self: &CzResult) -> CzResult;
   }
 
   extern "Swift" {
     // Model/Spec/Hooks.swift
     #[swift_bridge(swift_name = "hookPath")]
-    fn hook_path(self: &CzOutcome) -> String;
+    fn hook_path(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "hookArgs")]
-    fn hook_args(self: &CzOutcome) -> Vec<String>;
+    fn hook_args(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "hookEnv")]
-    fn hook_env(self: &CzOutcome) -> Vec<String>;
+    fn hook_env(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "hookTimeout")]
-    fn hook_timeout(self: &CzOutcome) -> Option<isize>;
+    fn hook_timeout(self: &CzResult) -> Option<isize>;
     #[swift_bridge(swift_name = "hooksOf")]
-    fn hooks_of(self: &CzOutcome, kind: HookKind) -> CzOutcome;
+    fn hooks_of(self: &CzResult, kind: HooksProperty) -> CzResult;
   }
 
   extern "Swift" {
     // Model/Spec/Linux.swift
     #[swift_bridge(swift_name = "linuxUidMappings")]
-    fn linux_uid_mappings(self: &CzOutcome) -> CzOutcome;
+    fn linux_uid_mappings(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "linuxGidMappings")]
-    fn linux_gid_mappings(self: &CzOutcome) -> CzOutcome;
+    fn linux_gid_mappings(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "linuxSysctl")]
-    fn linux_sysctl(self: &CzOutcome) -> CzOutcome;
+    fn linux_sysctl(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "linuxResources")]
-    fn linux_resources(self: &CzOutcome) -> CzOutcome;
+    fn linux_resources(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "linuxCgroupsPath")]
-    fn linux_cgroups_path(self: &CzOutcome) -> String;
+    fn linux_cgroups_path(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "linuxNamespaces")]
-    fn linux_namespaces(self: &CzOutcome) -> CzOutcome;
+    fn linux_namespaces(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "linuxDevices")]
-    fn linux_devices(self: &CzOutcome) -> CzOutcome;
+    fn linux_devices(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "linuxSeccomp")]
-    fn linux_seccomp(self: &CzOutcome) -> CzOutcome;
+    fn linux_seccomp(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "linuxRootfsPropagation")]
-    fn linux_rootfs_propagation(self: &CzOutcome) -> String;
+    fn linux_rootfs_propagation(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "linuxMaskedPaths")]
-    fn linux_masked_paths(self: &CzOutcome) -> Vec<String>;
+    fn linux_masked_paths(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "linuxReadonlyPaths")]
-    fn linux_readonly_paths(self: &CzOutcome) -> Vec<String>;
+    fn linux_readonly_paths(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "linuxMountLabel")]
-    fn linux_mount_label(self: &CzOutcome) -> String;
+    fn linux_mount_label(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "linuxPersonality")]
-    fn linux_personality(self: &CzOutcome) -> CzOutcome;
+    fn linux_personality(self: &CzResult) -> CzResult;
 
     #[swift_bridge(swift_name = "namespaceType")]
-    fn namespace_type(self: &CzOutcome) -> String;
+    fn namespace_type(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "namespacePath")]
-    fn namespace_path(self: &CzOutcome) -> String;
+    fn namespace_path(self: &CzResult) -> String;
 
     #[swift_bridge(swift_name = "idMappingContainerID")]
-    fn id_mapping_container_id(self: &CzOutcome) -> u32;
+    fn id_mapping_container_id(self: &CzResult) -> u32;
     #[swift_bridge(swift_name = "idMappingHostID")]
-    fn id_mapping_host_id(self: &CzOutcome) -> u32;
+    fn id_mapping_host_id(self: &CzResult) -> u32;
     #[swift_bridge(swift_name = "idMappingSize")]
-    fn id_mapping_size(self: &CzOutcome) -> u32;
+    fn id_mapping_size(self: &CzResult) -> u32;
 
     #[swift_bridge(swift_name = "devicePath")]
-    fn device_path(self: &CzOutcome) -> String;
+    fn device_path(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "deviceType")]
-    fn device_type(self: &CzOutcome) -> String;
+    fn device_type(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "deviceMajor")]
-    fn device_major(self: &CzOutcome) -> i64;
+    fn device_major(self: &CzResult) -> i64;
     #[swift_bridge(swift_name = "deviceMinor")]
-    fn device_minor(self: &CzOutcome) -> i64;
+    fn device_minor(self: &CzResult) -> i64;
     #[swift_bridge(swift_name = "deviceFileMode")]
-    fn device_file_mode(self: &CzOutcome) -> Option<u32>;
+    fn device_file_mode(self: &CzResult) -> Option<u32>;
     #[swift_bridge(swift_name = "deviceUid")]
-    fn device_uid(self: &CzOutcome) -> Option<u32>;
+    fn device_uid(self: &CzResult) -> Option<u32>;
     #[swift_bridge(swift_name = "deviceGid")]
-    fn device_gid(self: &CzOutcome) -> Option<u32>;
+    fn device_gid(self: &CzResult) -> Option<u32>;
 
     #[swift_bridge(swift_name = "personalityDomain")]
-    fn personality_domain(self: &CzOutcome) -> String;
+    fn personality_domain(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "personalityFlags")]
-    fn personality_flags(self: &CzOutcome) -> Vec<String>;
+    fn personality_flags(self: &CzResult) -> Vec<String>;
   }
 
   extern "Swift" {
     // Model/Spec/Resources.swift
     #[swift_bridge(swift_name = "resourcesDevices")]
-    fn resources_devices(self: &CzOutcome) -> CzOutcome;
+    fn resources_devices(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "resourcesMemory")]
-    fn resources_memory(self: &CzOutcome) -> CzOutcome;
+    fn resources_memory(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "resourcesCpu")]
-    fn resources_cpu(self: &CzOutcome) -> CzOutcome;
+    fn resources_cpu(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "resourcesPids")]
-    fn resources_pids(self: &CzOutcome) -> CzOutcome;
+    fn resources_pids(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "resourcesBlockIO")]
-    fn resources_block_io(self: &CzOutcome) -> CzOutcome;
+    fn resources_block_io(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "resourcesHugepageLimits")]
-    fn resources_hugepage_limits(self: &CzOutcome) -> CzOutcome;
+    fn resources_hugepage_limits(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "resourcesNetwork")]
-    fn resources_network(self: &CzOutcome) -> CzOutcome;
+    fn resources_network(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "resourcesRdma")]
-    fn resources_rdma(self: &CzOutcome) -> CzOutcome;
+    fn resources_rdma(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "resourcesUnified")]
-    fn resources_unified(self: &CzOutcome) -> CzOutcome;
+    fn resources_unified(self: &CzResult) -> CzResult;
 
     #[swift_bridge(swift_name = "memoryLimit")]
-    fn memory_limit(self: &CzOutcome) -> Option<i64>;
+    fn memory_limit(self: &CzResult) -> Option<i64>;
     #[swift_bridge(swift_name = "memoryReservation")]
-    fn memory_reservation(self: &CzOutcome) -> Option<i64>;
+    fn memory_reservation(self: &CzResult) -> Option<i64>;
     #[swift_bridge(swift_name = "memorySwap")]
-    fn memory_swap(self: &CzOutcome) -> Option<i64>;
+    fn memory_swap(self: &CzResult) -> Option<i64>;
     #[swift_bridge(swift_name = "memoryKernel")]
-    fn memory_kernel(self: &CzOutcome) -> Option<i64>;
+    fn memory_kernel(self: &CzResult) -> Option<i64>;
     #[swift_bridge(swift_name = "memoryKernelTCP")]
-    fn memory_kernel_tcp(self: &CzOutcome) -> Option<i64>;
+    fn memory_kernel_tcp(self: &CzResult) -> Option<i64>;
     #[swift_bridge(swift_name = "memorySwappiness")]
-    fn memory_swappiness(self: &CzOutcome) -> Option<u64>;
+    fn memory_swappiness(self: &CzResult) -> Option<u64>;
     #[swift_bridge(swift_name = "memoryDisableOOMKiller")]
-    fn memory_disable_oom_killer(self: &CzOutcome) -> Option<bool>;
+    fn memory_disable_oom_killer(self: &CzResult) -> Option<bool>;
     #[swift_bridge(swift_name = "memoryUseHierarchy")]
-    fn memory_use_hierarchy(self: &CzOutcome) -> Option<bool>;
+    fn memory_use_hierarchy(self: &CzResult) -> Option<bool>;
     #[swift_bridge(swift_name = "memoryCheckBeforeUpdate")]
-    fn memory_check_before_update(self: &CzOutcome) -> Option<bool>;
+    fn memory_check_before_update(self: &CzResult) -> Option<bool>;
 
     #[swift_bridge(swift_name = "cpuShares")]
-    fn cpu_shares(self: &CzOutcome) -> Option<u64>;
+    fn cpu_shares(self: &CzResult) -> Option<u64>;
     #[swift_bridge(swift_name = "cpuQuota")]
-    fn cpu_quota(self: &CzOutcome) -> Option<i64>;
+    fn cpu_quota(self: &CzResult) -> Option<i64>;
     #[swift_bridge(swift_name = "cpuBurst")]
-    fn cpu_burst(self: &CzOutcome) -> Option<u64>;
+    fn cpu_burst(self: &CzResult) -> Option<u64>;
     #[swift_bridge(swift_name = "cpuPeriod")]
-    fn cpu_period(self: &CzOutcome) -> Option<u64>;
+    fn cpu_period(self: &CzResult) -> Option<u64>;
     #[swift_bridge(swift_name = "cpuRealtimeRuntime")]
-    fn cpu_realtime_runtime(self: &CzOutcome) -> Option<i64>;
+    fn cpu_realtime_runtime(self: &CzResult) -> Option<i64>;
     #[swift_bridge(swift_name = "cpuRealtimePeriod")]
-    fn cpu_realtime_period(self: &CzOutcome) -> Option<i64>;
+    fn cpu_realtime_period(self: &CzResult) -> Option<i64>;
     #[swift_bridge(swift_name = "cpuCpus")]
-    fn cpu_cpus(self: &CzOutcome) -> String;
+    fn cpu_cpus(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "cpuMems")]
-    fn cpu_mems(self: &CzOutcome) -> String;
+    fn cpu_mems(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "cpuIdle")]
-    fn cpu_idle(self: &CzOutcome) -> Option<i64>;
+    fn cpu_idle(self: &CzResult) -> Option<i64>;
 
     #[swift_bridge(swift_name = "pidsLimit")]
-    fn pids_limit(self: &CzOutcome) -> i64;
+    fn pids_limit(self: &CzResult) -> i64;
 
     #[swift_bridge(swift_name = "blockIOWeight")]
-    fn block_io_weight(self: &CzOutcome) -> Option<u16>;
+    fn block_io_weight(self: &CzResult) -> Option<u16>;
     #[swift_bridge(swift_name = "blockIOLeafWeight")]
-    fn block_io_leaf_weight(self: &CzOutcome) -> Option<u16>;
+    fn block_io_leaf_weight(self: &CzResult) -> Option<u16>;
     #[swift_bridge(swift_name = "blockIOWeightDevice")]
-    fn block_io_weight_device(self: &CzOutcome) -> CzOutcome;
+    fn block_io_weight_device(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "blockIOThrottle")]
-    fn block_io_throttle(self: &CzOutcome, kind: ThrottleKind) -> CzOutcome;
+    fn block_io_throttle(self: &CzResult, kind: ThrottleProperty) -> CzResult;
     #[swift_bridge(swift_name = "weightDeviceMajor")]
-    fn weight_device_major(self: &CzOutcome) -> i64;
+    fn weight_device_major(self: &CzResult) -> i64;
     #[swift_bridge(swift_name = "weightDeviceMinor")]
-    fn weight_device_minor(self: &CzOutcome) -> i64;
+    fn weight_device_minor(self: &CzResult) -> i64;
     #[swift_bridge(swift_name = "weightDeviceWeight")]
-    fn weight_device_weight(self: &CzOutcome) -> Option<u16>;
+    fn weight_device_weight(self: &CzResult) -> Option<u16>;
     #[swift_bridge(swift_name = "weightDeviceLeafWeight")]
-    fn weight_device_leaf_weight(self: &CzOutcome) -> Option<u16>;
+    fn weight_device_leaf_weight(self: &CzResult) -> Option<u16>;
     #[swift_bridge(swift_name = "throttleDeviceMajor")]
-    fn throttle_device_major(self: &CzOutcome) -> i64;
+    fn throttle_device_major(self: &CzResult) -> i64;
     #[swift_bridge(swift_name = "throttleDeviceMinor")]
-    fn throttle_device_minor(self: &CzOutcome) -> i64;
+    fn throttle_device_minor(self: &CzResult) -> i64;
     #[swift_bridge(swift_name = "throttleDeviceRate")]
-    fn throttle_device_rate(self: &CzOutcome) -> u64;
+    fn throttle_device_rate(self: &CzResult) -> u64;
 
     #[swift_bridge(swift_name = "hugepageLimitPagesize")]
-    fn hugepage_limit_pagesize(self: &CzOutcome) -> String;
+    fn hugepage_limit_pagesize(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "hugepageLimitLimit")]
-    fn hugepage_limit_limit(self: &CzOutcome) -> u64;
+    fn hugepage_limit_limit(self: &CzResult) -> u64;
 
     #[swift_bridge(swift_name = "networkClassID")]
-    fn network_class_id(self: &CzOutcome) -> Option<u32>;
+    fn network_class_id(self: &CzResult) -> Option<u32>;
     #[swift_bridge(swift_name = "networkPriorities")]
-    fn network_priorities(self: &CzOutcome) -> CzOutcome;
+    fn network_priorities(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "interfacePriorityName")]
-    fn interface_priority_name(self: &CzOutcome) -> String;
+    fn interface_priority_name(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "interfacePriorityPriority")]
-    fn interface_priority_priority(self: &CzOutcome) -> u32;
+    fn interface_priority_priority(self: &CzResult) -> u32;
 
     #[swift_bridge(swift_name = "rdmaHcsHandles")]
-    fn rdma_hcs_handles(self: &CzOutcome) -> Option<u32>;
+    fn rdma_hcs_handles(self: &CzResult) -> Option<u32>;
     #[swift_bridge(swift_name = "rdmaHcaObjects")]
-    fn rdma_hca_objects(self: &CzOutcome) -> Option<u32>;
+    fn rdma_hca_objects(self: &CzResult) -> Option<u32>;
 
     #[swift_bridge(swift_name = "deviceCgroupAllow")]
-    fn device_cgroup_allow(self: &CzOutcome) -> bool;
+    fn device_cgroup_allow(self: &CzResult) -> bool;
     #[swift_bridge(swift_name = "deviceCgroupType")]
-    fn device_cgroup_type(self: &CzOutcome) -> String;
+    fn device_cgroup_type(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "deviceCgroupMajor")]
-    fn device_cgroup_major(self: &CzOutcome) -> Option<i64>;
+    fn device_cgroup_major(self: &CzResult) -> Option<i64>;
     #[swift_bridge(swift_name = "deviceCgroupMinor")]
-    fn device_cgroup_minor(self: &CzOutcome) -> Option<i64>;
+    fn device_cgroup_minor(self: &CzResult) -> Option<i64>;
     #[swift_bridge(swift_name = "deviceCgroupAccess")]
-    fn device_cgroup_access(self: &CzOutcome) -> Option<String>;
+    fn device_cgroup_access(self: &CzResult) -> Option<String>;
   }
 
   extern "Swift" {
     // Model/Spec/Seccomp.swift
     #[swift_bridge(swift_name = "seccompDefaultAction")]
-    fn seccomp_default_action(self: &CzOutcome) -> String;
+    fn seccomp_default_action(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "seccompDefaultErrnoRet")]
-    fn seccomp_default_errno_ret(self: &CzOutcome) -> Option<usize>;
+    fn seccomp_default_errno_ret(self: &CzResult) -> Option<usize>;
     #[swift_bridge(swift_name = "seccompArchitectures")]
-    fn seccomp_architectures(self: &CzOutcome) -> Vec<String>;
+    fn seccomp_architectures(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "seccompFlags")]
-    fn seccomp_flags(self: &CzOutcome) -> Vec<String>;
+    fn seccomp_flags(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "seccompListenerPath")]
-    fn seccomp_listener_path(self: &CzOutcome) -> String;
+    fn seccomp_listener_path(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "seccompListenerMetadata")]
-    fn seccomp_listener_metadata(self: &CzOutcome) -> String;
+    fn seccomp_listener_metadata(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "seccompSyscalls")]
-    fn seccomp_syscalls(self: &CzOutcome) -> CzOutcome;
+    fn seccomp_syscalls(self: &CzResult) -> CzResult;
 
     #[swift_bridge(swift_name = "syscallNames")]
-    fn syscall_names(self: &CzOutcome) -> Vec<String>;
+    fn syscall_names(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "syscallAction")]
-    fn syscall_action(self: &CzOutcome) -> String;
+    fn syscall_action(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "syscallErrnoRet")]
-    fn syscall_errno_ret(self: &CzOutcome) -> Option<usize>;
+    fn syscall_errno_ret(self: &CzResult) -> Option<usize>;
     #[swift_bridge(swift_name = "syscallArgs")]
-    fn syscall_args(self: &CzOutcome) -> CzOutcome;
+    fn syscall_args(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "seccompArgIndex")]
-    fn seccomp_arg_index(self: &CzOutcome) -> usize;
+    fn seccomp_arg_index(self: &CzResult) -> usize;
     #[swift_bridge(swift_name = "seccompArgValue")]
-    fn seccomp_arg_value(self: &CzOutcome) -> u64;
+    fn seccomp_arg_value(self: &CzResult) -> u64;
     #[swift_bridge(swift_name = "seccompArgValueTwo")]
-    fn seccomp_arg_value_two(self: &CzOutcome) -> u64;
+    fn seccomp_arg_value_two(self: &CzResult) -> u64;
     #[swift_bridge(swift_name = "seccompArgOp")]
-    fn seccomp_arg_op(self: &CzOutcome) -> String;
+    fn seccomp_arg_op(self: &CzResult) -> String;
   }
 
   extern "Swift" {
     // Spec.swift
     #[swift_bridge(swift_name = "processFromImageConfig")]
-    fn cz_process_from_image_config(config: RustImageConfig) -> CzOutcome;
+    fn cz_process_from_image_config(config: RustImageConfig) -> CzResult;
     #[swift_bridge(swift_name = "processDescription")]
-    fn cz_process_description(process: RustProcess) -> CzOutcome;
+    fn cz_process_description(process: RustProcess) -> CzResult;
     #[swift_bridge(swift_name = "hookDescription")]
-    fn cz_hook_description(hook: RustHook) -> CzOutcome;
+    fn cz_hook_description(hook: RustHook) -> CzResult;
     #[swift_bridge(swift_name = "decodeLinuxSeccomp")]
-    fn cz_linux_seccomp_decode(data: Vec<u8>) -> CzOutcome;
+    fn cz_linux_seccomp_decode(data: Vec<u8>) -> CzResult;
     // `capabilities` stands for `nil` when `has_capabilities` is false.
     #[swift_bridge(swift_name = "defaultSeccompProfile")]
     fn cz_linux_seccomp_default_profile(
       #[swift_bridge(label = "hasCapabilities")] has_capabilities: bool,
       capabilities: RustOciLinuxCapabilities,
       arch: &str,
-    ) -> CzOutcome;
-    // The outcome holds the case's `rawValue`, or `Absent`.
+    ) -> CzResult;
+    // The result holds the case's `rawValue`, or `Absent`.
     #[swift_bridge(swift_name = "currentArch")]
-    fn cz_arch_current() -> CzOutcome;
+    fn cz_arch_current() -> CzResult;
     #[swift_bridge(swift_name = "currentVerifiedArch")]
-    fn cz_arch_current_verified() -> CzOutcome;
+    fn cz_arch_current_verified() -> CzResult;
     #[swift_bridge(swift_name = "currentRuntimeSpecVersion")]
-    fn cz_runtime_spec_version_current() -> CzOutcome;
+    fn cz_runtime_spec_version_current() -> CzResult;
     #[swift_bridge(swift_name = "linuxRLimitToOCI")]
-    fn cz_linux_rlimit_to_oci(rlimit: RustLinuxRLimit) -> CzOutcome;
+    fn cz_linux_rlimit_to_oci(rlimit: RustLinuxRLimit) -> CzResult;
     #[swift_bridge(swift_name = "linuxCapabilitiesToOCI")]
-    fn cz_linux_capabilities_to_oci(capabilities: RustLinuxCapabilities) -> CzOutcome;
+    fn cz_linux_capabilities_to_oci(capabilities: RustLinuxCapabilities) -> CzResult;
     #[swift_bridge(swift_name = "systemPlatformOCIPlatform")]
-    fn cz_system_platform_oci_platform(platform: RustSystemPlatform) -> CzOutcome;
+    fn cz_system_platform_oci_platform(platform: RustSystemPlatform) -> CzResult;
 
-    // `Bundle`, as its path. Each outcome holds a path, except `loadConfig`'s,
+    // `Bundle`, as its path. Each result holds a path, except `loadConfig`'s,
     // which holds a `Spec`.
     #[swift_bridge(swift_name = "createBundle")]
-    fn cz_bundle_create(path: &str, spec: RustSpec) -> CzOutcome;
+    fn cz_bundle_create(path: &str, spec: RustSpec) -> CzResult;
     #[swift_bridge(swift_name = "createBundleFromData")]
-    fn cz_bundle_create_from_data(path: &str, spec: Vec<u8>) -> CzOutcome;
+    fn cz_bundle_create_from_data(path: &str, spec: Vec<u8>) -> CzResult;
     #[swift_bridge(swift_name = "loadBundle")]
-    fn cz_bundle_load(path: &str) -> CzOutcome;
+    fn cz_bundle_load(path: &str) -> CzResult;
     #[swift_bridge(swift_name = "bundleConfigPath")]
-    fn cz_bundle_config_path(path: &str) -> CzOutcome;
+    fn cz_bundle_config_path(path: &str) -> CzResult;
     #[swift_bridge(swift_name = "bundleRootfsPath")]
-    fn cz_bundle_rootfs_path(path: &str) -> CzOutcome;
+    fn cz_bundle_rootfs_path(path: &str) -> CzResult;
     #[swift_bridge(swift_name = "deleteBundle")]
-    fn cz_bundle_delete(path: &str) -> CzOutcome;
+    fn cz_bundle_delete(path: &str) -> CzResult;
     #[swift_bridge(swift_name = "bundleLoadConfig")]
-    fn cz_bundle_load_config(path: &str) -> CzOutcome;
+    fn cz_bundle_load_config(path: &str) -> CzResult;
 
     // For unit tests: an enum's raw values in the order of Rust's `ALL`,
     // `seccompFdName`, and what a type's initializer makes with no arguments.
@@ -1575,21 +1579,21 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "seccompFdName")]
     fn cz_seccomp_fd_name() -> String;
     #[swift_bridge(swift_name = "defaultValue")]
-    fn cz_default(name: &str) -> CzOutcome;
+    fn cz_default(name: &str) -> CzResult;
   }
 
   extern "Swift" {
     // Reference.swift
     type CzReference;
     #[swift_bridge(swift_name = "newReference")]
-    fn cz_reference_new(path: &str, domain: Option<String>, tag: Option<String>, digest: Option<String>) -> CzOutcome;
+    fn cz_reference_new(path: &str, domain: Option<String>, tag: Option<String>, digest: Option<String>) -> CzResult;
     #[swift_bridge(swift_name = "parseReference")]
-    fn cz_reference_parse(string: &str) -> CzOutcome;
+    fn cz_reference_parse(string: &str) -> CzResult;
     #[swift_bridge(swift_name = "referenceWithName")]
-    fn cz_reference_with_name(name: &str) -> CzOutcome;
+    fn cz_reference_with_name(name: &str) -> CzResult;
     #[swift_bridge(swift_name = "referenceResolveDomain")]
-    fn cz_reference_resolve_domain(domain: &str) -> CzOutcome;
-    fn reference(self: &CzOutcome) -> CzReference;
+    fn cz_reference_resolve_domain(domain: &str) -> CzResult;
+    fn reference(self: &CzResult) -> CzReference;
     fn domain(self: &CzReference) -> Option<String>;
     #[swift_bridge(swift_name = "resolvedDomain")]
     fn resolved_domain(self: &CzReference) -> Option<String>;
@@ -1599,24 +1603,24 @@ pub(crate) mod ffi {
     fn name(self: &CzReference) -> String;
     fn description(self: &CzReference) -> String;
     #[swift_bridge(swift_name = "withTag")]
-    fn with_tag(self: &CzReference, tag: &str) -> CzOutcome;
+    fn with_tag(self: &CzReference, tag: &str) -> CzResult;
     #[swift_bridge(swift_name = "withDigest")]
-    fn with_digest(self: &CzReference, digest: &str) -> CzOutcome;
+    fn with_digest(self: &CzReference, digest: &str) -> CzResult;
     fn normalize(self: &CzReference);
 
     // `ParsedDigest`, as its `encoded`.
     #[swift_bridge(swift_name = "parsedDigestEncoded")]
-    fn parsed_digest_encoded(self: &CzOutcome) -> String;
+    fn parsed_digest_encoded(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "parseDigest")]
-    fn cz_parsed_digest_parse(digest: &str) -> CzOutcome;
+    fn cz_parsed_digest_parse(digest: &str) -> CzResult;
     #[swift_bridge(swift_name = "parseDigestPathComponent")]
-    fn cz_parsed_digest_parse_path_component(component: &str) -> CzOutcome;
+    fn cz_parsed_digest_parse_path_component(component: &str) -> CzResult;
     #[swift_bridge(swift_name = "digestIsValid")]
-    fn cz_parsed_digest_is_valid(digest: &str) -> CzOutcome;
+    fn cz_parsed_digest_is_valid(digest: &str) -> CzResult;
     #[swift_bridge(swift_name = "digestDescription")]
-    fn cz_parsed_digest_description(encoded: &str) -> CzOutcome;
+    fn cz_parsed_digest_description(encoded: &str) -> CzResult;
     #[swift_bridge(swift_name = "digestPath")]
-    fn cz_parsed_digest_path(encoded: &str, root: &str) -> CzOutcome;
+    fn cz_parsed_digest_path(encoded: &str, root: &str) -> CzResult;
     // For a test that compares Rust's copy with it.
     #[swift_bridge(swift_name = "digestAlgorithm")]
     fn cz_parsed_digest_algorithm() -> String;
@@ -1627,11 +1631,11 @@ pub(crate) mod ffi {
     //
     // `ProgressEvent.event`, of the case and value Rust holds.
     #[swift_bridge(swift_name = "progressEventEvent")]
-    fn cz_progress_event_event(kind: ProgressKind, value: i64) -> CzOutcome;
+    fn cz_progress_event_event(kind: ProgressEventKind, value: i64) -> CzResult;
 
     // `ProxyUtils.proxyFromEnvironment(scheme:host:env:)`, with `env` as its
     // keys and values, or Swift's default when `has_env` is false. The
-    // outcome holds the URL's `absoluteString`, or `Absent`.
+    // result holds the URL's `absoluteString`, or `Absent`.
     #[swift_bridge(swift_name = "proxyFromEnvironment")]
     fn cz_proxy_from_environment(
       scheme: Option<String>,
@@ -1639,13 +1643,13 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "hasEnv")] has_env: bool,
       #[swift_bridge(label = "envKeys")] env_keys: Vec<String>,
       #[swift_bridge(label = "envValues")] env_values: Vec<String>,
-    ) -> CzOutcome;
-    // An `AllocatorError`'s case, and an outcome holding a list of what the
+    ) -> CzResult;
+    // An `AllocatorError`'s case, and a result holding a list of what the
     // case carries.
-    #[swift_bridge(swift_name = "allocatorErrorCase")]
-    fn allocator_error_case(self: &CzOutcome) -> AllocatorErrorCase;
+    #[swift_bridge(swift_name = "allocatorErrorKind")]
+    fn allocator_error_kind(self: &CzResult) -> AllocatorErrorKind;
     #[swift_bridge(swift_name = "allocatorErrorPayload")]
-    fn allocator_error_payload(self: &CzOutcome) -> CzOutcome;
+    fn allocator_error_payload(self: &CzResult) -> CzResult;
   }
 
   extern "Swift" {
@@ -1655,19 +1659,19 @@ pub(crate) mod ffi {
     // getters also read the address inside a held `IPAddress`, CIDR block or
     // `CIDR`, and `prefixLength` reads the prefix of a CIDR block or `CIDR`.
     #[swift_bridge(swift_name = "isIPv6")]
-    fn is_ipv6(self: &CzOutcome) -> bool;
+    fn is_ipv6(self: &CzResult) -> bool;
     #[swift_bridge(swift_name = "ipv4Value")]
-    fn ipv4_value(self: &CzOutcome) -> u32;
+    fn ipv4_value(self: &CzResult) -> u32;
     #[swift_bridge(swift_name = "ipv6High")]
-    fn ipv6_high(self: &CzOutcome) -> u64;
+    fn ipv6_high(self: &CzResult) -> u64;
     #[swift_bridge(swift_name = "ipv6Low")]
-    fn ipv6_low(self: &CzOutcome) -> u64;
+    fn ipv6_low(self: &CzResult) -> u64;
     #[swift_bridge(swift_name = "ipv6Zone")]
-    fn ipv6_zone(self: &CzOutcome) -> Option<String>;
+    fn ipv6_zone(self: &CzResult) -> Option<String>;
     #[swift_bridge(swift_name = "prefixLength")]
-    fn prefix_length(self: &CzOutcome) -> u8;
+    fn prefix_length(self: &CzResult) -> u8;
     #[swift_bridge(swift_name = "macValue")]
-    fn mac_value(self: &CzOutcome) -> u64;
+    fn mac_value(self: &CzResult) -> u64;
   }
 
   extern "Swift" {
@@ -1675,175 +1679,175 @@ pub(crate) mod ffi {
     //
     // `IPv4Address`, as its value.
     #[swift_bridge(swift_name = "ipv4AddressFromBytes")]
-    fn cz_ipv4_address_from_bytes(bytes: Vec<u8>) -> CzOutcome;
+    fn cz_ipv4_address_from_bytes(bytes: Vec<u8>) -> CzResult;
     #[swift_bridge(swift_name = "parseIPv4Address")]
-    fn cz_ipv4_address_parse(string: &str) -> CzOutcome;
+    fn cz_ipv4_address_parse(string: &str) -> CzResult;
     #[swift_bridge(swift_name = "ipv4AddressBytes")]
-    fn cz_ipv4_address_bytes(value: u32) -> CzOutcome;
+    fn cz_ipv4_address_bytes(value: u32) -> CzResult;
     #[swift_bridge(swift_name = "ipv4AddressDescription")]
-    fn cz_ipv4_address_description(value: u32) -> CzOutcome;
+    fn cz_ipv4_address_description(value: u32) -> CzResult;
     #[swift_bridge(swift_name = "ipv4AddressIsUnspecified")]
-    fn cz_ipv4_address_is_unspecified(value: u32) -> CzOutcome;
+    fn cz_ipv4_address_is_unspecified(value: u32) -> CzResult;
     #[swift_bridge(swift_name = "ipv4AddressIsLoopback")]
-    fn cz_ipv4_address_is_loopback(value: u32) -> CzOutcome;
+    fn cz_ipv4_address_is_loopback(value: u32) -> CzResult;
     #[swift_bridge(swift_name = "ipv4AddressIsMulticast")]
-    fn cz_ipv4_address_is_multicast(value: u32) -> CzOutcome;
+    fn cz_ipv4_address_is_multicast(value: u32) -> CzResult;
     #[swift_bridge(swift_name = "ipv4AddressIsLinkLocal")]
-    fn cz_ipv4_address_is_link_local(value: u32) -> CzOutcome;
+    fn cz_ipv4_address_is_link_local(value: u32) -> CzResult;
     #[swift_bridge(swift_name = "ipv4AddressIsBroadcast")]
-    fn cz_ipv4_address_is_broadcast(value: u32) -> CzOutcome;
+    fn cz_ipv4_address_is_broadcast(value: u32) -> CzResult;
     #[swift_bridge(swift_name = "ipv4AddressLessThan")]
-    fn cz_ipv4_address_less_than(lhs: u32, rhs: u32) -> CzOutcome;
+    fn cz_ipv4_address_less_than(lhs: u32, rhs: u32) -> CzResult;
 
     #[swift_bridge(swift_name = "parseIPv6Address")]
-    fn cz_ipv6_address_parse(address: &str) -> CzOutcome;
+    fn cz_ipv6_address_parse(address: &str) -> CzResult;
     #[swift_bridge(swift_name = "ipv6AddressFromBytes")]
-    fn cz_ipv6_address_from_bytes(bytes: Vec<u8>, zone: Option<String>) -> CzOutcome;
+    fn cz_ipv6_address_from_bytes(bytes: Vec<u8>, zone: Option<String>) -> CzResult;
     #[swift_bridge(swift_name = "ipv6AddressUnspecified")]
-    fn cz_ipv6_address_unspecified() -> CzOutcome;
+    fn cz_ipv6_address_unspecified() -> CzResult;
     #[swift_bridge(swift_name = "ipv6AddressLoopback")]
-    fn cz_ipv6_address_loopback() -> CzOutcome;
+    fn cz_ipv6_address_loopback() -> CzResult;
     #[swift_bridge(swift_name = "ipv6AddressBytes")]
-    fn cz_ipv6_address_bytes(address: RustIPv6Address) -> CzOutcome;
+    fn cz_ipv6_address_bytes(address: RustIPv6Address) -> CzResult;
     #[swift_bridge(swift_name = "ipv6AddressDescription")]
-    fn cz_ipv6_address_description(address: RustIPv6Address) -> CzOutcome;
+    fn cz_ipv6_address_description(address: RustIPv6Address) -> CzResult;
     #[swift_bridge(swift_name = "ipv6AddressIsUnspecified")]
-    fn cz_ipv6_address_is_unspecified(address: RustIPv6Address) -> CzOutcome;
+    fn cz_ipv6_address_is_unspecified(address: RustIPv6Address) -> CzResult;
     #[swift_bridge(swift_name = "ipv6AddressIsLoopback")]
-    fn cz_ipv6_address_is_loopback(address: RustIPv6Address) -> CzOutcome;
+    fn cz_ipv6_address_is_loopback(address: RustIPv6Address) -> CzResult;
     #[swift_bridge(swift_name = "ipv6AddressIsMulticast")]
-    fn cz_ipv6_address_is_multicast(address: RustIPv6Address) -> CzOutcome;
+    fn cz_ipv6_address_is_multicast(address: RustIPv6Address) -> CzResult;
     #[swift_bridge(swift_name = "ipv6AddressIsLinkLocal")]
-    fn cz_ipv6_address_is_link_local(address: RustIPv6Address) -> CzOutcome;
+    fn cz_ipv6_address_is_link_local(address: RustIPv6Address) -> CzResult;
     #[swift_bridge(swift_name = "ipv6AddressIsUniqueLocal")]
-    fn cz_ipv6_address_is_unique_local(address: RustIPv6Address) -> CzOutcome;
+    fn cz_ipv6_address_is_unique_local(address: RustIPv6Address) -> CzResult;
     #[swift_bridge(swift_name = "ipv6AddressIsGlobalUnicast")]
-    fn cz_ipv6_address_is_global_unicast(address: RustIPv6Address) -> CzOutcome;
+    fn cz_ipv6_address_is_global_unicast(address: RustIPv6Address) -> CzResult;
     #[swift_bridge(swift_name = "ipv6AddressIsDocumentation")]
-    fn cz_ipv6_address_is_documentation(address: RustIPv6Address) -> CzOutcome;
+    fn cz_ipv6_address_is_documentation(address: RustIPv6Address) -> CzResult;
     #[swift_bridge(swift_name = "ipv6AddressLessThan")]
-    fn cz_ipv6_address_less_than(lhs: RustIPv6Address, rhs: RustIPv6Address) -> CzOutcome;
+    fn cz_ipv6_address_less_than(lhs: RustIPv6Address, rhs: RustIPv6Address) -> CzResult;
 
     #[swift_bridge(swift_name = "parseIPAddress")]
-    fn cz_ip_address_parse(string: &str) -> CzOutcome;
+    fn cz_ip_address_parse(string: &str) -> CzResult;
     #[swift_bridge(swift_name = "ipAddressDescription")]
-    fn cz_ip_address_description(address: RustIpAddress) -> CzOutcome;
+    fn cz_ip_address_description(address: RustIpAddress) -> CzResult;
     #[swift_bridge(swift_name = "ipAddressIsV4")]
-    fn cz_ip_address_is_v4(address: RustIpAddress) -> CzOutcome;
+    fn cz_ip_address_is_v4(address: RustIpAddress) -> CzResult;
     #[swift_bridge(swift_name = "ipAddressIsV6")]
-    fn cz_ip_address_is_v6(address: RustIpAddress) -> CzOutcome;
+    fn cz_ip_address_is_v6(address: RustIpAddress) -> CzResult;
     #[swift_bridge(swift_name = "ipAddressIPv4")]
-    fn cz_ip_address_ipv4(address: RustIpAddress) -> CzOutcome;
+    fn cz_ip_address_ipv4(address: RustIpAddress) -> CzResult;
     #[swift_bridge(swift_name = "ipAddressIPv6")]
-    fn cz_ip_address_ipv6(address: RustIpAddress) -> CzOutcome;
+    fn cz_ip_address_ipv6(address: RustIpAddress) -> CzResult;
     #[swift_bridge(swift_name = "ipAddressIsLoopback")]
-    fn cz_ip_address_is_loopback(address: RustIpAddress) -> CzOutcome;
+    fn cz_ip_address_is_loopback(address: RustIpAddress) -> CzResult;
     #[swift_bridge(swift_name = "ipAddressIsMulticast")]
-    fn cz_ip_address_is_multicast(address: RustIpAddress) -> CzOutcome;
+    fn cz_ip_address_is_multicast(address: RustIpAddress) -> CzResult;
     #[swift_bridge(swift_name = "ipAddressIsUnspecified")]
-    fn cz_ip_address_is_unspecified(address: RustIpAddress) -> CzOutcome;
+    fn cz_ip_address_is_unspecified(address: RustIpAddress) -> CzResult;
 
     // `Prefix`, as its length.
     #[swift_bridge(swift_name = "prefixWithLength")]
-    fn cz_prefix_new(length: u8) -> CzOutcome;
+    fn cz_prefix_new(length: u8) -> CzResult;
     #[swift_bridge(swift_name = "prefixIPv4")]
-    fn cz_prefix_ipv4(length: u8) -> CzOutcome;
+    fn cz_prefix_ipv4(length: u8) -> CzResult;
     #[swift_bridge(swift_name = "prefixIPv6")]
-    fn cz_prefix_ipv6(length: u8) -> CzOutcome;
+    fn cz_prefix_ipv6(length: u8) -> CzResult;
     #[swift_bridge(swift_name = "prefixDescription")]
-    fn cz_prefix_description(length: u8) -> CzOutcome;
+    fn cz_prefix_description(length: u8) -> CzResult;
     #[swift_bridge(swift_name = "prefixSuffixMask32")]
-    fn cz_prefix_suffix_mask32(length: u8) -> CzOutcome;
+    fn cz_prefix_suffix_mask32(length: u8) -> CzResult;
     #[swift_bridge(swift_name = "prefixPrefixMask32")]
-    fn cz_prefix_prefix_mask32(length: u8) -> CzOutcome;
+    fn cz_prefix_prefix_mask32(length: u8) -> CzResult;
     #[swift_bridge(swift_name = "prefixSuffixMask128")]
-    fn cz_prefix_suffix_mask128(length: u8) -> CzOutcome;
+    fn cz_prefix_suffix_mask128(length: u8) -> CzResult;
     #[swift_bridge(swift_name = "prefixPrefixMask128")]
-    fn cz_prefix_prefix_mask128(length: u8) -> CzOutcome;
+    fn cz_prefix_prefix_mask128(length: u8) -> CzResult;
 
     // `CIDRv4`, as its address's value and its prefix's length.
     #[swift_bridge(swift_name = "parseCIDRv4")]
-    fn cz_cidr_v4_parse(cidr: &str) -> CzOutcome;
+    fn cz_cidr_v4_parse(cidr: &str) -> CzResult;
     #[swift_bridge(swift_name = "cidrV4")]
-    fn cz_cidr_v4_new(address: u32, prefix: u8) -> CzOutcome;
+    fn cz_cidr_v4_new(address: u32, prefix: u8) -> CzResult;
     #[swift_bridge(swift_name = "cidrV4FromRange")]
-    fn cz_cidr_v4_from_range(lower: u32, upper: u32) -> CzOutcome;
+    fn cz_cidr_v4_from_range(lower: u32, upper: u32) -> CzResult;
     #[swift_bridge(swift_name = "cidrV4Lower")]
-    fn cz_cidr_v4_lower(address: u32, prefix: u8) -> CzOutcome;
+    fn cz_cidr_v4_lower(address: u32, prefix: u8) -> CzResult;
     #[swift_bridge(swift_name = "cidrV4Upper")]
-    fn cz_cidr_v4_upper(address: u32, prefix: u8) -> CzOutcome;
+    fn cz_cidr_v4_upper(address: u32, prefix: u8) -> CzResult;
     #[swift_bridge(swift_name = "cidrV4Gateway")]
-    fn cz_cidr_v4_gateway(address: u32, prefix: u8) -> CzOutcome;
+    fn cz_cidr_v4_gateway(address: u32, prefix: u8) -> CzResult;
     #[swift_bridge(swift_name = "cidrV4Contains")]
-    fn cz_cidr_v4_contains(address: u32, prefix: u8, ip: u32) -> CzOutcome;
+    fn cz_cidr_v4_contains(address: u32, prefix: u8, ip: u32) -> CzResult;
     #[swift_bridge(swift_name = "cidrV4Description")]
-    fn cz_cidr_v4_description(address: u32, prefix: u8) -> CzOutcome;
+    fn cz_cidr_v4_description(address: u32, prefix: u8) -> CzResult;
 
     // `CIDRv6`, as its address and its prefix's length.
     #[swift_bridge(swift_name = "parseCIDRv6")]
-    fn cz_cidr_v6_parse(cidr: &str) -> CzOutcome;
+    fn cz_cidr_v6_parse(cidr: &str) -> CzResult;
     #[swift_bridge(swift_name = "cidrV6")]
-    fn cz_cidr_v6_new(address: RustIPv6Address, prefix: u8) -> CzOutcome;
+    fn cz_cidr_v6_new(address: RustIPv6Address, prefix: u8) -> CzResult;
     #[swift_bridge(swift_name = "cidrV6FromRange")]
-    fn cz_cidr_v6_from_range(lower: RustIPv6Address, upper: RustIPv6Address) -> CzOutcome;
+    fn cz_cidr_v6_from_range(lower: RustIPv6Address, upper: RustIPv6Address) -> CzResult;
     #[swift_bridge(swift_name = "cidrV6Lower")]
-    fn cz_cidr_v6_lower(address: RustIPv6Address, prefix: u8) -> CzOutcome;
+    fn cz_cidr_v6_lower(address: RustIPv6Address, prefix: u8) -> CzResult;
     #[swift_bridge(swift_name = "cidrV6Upper")]
-    fn cz_cidr_v6_upper(address: RustIPv6Address, prefix: u8) -> CzOutcome;
+    fn cz_cidr_v6_upper(address: RustIPv6Address, prefix: u8) -> CzResult;
     #[swift_bridge(swift_name = "cidrV6Gateway")]
-    fn cz_cidr_v6_gateway(address: RustIPv6Address, prefix: u8) -> CzOutcome;
+    fn cz_cidr_v6_gateway(address: RustIPv6Address, prefix: u8) -> CzResult;
     #[swift_bridge(swift_name = "cidrV6Contains")]
-    fn cz_cidr_v6_contains(address: RustIPv6Address, prefix: u8, ip: RustIPv6Address) -> CzOutcome;
+    fn cz_cidr_v6_contains(address: RustIPv6Address, prefix: u8, ip: RustIPv6Address) -> CzResult;
     #[swift_bridge(swift_name = "cidrV6Description")]
-    fn cz_cidr_v6_description(address: RustIPv6Address, prefix: u8) -> CzOutcome;
+    fn cz_cidr_v6_description(address: RustIPv6Address, prefix: u8) -> CzResult;
 
     // `CIDR`, as its case's address and its prefix's length.
     #[swift_bridge(swift_name = "parseCIDR")]
-    fn cz_cidr_parse(cidr: &str) -> CzOutcome;
+    fn cz_cidr_parse(cidr: &str) -> CzResult;
     #[swift_bridge(swift_name = "cidr")]
-    fn cz_cidr_new(address: RustIpAddress, prefix: u8) -> CzOutcome;
+    fn cz_cidr_new(address: RustIpAddress, prefix: u8) -> CzResult;
     #[swift_bridge(swift_name = "cidrFromRange")]
-    fn cz_cidr_from_range(lower: RustIpAddress, upper: RustIpAddress) -> CzOutcome;
+    fn cz_cidr_from_range(lower: RustIpAddress, upper: RustIpAddress) -> CzResult;
     #[swift_bridge(swift_name = "cidrAddress")]
-    fn cz_cidr_address(address: RustIpAddress, prefix: u8) -> CzOutcome;
+    fn cz_cidr_address(address: RustIpAddress, prefix: u8) -> CzResult;
     #[swift_bridge(swift_name = "cidrPrefix")]
-    fn cz_cidr_prefix(address: RustIpAddress, prefix: u8) -> CzOutcome;
+    fn cz_cidr_prefix(address: RustIpAddress, prefix: u8) -> CzResult;
     #[swift_bridge(swift_name = "cidrLower")]
-    fn cz_cidr_lower(address: RustIpAddress, prefix: u8) -> CzOutcome;
+    fn cz_cidr_lower(address: RustIpAddress, prefix: u8) -> CzResult;
     #[swift_bridge(swift_name = "cidrUpper")]
-    fn cz_cidr_upper(address: RustIpAddress, prefix: u8) -> CzOutcome;
+    fn cz_cidr_upper(address: RustIpAddress, prefix: u8) -> CzResult;
     #[swift_bridge(swift_name = "cidrContains")]
-    fn cz_cidr_contains(address: RustIpAddress, prefix: u8, ip: RustIpAddress) -> CzOutcome;
+    fn cz_cidr_contains(address: RustIpAddress, prefix: u8, ip: RustIpAddress) -> CzResult;
     #[swift_bridge(swift_name = "cidrDescription")]
-    fn cz_cidr_description(address: RustIpAddress, prefix: u8) -> CzOutcome;
+    fn cz_cidr_description(address: RustIpAddress, prefix: u8) -> CzResult;
 
     // `MACAddress`, as its value.
     #[swift_bridge(swift_name = "macAddress")]
-    fn cz_mac_address_new(value: u64) -> CzOutcome;
+    fn cz_mac_address_new(value: u64) -> CzResult;
     #[swift_bridge(swift_name = "macAddressFromBytes")]
-    fn cz_mac_address_from_bytes(bytes: Vec<u8>) -> CzOutcome;
+    fn cz_mac_address_from_bytes(bytes: Vec<u8>) -> CzResult;
     #[swift_bridge(swift_name = "parseMACAddress")]
-    fn cz_mac_address_parse(string: &str) -> CzOutcome;
+    fn cz_mac_address_parse(string: &str) -> CzResult;
     #[swift_bridge(swift_name = "macAddressBytes")]
-    fn cz_mac_address_bytes(value: u64) -> CzOutcome;
+    fn cz_mac_address_bytes(value: u64) -> CzResult;
     #[swift_bridge(swift_name = "macAddressDescription")]
-    fn cz_mac_address_description(value: u64) -> CzOutcome;
+    fn cz_mac_address_description(value: u64) -> CzResult;
     #[swift_bridge(swift_name = "macAddressIsLocallyAdministered")]
-    fn cz_mac_address_is_locally_administered(value: u64) -> CzOutcome;
+    fn cz_mac_address_is_locally_administered(value: u64) -> CzResult;
     #[swift_bridge(swift_name = "macAddressIsMulticast")]
-    fn cz_mac_address_is_multicast(value: u64) -> CzOutcome;
+    fn cz_mac_address_is_multicast(value: u64) -> CzResult;
     #[swift_bridge(swift_name = "macAddressIPv6Address")]
-    fn cz_mac_address_ipv6_address(value: u64, network: RustIPv6Address) -> CzOutcome;
+    fn cz_mac_address_ipv6_address(value: u64, network: RustIPv6Address) -> CzResult;
     #[swift_bridge(swift_name = "macAddressLessThan")]
-    fn cz_mac_address_less_than(lhs: u64, rhs: u64) -> CzOutcome;
-    // An `AddressError`'s static property, and a `CIDR.Error`'s case and an
-    // outcome holding a list of what the case carries.
-    #[swift_bridge(swift_name = "addressErrorCase")]
-    fn address_error_case(self: &CzOutcome) -> AddressErrorCase;
-    #[swift_bridge(swift_name = "cidrErrorCase")]
-    fn cidr_error_case(self: &CzOutcome) -> CIDRErrorCase;
+    fn cz_mac_address_less_than(lhs: u64, rhs: u64) -> CzResult;
+    // An `AddressError`'s static property, and a `CIDR.Error`'s case and a
+    // result holding a list of what the case carries.
+    #[swift_bridge(swift_name = "addressErrorKind")]
+    fn address_error_kind(self: &CzResult) -> AddressErrorKind;
+    #[swift_bridge(swift_name = "cidrErrorKind")]
+    fn cidr_error_kind(self: &CzResult) -> CIDRErrorKind;
     #[swift_bridge(swift_name = "cidrErrorPayload")]
-    fn cidr_error_payload(self: &CzOutcome) -> CzOutcome;
+    fn cidr_error_payload(self: &CzResult) -> CzResult;
   }
 
   extern "Swift" {
@@ -1853,21 +1857,21 @@ pub(crate) mod ffi {
     // and an archive's format and filter as their `rawValue`s.
     type CzExt4Reader;
     #[swift_bridge(swift_name = "openExt4Reader")]
-    fn cz_ext4_reader_new(#[swift_bridge(label = "blockDevice")] block_device: &str) -> CzOutcome;
+    fn cz_ext4_reader_new(#[swift_bridge(label = "blockDevice")] block_device: &str) -> CzResult;
     #[swift_bridge(swift_name = "ext4Reader")]
-    fn ext4_reader(self: &CzOutcome) -> CzExt4Reader;
+    fn ext4_reader(self: &CzResult) -> CzExt4Reader;
     #[swift_bridge(swift_name = "superBlock")]
     fn super_block(self: &CzExt4Reader) -> Vec<u8>;
     fn exists(self: &CzExt4Reader, path: &str, #[swift_bridge(label = "followSymlinks")] follow_symlinks: bool)
     -> bool;
-    // The outcome holds the inode's number and the inode.
+    // The result holds the inode's number and the inode.
     fn stat(
       self: &CzExt4Reader,
       path: &str,
       #[swift_bridge(label = "followSymlinks")] follow_symlinks: bool,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "listDirectory")]
-    fn list_directory(self: &CzExt4Reader, path: &str) -> CzOutcome;
+    fn list_directory(self: &CzExt4Reader, path: &str) -> CzResult;
     #[swift_bridge(swift_name = "readFile")]
     fn read_file(
       self: &CzExt4Reader,
@@ -1875,31 +1879,31 @@ pub(crate) mod ffi {
       offset: u64,
       count: Option<usize>,
       #[swift_bridge(label = "followSymlinks")] follow_symlinks: bool,
-    ) -> CzOutcome;
-    fn export(self: &CzExt4Reader, archive: &str) -> CzOutcome;
-    // Each outcome holds the attributes, which Rust only counts.
+    ) -> CzResult;
+    fn export(self: &CzExt4Reader, archive: &str) -> CzResult;
+    // Each result holds the attributes, which Rust only counts.
     #[swift_bridge(swift_name = "readInlineExtendedAttributes")]
-    fn cz_ext4_reader_read_inline_extended_attributes(buffer: Vec<u8>) -> CzOutcome;
+    fn cz_ext4_reader_read_inline_extended_attributes(buffer: Vec<u8>) -> CzResult;
     #[swift_bridge(swift_name = "readBlockExtendedAttributes")]
-    fn cz_ext4_reader_read_block_extended_attributes(buffer: Vec<u8>) -> CzOutcome;
+    fn cz_ext4_reader_read_block_extended_attributes(buffer: Vec<u8>) -> CzResult;
     #[swift_bridge(swift_name = "readFileXattrs")]
-    fn cz_ext4_file_xattrs_state_read(buffer: Vec<u8>, start: usize, offset: usize) -> CzOutcome;
+    fn cz_ext4_file_xattrs_state_read(buffer: Vec<u8>, start: usize, offset: usize) -> CzResult;
     #[swift_bridge(swift_name = "inodeNumber")]
-    fn inode_number(self: &CzOutcome) -> u32;
+    fn inode_number(self: &CzResult) -> u32;
     #[swift_bridge(swift_name = "inodeBytes")]
-    fn inode_bytes(self: &CzOutcome) -> Vec<u8>;
+    fn inode_bytes(self: &CzResult) -> Vec<u8>;
     #[swift_bridge(swift_name = "rootInode")]
-    fn cz_ext4_inode_root() -> CzOutcome;
+    fn cz_ext4_inode_root() -> CzResult;
 
-    // `compressName`'s outcome holds the prefix id and the rest of the name.
+    // `compressName`'s result holds the prefix id and the rest of the name.
     #[swift_bridge(swift_name = "compressExtendedAttributeName")]
-    fn cz_ext4_extended_attribute_compress_name(name: &str) -> CzOutcome;
+    fn cz_ext4_extended_attribute_compress_name(name: &str) -> CzResult;
     #[swift_bridge(swift_name = "compressedNameId")]
-    fn compressed_name_id(self: &CzOutcome) -> u8;
+    fn compressed_name_id(self: &CzResult) -> u8;
     #[swift_bridge(swift_name = "compressedNameStr")]
-    fn compressed_name_str(self: &CzOutcome) -> String;
+    fn compressed_name_str(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "decompressExtendedAttributeName")]
-    fn cz_ext4_extended_attribute_decompress_name(id: isize, suffix: &str) -> CzOutcome;
+    fn cz_ext4_extended_attribute_decompress_name(id: isize, suffix: &str) -> CzResult;
 
     // `create`'s timestamps cross as seconds since 1970. `buf` stands for
     // `nil` when `has_buf` is false, and the xattrs do when `has_xattrs` is
@@ -1909,15 +1913,15 @@ pub(crate) mod ffi {
     fn cz_ext4_formatter_new(
       #[swift_bridge(label = "devicePath")] device_path: &str,
       options: RustFormatterOptions,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "ext4Formatter")]
-    fn ext4_formatter(self: &CzOutcome) -> CzExt4Formatter;
-    fn link(self: &CzExt4Formatter, link: &str, target: &str) -> CzOutcome;
+    fn ext4_formatter(self: &CzResult) -> CzExt4Formatter;
+    fn link(self: &CzExt4Formatter, link: &str, target: &str) -> CzResult;
     fn unlink(
       self: &CzExt4Formatter,
       path: &str,
       #[swift_bridge(label = "directoryWhiteout")] directory_whiteout: bool,
-    ) -> CzOutcome;
+    ) -> CzResult;
     fn create(
       self: &CzExt4Formatter,
       path: &str,
@@ -1936,8 +1940,8 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "xattrLengths")] xattr_lengths: Vec<u64>,
       #[swift_bridge(label = "xattrValues")] xattr_values: Vec<u8>,
       recursion: bool,
-    ) -> CzOutcome;
-    fn close(self: &CzExt4Formatter) -> CzOutcome;
+    ) -> CzResult;
+    fn close(self: &CzExt4Formatter) -> CzResult;
     fn unpack(
       self: &CzExt4Formatter,
       source: &str,
@@ -1954,13 +1958,13 @@ pub(crate) mod ffi {
       progress: RustProgressHandler,
       completion: RustCompletion,
     ) -> CzTask;
-    // The outcome holds the size and the number of items.
+    // The result holds the size and the number of items.
     #[swift_bridge(swift_name = "scanArchiveHeaders")]
-    fn cz_ext4_formatter_scan_archive_headers(format: &str, filter: &str, file: &str) -> CzOutcome;
+    fn cz_ext4_formatter_scan_archive_headers(format: &str, filter: &str, file: &str) -> CzResult;
     #[swift_bridge(swift_name = "scannedSize")]
-    fn scanned_size(self: &CzOutcome) -> i64;
+    fn scanned_size(self: &CzResult) -> i64;
     #[swift_bridge(swift_name = "scannedItems")]
-    fn scanned_items(self: &CzOutcome) -> isize;
+    fn scanned_items(self: &CzResult) -> isize;
 
     // For unit tests: each `FileModeFlag` as `Inode.Mode(flag, 0)`, in the
     // order of Rust's `ALL`; `ExtendedAttribute.prefixMap`, sorted by key;
@@ -1992,44 +1996,44 @@ pub(crate) mod ffi {
       completion: RustCompletion,
     ) -> CzTask;
 
-    // Each error's case, and an outcome holding a list of what the case
+    // Each error's case, and a result holding a list of what the case
     // carries. Every `PathIOError` case carries only a path.
-    #[swift_bridge(swift_name = "ext4ErrorCase")]
-    fn ext4_error_case(self: &CzOutcome) -> EXT4ErrorCase;
+    #[swift_bridge(swift_name = "ext4ErrorKind")]
+    fn ext4_error_kind(self: &CzResult) -> EXT4ErrorKind;
     #[swift_bridge(swift_name = "ext4ErrorPayload")]
-    fn ext4_error_payload(self: &CzOutcome) -> CzOutcome;
-    #[swift_bridge(swift_name = "pathIOErrorCase")]
-    fn path_io_error_case(self: &CzOutcome) -> PathIOErrorCase;
+    fn ext4_error_payload(self: &CzResult) -> CzResult;
+    #[swift_bridge(swift_name = "pathIOErrorKind")]
+    fn path_io_error_kind(self: &CzResult) -> PathIOErrorKind;
     #[swift_bridge(swift_name = "pathIOErrorPath")]
-    fn path_io_error_path(self: &CzOutcome) -> String;
-    #[swift_bridge(swift_name = "formatterErrorCase")]
-    fn formatter_error_case(self: &CzOutcome) -> FormatterErrorCase;
+    fn path_io_error_path(self: &CzResult) -> String;
+    #[swift_bridge(swift_name = "formatterErrorKind")]
+    fn formatter_error_kind(self: &CzResult) -> FormatterErrorKind;
     #[swift_bridge(swift_name = "formatterErrorPayload")]
-    fn formatter_error_payload(self: &CzOutcome) -> CzOutcome;
-    #[swift_bridge(swift_name = "fileXattrsStateErrorCase")]
-    fn file_xattrs_state_error_case(self: &CzOutcome) -> FileXattrsStateErrorCase;
+    fn formatter_error_payload(self: &CzResult) -> CzResult;
+    #[swift_bridge(swift_name = "fileXattrsStateErrorKind")]
+    fn file_xattrs_state_error_kind(self: &CzResult) -> FileXattrsStateErrorKind;
     #[swift_bridge(swift_name = "fileXattrsStateErrorPayload")]
-    fn file_xattrs_state_error_payload(self: &CzOutcome) -> CzOutcome;
-    #[swift_bridge(swift_name = "unpackErrorCase")]
-    fn unpack_error_case(self: &CzOutcome) -> UnpackErrorCase;
+    fn file_xattrs_state_error_payload(self: &CzResult) -> CzResult;
+    #[swift_bridge(swift_name = "unpackErrorKind")]
+    fn unpack_error_kind(self: &CzResult) -> UnpackErrorKind;
     #[swift_bridge(swift_name = "unpackErrorPayload")]
-    fn unpack_error_payload(self: &CzOutcome) -> CzOutcome;
+    fn unpack_error_payload(self: &CzResult) -> CzResult;
   }
 
   extern "Swift" {
     // IO.swift
     //
-    // ContainerizationIO. `next`'s outcome holds the next chunk, or `Absent`.
+    // ContainerizationIO. `next`'s result holds the next chunk, or `Absent`.
     type CzReadStream;
     #[swift_bridge(swift_name = "newReadStream")]
-    fn cz_read_stream_new() -> CzOutcome;
+    fn cz_read_stream_new() -> CzResult;
     #[swift_bridge(swift_name = "readStreamWithURL")]
-    fn cz_read_stream_with_url(url: &str, #[swift_bridge(label = "bufferSize")] buffer_size: usize) -> CzOutcome;
+    fn cz_read_stream_with_url(url: &str, #[swift_bridge(label = "bufferSize")] buffer_size: usize) -> CzResult;
     #[swift_bridge(swift_name = "readStreamWithData")]
-    fn cz_read_stream_with_data(data: Vec<u8>, #[swift_bridge(label = "bufferSize")] buffer_size: usize) -> CzOutcome;
+    fn cz_read_stream_with_data(data: Vec<u8>, #[swift_bridge(label = "bufferSize")] buffer_size: usize) -> CzResult;
     #[swift_bridge(swift_name = "readStream")]
-    fn read_stream(self: &CzOutcome) -> CzReadStream;
-    fn reset(self: &CzReadStream) -> CzOutcome;
+    fn read_stream(self: &CzResult) -> CzReadStream;
+    fn reset(self: &CzReadStream) -> CzResult;
     #[swift_bridge(swift_name = "dataStream")]
     fn data_stream(self: &CzReadStream) -> CzDataStream;
     type CzDataStream;
@@ -2038,10 +2042,10 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "readStreamBufferSize")]
     fn cz_read_stream_buffer_size() -> isize;
     // A `ReadStream.Error`'s case, and a `noSuchFileOrDirectory`'s path.
-    #[swift_bridge(swift_name = "readStreamErrorCase")]
-    fn read_stream_error_case(self: &CzOutcome) -> ReadStreamErrorCase;
+    #[swift_bridge(swift_name = "readStreamErrorKind")]
+    fn read_stream_error_kind(self: &CzResult) -> ReadStreamErrorKind;
     #[swift_bridge(swift_name = "readStreamErrorPath")]
-    fn read_stream_error_path(self: &CzOutcome) -> String;
+    fn read_stream_error_path(self: &CzResult) -> String;
   }
 
   extern "Swift" {
@@ -2061,7 +2065,7 @@ pub(crate) mod ffi {
     // ContainerizationArchive. Enums cross as their `rawValue`s, and a
     // `WriteEntry` argument as a `duplicate()`.
     #[swift_bridge(swift_name = "xattrFormatDescription")]
-    fn cz_xattr_format_description(format: &str) -> CzOutcome;
+    fn cz_xattr_format_description(format: &str) -> CzResult;
     // For a unit test: an enum's raw values in the order of Rust's `ALL`, and
     // `ArchiveWriterConfiguration.defaultLocales`.
     #[swift_bridge(swift_name = "archiveRawValues")]
@@ -2071,7 +2075,7 @@ pub(crate) mod ffi {
 
     type CzWriteEntry;
     #[swift_bridge(swift_name = "newWriteEntry")]
-    fn cz_write_entry_new() -> CzOutcome;
+    fn cz_write_entry_new() -> CzResult;
     fn duplicate(self: &CzWriteEntry) -> CzWriteEntry;
     #[swift_bridge(swift_name = "hasSize")]
     fn has_size(self: &CzWriteEntry) -> bool;
@@ -2133,46 +2137,46 @@ pub(crate) mod ffi {
     fn symlink_target(self: &CzWriteEntry) -> Option<String>;
     #[swift_bridge(swift_name = "setSymlinkTarget")]
     fn set_symlink_target(self: &CzWriteEntry, target: Option<String>);
-    // The outcome holds the `[String: Data]`. The setter's values are joined
+    // The result holds the `[String: Data]`. The setter's values are joined
     // into one, with each one's length.
-    fn xattrs(self: &CzWriteEntry) -> CzOutcome;
+    fn xattrs(self: &CzWriteEntry) -> CzResult;
     #[swift_bridge(swift_name = "setXattrs")]
     fn set_xattrs(self: &CzWriteEntry, names: Vec<String>, lengths: Vec<u64>, values: Vec<u8>);
 
     // A `WriteEntry`, alone or with the data or reader an iterator returned
     // it with.
     #[swift_bridge(swift_name = "writeEntry")]
-    fn write_entry(self: &CzOutcome) -> CzWriteEntry;
+    fn write_entry(self: &CzResult) -> CzWriteEntry;
     #[swift_bridge(swift_name = "entryData")]
-    fn entry_data(self: &CzOutcome) -> Vec<u8>;
+    fn entry_data(self: &CzResult) -> Vec<u8>;
     #[swift_bridge(swift_name = "archiveEntryReader")]
-    fn archive_entry_reader(self: &CzOutcome) -> CzArchiveEntryReader;
+    fn archive_entry_reader(self: &CzResult) -> CzArchiveEntryReader;
     // A held `[String: Data]`'s keys, and the value of one.
     #[swift_bridge(swift_name = "dataMapKeys")]
-    fn data_map_keys(self: &CzOutcome) -> Vec<String>;
+    fn data_map_keys(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "dataMapValue")]
-    fn data_map_value(self: &CzOutcome, key: &str) -> Vec<u8>;
+    fn data_map_value(self: &CzResult, key: &str) -> Vec<u8>;
 
     type CzArchiveWriter;
     #[swift_bridge(swift_name = "newArchiveWriter")]
-    fn cz_archive_writer_new(configuration: RustArchiveWriterConfiguration) -> CzOutcome;
+    fn cz_archive_writer_new(configuration: RustArchiveWriterConfiguration) -> CzResult;
     #[swift_bridge(swift_name = "archiveWriter")]
-    fn archive_writer(self: &CzOutcome) -> CzArchiveWriter;
+    fn archive_writer(self: &CzResult) -> CzArchiveWriter;
     // `ArchiveWriter(format:filter:options:locales:file:)`, with its
     // arguments in a configuration.
     #[swift_bridge(swift_name = "archiveWriterWithFile")]
-    fn cz_archive_writer_with_file(configuration: RustArchiveWriterConfiguration, file: &str) -> CzOutcome;
+    fn cz_archive_writer_with_file(configuration: RustArchiveWriterConfiguration, file: &str) -> CzResult;
     // `WriteEntry(_:)`, on the writer it takes.
     #[swift_bridge(swift_name = "newEntry")]
     fn new_entry(self: &CzArchiveWriter) -> CzWriteEntry;
-    fn open(self: &CzArchiveWriter, file: &str) -> CzOutcome;
+    fn open(self: &CzArchiveWriter, file: &str) -> CzResult;
     #[swift_bridge(swift_name = "openWithFileDescriptor")]
     fn open_with_file_descriptor(
       self: &CzArchiveWriter,
       #[swift_bridge(label = "fileDescriptor")] file_descriptor: i32,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "finishEncoding")]
-    fn finish_encoding(self: &CzArchiveWriter) -> CzOutcome;
+    fn finish_encoding(self: &CzArchiveWriter) -> CzResult;
     #[swift_bridge(swift_name = "makeTransactionWriter")]
     fn make_transaction_writer(self: &CzArchiveWriter) -> CzArchiveWriterTransaction;
     // `data` stands for `nil` when `has_data` is false.
@@ -2182,74 +2186,74 @@ pub(crate) mod ffi {
       entry: CzWriteEntry,
       #[swift_bridge(label = "hasData")] has_data: bool,
       data: Vec<u8>,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "archiveDirectory")]
-    fn archive_directory(self: &CzArchiveWriter, dir: &str) -> CzOutcome;
-    fn archive(self: &CzArchiveWriter, paths: Vec<String>, base: &str) -> CzOutcome;
+    fn archive_directory(self: &CzArchiveWriter, dir: &str) -> CzResult;
+    fn archive(self: &CzArchiveWriter, paths: Vec<String>, base: &str) -> CzResult;
 
     type CzArchiveWriterTransaction;
     #[swift_bridge(swift_name = "writeHeader")]
-    fn write_header(self: &CzArchiveWriterTransaction, entry: CzWriteEntry) -> CzOutcome;
+    fn write_header(self: &CzArchiveWriterTransaction, entry: CzWriteEntry) -> CzResult;
     #[swift_bridge(swift_name = "writeChunk")]
-    fn write_chunk(self: &CzArchiveWriterTransaction, data: Vec<u8>) -> CzOutcome;
-    fn finish(self: &CzArchiveWriterTransaction) -> CzOutcome;
+    fn write_chunk(self: &CzArchiveWriterTransaction, data: Vec<u8>) -> CzResult;
+    fn finish(self: &CzArchiveWriterTransaction) -> CzResult;
 
     type CzArchiveReader;
     #[swift_bridge(swift_name = "openArchiveReader")]
-    fn cz_archive_reader_new(file: &str) -> CzOutcome;
+    fn cz_archive_reader_new(file: &str) -> CzResult;
     #[swift_bridge(swift_name = "archiveReader")]
-    fn archive_reader(self: &CzOutcome) -> CzArchiveReader;
+    fn archive_reader(self: &CzResult) -> CzArchiveReader;
     #[swift_bridge(swift_name = "archiveReaderWithFormat")]
-    fn cz_archive_reader_with_format(format: &str, filter: &str, file: &str) -> CzOutcome;
+    fn cz_archive_reader_with_format(format: &str, filter: &str, file: &str) -> CzResult;
     // The reader owns the descriptor, and closes it.
     #[swift_bridge(swift_name = "archiveReaderWithFileHandle")]
     fn cz_archive_reader_with_file_handle(
       format: &str,
       filter: &str,
       #[swift_bridge(label = "fileHandle")] file_handle: i32,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "archiveReaderWithBundle")]
     fn cz_archive_reader_with_bundle(
       name: &str,
       bundle: Vec<u8>,
       #[swift_bridge(label = "tempDirectoryBaseName")] temp_directory_base_name: Option<String>,
-    ) -> CzOutcome;
+    ) -> CzResult;
     fn duplicate(self: &CzArchiveReader) -> CzArchiveReader;
     #[swift_bridge(swift_name = "makeIterator")]
     fn make_iterator(self: &CzArchiveReader) -> CzArchiveIterator;
     #[swift_bridge(swift_name = "makeStreamingIterator")]
     fn make_streaming_iterator(self: &CzArchiveReader) -> CzStreamingIterator;
     #[swift_bridge(swift_name = "throwIfStreamFailed")]
-    fn throw_if_stream_failed(self: &CzArchiveReader) -> CzOutcome;
+    fn throw_if_stream_failed(self: &CzArchiveReader) -> CzResult;
     #[swift_bridge(swift_name = "extractContents")]
-    fn extract_contents(self: &CzArchiveReader, to: &str) -> CzOutcome;
-    // The outcome holds the entry and its data.
+    fn extract_contents(self: &CzArchiveReader, to: &str) -> CzResult;
+    // The result holds the entry and its data.
     #[swift_bridge(swift_name = "extractFile")]
-    fn extract_file(self: &CzArchiveReader, path: &str) -> CzOutcome;
+    fn extract_file(self: &CzArchiveReader, path: &str) -> CzResult;
 
-    // Each `next` outcome holds the entry and its data or reader, or
+    // Each `next` result holds the entry and its data or reader, or
     // `Absent`.
     type CzArchiveIterator;
-    fn next(self: &CzArchiveIterator) -> CzOutcome;
+    fn next(self: &CzArchiveIterator) -> CzResult;
     type CzStreamingIterator;
-    fn next(self: &CzStreamingIterator) -> CzOutcome;
+    fn next(self: &CzStreamingIterator) -> CzResult;
 
-    // `read(_:maxLength:)`. The outcome holds the bytes read, or fails when
+    // `read(_:maxLength:)`. The result holds the bytes read, or fails when
     // Swift's call returns `-1`.
     type CzArchiveEntryReader;
-    fn read(self: &CzArchiveEntryReader, #[swift_bridge(label = "maxLength")] max_length: usize) -> CzOutcome;
+    fn read(self: &CzArchiveEntryReader, #[swift_bridge(label = "maxLength")] max_length: usize) -> CzResult;
 
-    // An `ArchiveError`'s case, and an outcome holding a list of what the
+    // An `ArchiveError`'s case, and a result holding a list of what the
     // case carries.
-    #[swift_bridge(swift_name = "archiveErrorCase")]
-    fn archive_error_case(self: &CzOutcome) -> ArchiveErrorCase;
+    #[swift_bridge(swift_name = "archiveErrorKind")]
+    fn archive_error_kind(self: &CzResult) -> ArchiveErrorKind;
     #[swift_bridge(swift_name = "archiveErrorPayload")]
-    fn archive_error_payload(self: &CzOutcome) -> CzOutcome;
-    // A `LibArchiveError`'s fields, its source as an outcome holding it.
+    fn archive_error_payload(self: &CzResult) -> CzResult;
+    // A `LibArchiveError`'s fields, its source as a result holding it.
     #[swift_bridge(swift_name = "libArchiveErrorSource")]
-    fn lib_archive_error_source(self: &CzOutcome) -> CzOutcome;
+    fn lib_archive_error_source(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "libArchiveErrorDescription")]
-    fn lib_archive_error_description(self: &CzOutcome) -> String;
+    fn lib_archive_error_description(self: &CzResult) -> String;
   }
 
   extern "Swift" {
@@ -2266,53 +2270,53 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "capabilitySetDescriptions")]
     fn cz_capability_set_descriptions() -> Vec<String>;
     #[swift_bridge(swift_name = "parseCapabilityName")]
-    fn cz_capability_name_parse(#[swift_bridge(label = "rawValue")] raw_value: &str) -> CzOutcome;
+    fn cz_capability_name_parse(#[swift_bridge(label = "rawValue")] raw_value: &str) -> CzResult;
     #[swift_bridge(swift_name = "parseCapabilitySet")]
-    fn cz_capability_set_parse(#[swift_bridge(label = "rawValue")] raw_value: &str) -> CzOutcome;
+    fn cz_capability_set_parse(#[swift_bridge(label = "rawValue")] raw_value: &str) -> CzResult;
 
     // A `Terminal`. A `Terminal.Size?` crosses as a flag and its width and
     // height, and a `Terminal` argument as a `duplicate()`.
     type CzTerminal;
     #[swift_bridge(swift_name = "newTerminal")]
-    fn cz_terminal_new(descriptor: i32, #[swift_bridge(label = "setInitState")] set_init_state: bool) -> CzOutcome;
+    fn cz_terminal_new(descriptor: i32, #[swift_bridge(label = "setInitState")] set_init_state: bool) -> CzResult;
     #[swift_bridge(swift_name = "currentTerminal")]
-    fn cz_terminal_current() -> CzOutcome;
+    fn cz_terminal_current() -> CzResult;
     #[swift_bridge(swift_name = "createTerminal")]
     fn cz_terminal_create(
       #[swift_bridge(label = "hasInitialSize")] has_initial_size: bool,
       width: u16,
       height: u16,
-    ) -> CzOutcome;
-    fn terminal(self: &CzOutcome) -> CzTerminal;
+    ) -> CzResult;
+    fn terminal(self: &CzResult) -> CzTerminal;
     #[swift_bridge(swift_name = "parentTerminal")]
-    fn parent_terminal(self: &CzOutcome) -> CzTerminal;
+    fn parent_terminal(self: &CzResult) -> CzTerminal;
     #[swift_bridge(swift_name = "childTerminal")]
-    fn child_terminal(self: &CzOutcome) -> CzTerminal;
+    fn child_terminal(self: &CzResult) -> CzTerminal;
     #[swift_bridge(swift_name = "terminalSizeWidth")]
-    fn terminal_size_width(self: &CzOutcome) -> u16;
+    fn terminal_size_width(self: &CzResult) -> u16;
     #[swift_bridge(swift_name = "terminalSizeHeight")]
-    fn terminal_size_height(self: &CzOutcome) -> u16;
+    fn terminal_size_height(self: &CzResult) -> u16;
     fn duplicate(self: &CzTerminal) -> CzTerminal;
     fn handle(self: &CzTerminal) -> i32;
-    fn write(self: &CzTerminal, data: Vec<u8>) -> CzOutcome;
-    fn size(self: &CzTerminal) -> CzOutcome;
+    fn write(self: &CzTerminal, data: Vec<u8>) -> CzResult;
+    fn size(self: &CzTerminal) -> CzResult;
     #[swift_bridge(swift_name = "resizeFrom")]
-    fn resize_from(self: &CzTerminal, pty: CzTerminal) -> CzOutcome;
+    fn resize_from(self: &CzTerminal, pty: CzTerminal) -> CzResult;
     // `resize(size:)`, with the size's width and height.
     #[swift_bridge(swift_name = "resizeSize")]
-    fn resize_size(self: &CzTerminal, width: u16, height: u16) -> CzOutcome;
-    fn resize(self: &CzTerminal, width: u16, height: u16) -> CzOutcome;
-    fn setraw(self: &CzTerminal) -> CzOutcome;
+    fn resize_size(self: &CzTerminal, width: u16, height: u16) -> CzResult;
+    fn resize(self: &CzTerminal, width: u16, height: u16) -> CzResult;
+    fn setraw(self: &CzTerminal) -> CzResult;
     #[swift_bridge(swift_name = "enableEcho")]
-    fn enable_echo(self: &CzTerminal) -> CzOutcome;
+    fn enable_echo(self: &CzTerminal) -> CzResult;
     #[swift_bridge(swift_name = "disableEcho")]
-    fn disable_echo(self: &CzTerminal) -> CzOutcome;
-    fn close(self: &CzTerminal) -> CzOutcome;
-    fn reset(self: &CzTerminal) -> CzOutcome;
+    fn disable_echo(self: &CzTerminal) -> CzResult;
+    fn close(self: &CzTerminal) -> CzResult;
+    fn reset(self: &CzTerminal) -> CzResult;
     #[swift_bridge(swift_name = "tryReset")]
     fn try_reset(self: &CzTerminal);
 
-    // `KeychainQuery`. `get`'s outcome holds a `KeychainQueryResult?`, and
+    // `KeychainQuery`. `get`'s result holds a `KeychainQueryResult?`, and
     // `list`'s a `[RegistryInfo]`, their dates as seconds since 1970.
     #[swift_bridge(swift_name = "keychainQuerySave")]
     fn cz_keychain_query_save(
@@ -2321,66 +2325,66 @@ pub(crate) mod ffi {
       hostname: &str,
       username: &str,
       password: &str,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "keychainQueryDelete")]
     fn cz_keychain_query_delete(
       #[swift_bridge(label = "securityDomain")] security_domain: &str,
       #[swift_bridge(label = "accessGroup")] access_group: Option<String>,
       hostname: &str,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "keychainQueryGet")]
     fn cz_keychain_query_get(
       #[swift_bridge(label = "securityDomain")] security_domain: &str,
       #[swift_bridge(label = "accessGroup")] access_group: Option<String>,
       hostname: &str,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "keychainQueryList")]
     fn cz_keychain_query_list(
       #[swift_bridge(label = "securityDomain")] security_domain: &str,
       #[swift_bridge(label = "accessGroup")] access_group: Option<String>,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "keychainQueryExists")]
     fn cz_keychain_query_exists(
       #[swift_bridge(label = "securityDomain")] security_domain: &str,
       #[swift_bridge(label = "accessGroup")] access_group: Option<String>,
       hostname: &str,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "keychainQueryResultUsername")]
-    fn keychain_query_result_username(self: &CzOutcome) -> String;
+    fn keychain_query_result_username(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "keychainQueryResultPassword")]
-    fn keychain_query_result_password(self: &CzOutcome) -> String;
+    fn keychain_query_result_password(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "keychainQueryResultModifiedDate")]
-    fn keychain_query_result_modified_date(self: &CzOutcome) -> f64;
+    fn keychain_query_result_modified_date(self: &CzResult) -> f64;
     #[swift_bridge(swift_name = "keychainQueryResultCreatedDate")]
-    fn keychain_query_result_created_date(self: &CzOutcome) -> f64;
+    fn keychain_query_result_created_date(self: &CzResult) -> f64;
 
-    // `Sysctl.byName(_:)`, whose outcome holds an `Int64`.
+    // `Sysctl.byName(_:)`, whose result holds an `Int64`.
     #[swift_bridge(swift_name = "sysctlByName")]
-    fn cz_sysctl_by_name(name: &str) -> CzOutcome;
+    fn cz_sysctl_by_name(name: &str) -> CzResult;
 
     // `ProcNetSnmp(snmp:netstat:snmp6:)` and `ProcNetSnmp.read(pid:)`, whose
-    // outcomes hold a `ProcNetSnmp`. It is read as its counters in Swift's
+    // results hold a `ProcNetSnmp`. It is read as its counters in Swift's
     // order, each IPv6 one `Absent` for `nil`. Each `Counters` is read as its
     // `UInt64` fields, then its `UInt64?` fields as numbers or `Absent`, both
     // in Swift's order.
     #[swift_bridge(swift_name = "procNetSnmp")]
-    fn cz_proc_net_snmp_new(snmp: &str, netstat: Option<String>, snmp6: Option<String>) -> CzOutcome;
+    fn cz_proc_net_snmp_new(snmp: &str, netstat: Option<String>, snmp6: Option<String>) -> CzResult;
     #[swift_bridge(swift_name = "readProcNetSnmp")]
-    fn cz_proc_net_snmp_read(pid: Option<i32>) -> CzOutcome;
+    fn cz_proc_net_snmp_read(pid: Option<i32>) -> CzResult;
     #[swift_bridge(swift_name = "procNetSnmpCounters")]
-    fn proc_net_snmp_counters(self: &CzOutcome) -> CzOutcome;
+    fn proc_net_snmp_counters(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "procNetSnmpCountersNumbers")]
-    fn proc_net_snmp_counters_numbers(self: &CzOutcome) -> Vec<u64>;
+    fn proc_net_snmp_counters_numbers(self: &CzResult) -> Vec<u64>;
     #[swift_bridge(swift_name = "procNetSnmpCountersOptionalNumbers")]
-    fn proc_net_snmp_counters_optional_numbers(self: &CzOutcome) -> CzOutcome;
+    fn proc_net_snmp_counters_optional_numbers(self: &CzResult) -> CzResult;
 
     // `File.info(_:)`, and the `FileInfo` it returns. Swift's `Int`s cross as
     // `Int64`s.
     type CzFileInfo;
     #[swift_bridge(swift_name = "fileInfoAt")]
-    fn cz_file_info(path: &str) -> CzOutcome;
+    fn cz_file_info(path: &str) -> CzResult;
     #[swift_bridge(swift_name = "fileInfo")]
-    fn file_info(self: &CzOutcome) -> CzFileInfo;
+    fn file_info(self: &CzResult) -> CzFileInfo;
     fn mode(self: &CzFileInfo) -> u16;
     fn uid(self: &CzFileInfo) -> i64;
     fn gid(self: &CzFileInfo) -> i64;
@@ -2407,36 +2411,36 @@ pub(crate) mod ffi {
     // then its signed ones (`size`, `blksize`, `blocks`, and each `TimeSpec`'s
     // seconds and nanoseconds).
     #[swift_bridge(swift_name = "statUnsigned")]
-    fn stat_unsigned(self: &CzOutcome) -> Vec<u64>;
+    fn stat_unsigned(self: &CzResult) -> Vec<u64>;
     #[swift_bridge(swift_name = "statSigned")]
-    fn stat_signed(self: &CzOutcome) -> Vec<i64>;
+    fn stat_signed(self: &CzResult) -> Vec<i64>;
     // For a unit test: `Binfmt.path`, and `Binfmt.Entry.amd64()`'s fields in
     // Swift's order.
     #[swift_bridge(swift_name = "binfmtPath")]
     fn cz_binfmt_path() -> String;
     #[swift_bridge(swift_name = "binfmtEntryAmd64")]
     fn cz_binfmt_entry_amd64() -> Vec<String>;
-    // A `KeychainQuery.Error`'s case and an outcome holding a list of what the
+    // A `KeychainQuery.Error`'s case and a result holding a list of what the
     // case carries, a `File.Error`'s errno, and a `CapabilityParsingError`'s
     // case and value.
-    #[swift_bridge(swift_name = "keychainQueryErrorCase")]
-    fn keychain_query_error_case(self: &CzOutcome) -> KeychainQueryErrorCase;
+    #[swift_bridge(swift_name = "keychainQueryErrorKind")]
+    fn keychain_query_error_kind(self: &CzResult) -> KeychainQueryErrorKind;
     #[swift_bridge(swift_name = "keychainQueryErrorPayload")]
-    fn keychain_query_error_payload(self: &CzOutcome) -> CzOutcome;
+    fn keychain_query_error_payload(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "fileErrorNumber")]
-    fn file_error_number(self: &CzOutcome) -> i32;
-    #[swift_bridge(swift_name = "capabilityParsingErrorCase")]
-    fn capability_parsing_error_case(self: &CzOutcome) -> CapabilityParsingErrorCase;
+    fn file_error_number(self: &CzResult) -> i32;
+    #[swift_bridge(swift_name = "capabilityParsingErrorKind")]
+    fn capability_parsing_error_kind(self: &CzResult) -> CapabilityParsingErrorKind;
     #[swift_bridge(swift_name = "capabilityParsingErrorValue")]
-    fn capability_parsing_error_value(self: &CzOutcome) -> String;
-    // A `UnixType.Error`'s name, and a `SocketError`'s case and an outcome
+    fn capability_parsing_error_value(self: &CzResult) -> String;
+    // A `UnixType.Error`'s name, and a `SocketError`'s case and a result
     // holding a list of what the case carries.
     #[swift_bridge(swift_name = "unixTypeErrorName")]
-    fn unix_type_error_name(self: &CzOutcome) -> String;
-    #[swift_bridge(swift_name = "socketErrorCase")]
-    fn socket_error_case(self: &CzOutcome) -> SocketErrorCase;
+    fn unix_type_error_name(self: &CzResult) -> String;
+    #[swift_bridge(swift_name = "socketErrorKind")]
+    fn socket_error_kind(self: &CzResult) -> SocketErrorKind;
     #[swift_bridge(swift_name = "socketErrorPayload")]
-    fn socket_error_payload(self: &CzOutcome) -> CzOutcome;
+    fn socket_error_payload(self: &CzResult) -> CzResult;
   }
 
   extern "Swift" {
@@ -2447,53 +2451,53 @@ pub(crate) mod ffi {
     // `Int32` the caller owns. A `FilePermissions?` crosses as a flag and a
     // value. An `EntryType?` or `FileStatus?` result is held, or `Absent`.
     #[swift_bridge(swift_name = "fdOpsEntryType")]
-    fn cz_fd_ops_entry_type(fd: i32, name: &str) -> CzOutcome;
+    fn cz_fd_ops_entry_type(fd: i32, name: &str) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsOpenDirectory")]
-    fn cz_fd_ops_open_directory(fd: i32, name: &str) -> CzOutcome;
+    fn cz_fd_ops_open_directory(fd: i32, name: &str) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsMakeDirectory")]
     fn cz_fd_ops_make_directory(
       fd: i32,
       name: &str,
       #[swift_bridge(label = "hasPermissions")] has_permissions: bool,
       permissions: u16,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsUnlink")]
-    fn cz_fd_ops_unlink(fd: i32, name: &str) -> CzOutcome;
+    fn cz_fd_ops_unlink(fd: i32, name: &str) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsStatusOf")]
-    fn cz_fd_ops_status_of(fd: i32) -> CzOutcome;
+    fn cz_fd_ops_status_of(fd: i32) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsStatus")]
-    fn cz_fd_ops_status(fd: i32, name: &str) -> CzOutcome;
+    fn cz_fd_ops_status(fd: i32, name: &str) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsStatusRelativePath")]
     fn cz_fd_ops_status_relative_path(
       fd: i32,
       #[swift_bridge(label = "relativePath")] relative_path: &str,
       symlinks: FdOpsSymlinkPolicy,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsOpenFile")]
-    fn cz_fd_ops_open_file(fd: i32, name: &str) -> CzOutcome;
+    fn cz_fd_ops_open_file(fd: i32, name: &str) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsOpenFileRelativePath")]
     fn cz_fd_ops_open_file_relative_path(
       fd: i32,
       #[swift_bridge(label = "relativePath")] relative_path: &str,
       symlinks: FdOpsSymlinkPolicy,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsCreateFile")]
     fn cz_fd_ops_create_file(
       fd: i32,
       name: &str,
       #[swift_bridge(label = "hasPermissions")] has_permissions: bool,
       permissions: u16,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsMakeSymlink")]
-    fn cz_fd_ops_make_symlink(fd: i32, name: &str, target: &str) -> CzOutcome;
+    fn cz_fd_ops_make_symlink(fd: i32, name: &str, target: &str) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsReadSymlink")]
-    fn cz_fd_ops_read_symlink(fd: i32, name: &str) -> CzOutcome;
+    fn cz_fd_ops_read_symlink(fd: i32, name: &str) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsUnlinkRecursive")]
-    fn cz_fd_ops_unlink_recursive(fd: i32, filename: &str) -> CzOutcome;
+    fn cz_fd_ops_unlink_recursive(fd: i32, filename: &str) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsEnumerate")]
-    fn cz_fd_ops_enumerate(fd: i32, body: RustEnumerate) -> CzOutcome;
+    fn cz_fd_ops_enumerate(fd: i32, body: RustEnumerate) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsGetCanonicalPath")]
-    fn cz_fd_ops_get_canonical_path(fd: i32) -> CzOutcome;
+    fn cz_fd_ops_get_canonical_path(fd: i32) -> CzResult;
     #[swift_bridge(swift_name = "fdOpsMkdir")]
     fn cz_fd_ops_mkdir(
       fd: i32,
@@ -2502,36 +2506,36 @@ pub(crate) mod ffi {
       permissions: u16,
       #[swift_bridge(label = "makeIntermediates")] make_intermediates: bool,
       completion: RustWithDescriptor,
-    ) -> CzOutcome;
+    ) -> CzResult;
     // For a unit test: `FileDescriptorOps.maximumSymlinksFollowed`.
     #[swift_bridge(swift_name = "fdOpsMaximumSymlinksFollowed")]
     fn cz_fd_ops_maximum_symlinks_followed() -> usize;
     // A held `EntryType`, and a held `FileStatus`'s fields.
-    #[swift_bridge(swift_name = "heldEntryType")]
-    fn held_entry_type(self: &CzOutcome) -> FdOpsEntryType;
-    #[swift_bridge(swift_name = "heldStatusType")]
-    fn held_status_type(self: &CzOutcome) -> FdOpsEntryType;
-    #[swift_bridge(swift_name = "heldStatusPermissions")]
-    fn held_status_permissions(self: &CzOutcome) -> u16;
-    #[swift_bridge(swift_name = "heldStatusSize")]
-    fn held_status_size(self: &CzOutcome) -> i64;
-    #[swift_bridge(swift_name = "heldStatusUserId")]
-    fn held_status_user_id(self: &CzOutcome) -> u32;
-    #[swift_bridge(swift_name = "heldStatusGroupId")]
-    fn held_status_group_id(self: &CzOutcome) -> u32;
-    #[swift_bridge(swift_name = "heldStatusModificationSeconds")]
-    fn held_status_modification_seconds(self: &CzOutcome) -> i64;
-    #[swift_bridge(swift_name = "heldStatusModificationNanoseconds")]
-    fn held_status_modification_nanoseconds(self: &CzOutcome) -> i64;
-    // A held `FileDescriptorOps.Error`'s kind, and what its case carries.
-    #[swift_bridge(swift_name = "heldFdOpsErrorKind")]
-    fn held_fd_ops_error_kind(self: &CzOutcome) -> FdOpsErrorKind;
-    #[swift_bridge(swift_name = "heldFdOpsErrorEntryType")]
-    fn held_fd_ops_error_entry_type(self: &CzOutcome) -> FdOpsEntryType;
-    #[swift_bridge(swift_name = "heldFdOpsErrorOperation")]
-    fn held_fd_ops_error_operation(self: &CzOutcome) -> String;
-    #[swift_bridge(swift_name = "heldFdOpsErrorNumber")]
-    fn held_fd_ops_error_number(self: &CzOutcome) -> i32;
+    #[swift_bridge(swift_name = "entryType")]
+    fn entry_type(self: &CzResult) -> FdOpsEntryType;
+    #[swift_bridge(swift_name = "statusType")]
+    fn status_type(self: &CzResult) -> FdOpsEntryType;
+    #[swift_bridge(swift_name = "statusPermissions")]
+    fn status_permissions(self: &CzResult) -> u16;
+    #[swift_bridge(swift_name = "statusSize")]
+    fn status_size(self: &CzResult) -> i64;
+    #[swift_bridge(swift_name = "statusUserId")]
+    fn status_user_id(self: &CzResult) -> u32;
+    #[swift_bridge(swift_name = "statusGroupId")]
+    fn status_group_id(self: &CzResult) -> u32;
+    #[swift_bridge(swift_name = "statusModificationSeconds")]
+    fn status_modification_seconds(self: &CzResult) -> i64;
+    #[swift_bridge(swift_name = "statusModificationNanoseconds")]
+    fn status_modification_nanoseconds(self: &CzResult) -> i64;
+    // A `FileDescriptorOps.Error`'s kind, and what its case carries.
+    #[swift_bridge(swift_name = "fdOpsErrorKind")]
+    fn fd_ops_error_kind(self: &CzResult) -> FdOpsErrorKind;
+    #[swift_bridge(swift_name = "fdOpsErrorEntryType")]
+    fn fd_ops_error_entry_type(self: &CzResult) -> FdOpsEntryType;
+    #[swift_bridge(swift_name = "fdOpsErrorOperation")]
+    fn fd_ops_error_operation(self: &CzResult) -> String;
+    #[swift_bridge(swift_name = "fdOpsErrorNumber")]
+    fn fd_ops_error_number(self: &CzResult) -> i32;
   }
 
   extern "Swift" {
@@ -2540,27 +2544,27 @@ pub(crate) mod ffi {
     // `VolumeSubpath`. Rust reads the subpath and other options from the held
     // `extract(from:)` result.
     #[swift_bridge(swift_name = "volumeSubpathIsSubpathMount")]
-    fn cz_volume_subpath_is_subpath_mount(options: Vec<String>) -> CzOutcome;
+    fn cz_volume_subpath_is_subpath_mount(options: Vec<String>) -> CzResult;
     #[swift_bridge(swift_name = "volumeSubpathExtract")]
-    fn cz_volume_subpath_extract(options: Vec<String>) -> CzOutcome;
+    fn cz_volume_subpath_extract(options: Vec<String>) -> CzResult;
     // For a unit test: `VolumeSubpath.toMountOption(_:)`.
     #[swift_bridge(swift_name = "volumeSubpathToMountOption")]
     fn cz_volume_subpath_to_mount_option(subpath: &str) -> String;
     #[swift_bridge(swift_name = "volumeSubpathExtractedSubpath")]
-    fn volume_subpath_extracted_subpath(self: &CzOutcome) -> String;
+    fn volume_subpath_extracted_subpath(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "volumeSubpathExtractedOptions")]
-    fn volume_subpath_extracted_options(self: &CzOutcome) -> Vec<String>;
-    // A held `VolumeSubpath.Error`'s kind, and what its case carries.
-    #[swift_bridge(swift_name = "heldVolumeSubpathErrorKind")]
-    fn held_volume_subpath_error_kind(self: &CzOutcome) -> VolumeSubpathErrorKind;
-    #[swift_bridge(swift_name = "heldVolumeSubpathErrorSubpath")]
-    fn held_volume_subpath_error_subpath(self: &CzOutcome) -> String;
-    #[swift_bridge(swift_name = "heldVolumeSubpathErrorReason")]
-    fn held_volume_subpath_error_reason(self: &CzOutcome) -> String;
-    #[swift_bridge(swift_name = "heldVolumeSubpathErrorOptions")]
-    fn held_volume_subpath_error_options(self: &CzOutcome) -> Vec<String>;
-    #[swift_bridge(swift_name = "heldVolumeSubpathErrorNumber")]
-    fn held_volume_subpath_error_number(self: &CzOutcome) -> i32;
+    fn volume_subpath_extracted_options(self: &CzResult) -> Vec<String>;
+    // A `VolumeSubpath.Error`'s kind, and what its case carries.
+    #[swift_bridge(swift_name = "volumeSubpathErrorKind")]
+    fn volume_subpath_error_kind(self: &CzResult) -> VolumeSubpathErrorKind;
+    #[swift_bridge(swift_name = "volumeSubpathErrorSubpath")]
+    fn volume_subpath_error_subpath(self: &CzResult) -> String;
+    #[swift_bridge(swift_name = "volumeSubpathErrorReason")]
+    fn volume_subpath_error_reason(self: &CzResult) -> String;
+    #[swift_bridge(swift_name = "volumeSubpathErrorOptions")]
+    fn volume_subpath_error_options(self: &CzResult) -> Vec<String>;
+    #[swift_bridge(swift_name = "volumeSubpathErrorNumber")]
+    fn volume_subpath_error_number(self: &CzResult) -> i32;
   }
 
   extern "Swift" {
@@ -2569,21 +2573,21 @@ pub(crate) mod ffi {
     // A `Mount` and an `ExitStatus` cross field by field, and Rust builds its
     // own.
     #[swift_bridge(swift_name = "mountType")]
-    fn mount_type(self: &CzOutcome) -> String;
+    fn mount_type(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "mountSource")]
-    fn mount_source(self: &CzOutcome) -> String;
+    fn mount_source(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "mountDestination")]
-    fn mount_destination(self: &CzOutcome) -> String;
+    fn mount_destination(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "mountOptions")]
-    fn mount_options(self: &CzOutcome) -> Vec<String>;
-    #[swift_bridge(swift_name = "mountRuntimeKind")]
-    fn mount_runtime_kind(self: &CzOutcome) -> RuntimeKind;
+    fn mount_options(self: &CzResult) -> Vec<String>;
+    #[swift_bridge(swift_name = "mountRuntimeOptionsKind")]
+    fn mount_runtime_options_kind(self: &CzResult) -> RuntimeOptionsKind;
     #[swift_bridge(swift_name = "mountRuntimeOptions")]
-    fn mount_runtime_options(self: &CzOutcome) -> Vec<String>;
+    fn mount_runtime_options(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "exitCode")]
-    fn exit_code(self: &CzOutcome) -> i32;
+    fn exit_code(self: &CzResult) -> i32;
     #[swift_bridge(swift_name = "exitedAt")]
-    fn exited_at(self: &CzOutcome) -> f64;
+    fn exited_at(self: &CzResult) -> f64;
   }
 
   extern "Swift" {
@@ -2591,75 +2595,75 @@ pub(crate) mod ffi {
     //
     // An `AttachedFilesystem` crosses field by field, and Rust builds its own.
     #[swift_bridge(swift_name = "attachedFilesystemType")]
-    fn attached_filesystem_type(self: &CzOutcome) -> String;
+    fn attached_filesystem_type(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "attachedFilesystemSource")]
-    fn attached_filesystem_source(self: &CzOutcome) -> String;
+    fn attached_filesystem_source(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "attachedFilesystemDestination")]
-    fn attached_filesystem_destination(self: &CzOutcome) -> String;
+    fn attached_filesystem_destination(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "attachedFilesystemOptions")]
-    fn attached_filesystem_options(self: &CzOutcome) -> Vec<String>;
+    fn attached_filesystem_options(self: &CzResult) -> Vec<String>;
   }
 
   extern "Swift" {
     // Values.swift
     //
     // Containerization's value types. Each crosses whole, and Swift does the
-    // work: the outcomes hold what Swift returns.
+    // work: the results hold what Swift returns.
     //
-    // A `Kernel.CommandLine` crosses as its two lists, and each edit's outcome
+    // A `Kernel.CommandLine` crosses as its two lists, and each edit's result
     // holds the edited command line.
     #[swift_bridge(swift_name = "kernelCommandLineAddDebug")]
     fn cz_kernel_command_line_add_debug(
       #[swift_bridge(label = "kernelArgs")] kernel_args: Vec<String>,
       #[swift_bridge(label = "initArgs")] init_args: Vec<String>,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "kernelCommandLineAddPanic")]
     fn cz_kernel_command_line_add_panic(
       #[swift_bridge(label = "kernelArgs")] kernel_args: Vec<String>,
       #[swift_bridge(label = "initArgs")] init_args: Vec<String>,
       level: i64,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "kernelCommandLineSetAgentLogLevel")]
     fn cz_kernel_command_line_set_agent_log_level(
       #[swift_bridge(label = "kernelArgs")] kernel_args: Vec<String>,
       #[swift_bridge(label = "initArgs")] init_args: Vec<String>,
       level: LogLevel,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "commandLineKernelArgs")]
-    fn command_line_kernel_args(self: &CzOutcome) -> Vec<String>;
+    fn command_line_kernel_args(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "commandLineInitArgs")]
-    fn command_line_init_args(self: &CzOutcome) -> Vec<String>;
-    // `clone(to:)`'s outcome holds a `Mount`, `tagHash`'s a string, and
+    fn command_line_init_args(self: &CzResult) -> Vec<String>;
+    // `clone(to:)`'s result holds a `Mount`, `tagHash`'s a string, and
     // `chDiskConfig(id:)`'s a `CloudHypervisor.DiskConfig` or `Absent`.
     #[swift_bridge(swift_name = "cloneMount")]
-    fn cz_mount_clone(mount: RustMount, to: &str) -> CzOutcome;
+    fn cz_mount_clone(mount: RustMount, to: &str) -> CzResult;
     #[swift_bridge(swift_name = "mountTagHash")]
-    fn cz_mount_tag_hash(mount: RustMount) -> CzOutcome;
+    fn cz_mount_tag_hash(mount: RustMount) -> CzResult;
     #[swift_bridge(swift_name = "mountChDiskConfig")]
-    fn cz_mount_ch_disk_config(mount: RustMount, id: &str) -> CzOutcome;
+    fn cz_mount_ch_disk_config(mount: RustMount, id: &str) -> CzResult;
     #[swift_bridge(swift_name = "validateDNS")]
-    fn cz_dns_validate(dns: RustDns) -> CzOutcome;
+    fn cz_dns_validate(dns: RustDns) -> CzResult;
     #[swift_bridge(swift_name = "dnsResolvConf")]
-    fn cz_dns_resolv_conf(dns: RustDns) -> CzOutcome;
+    fn cz_dns_resolv_conf(dns: RustDns) -> CzResult;
     #[swift_bridge(swift_name = "hostsFile")]
-    fn cz_hosts_file(hosts: RustHosts) -> CzOutcome;
+    fn cz_hosts_file(hosts: RustHosts) -> CzResult;
     #[swift_bridge(swift_name = "hostsEntryRendered")]
-    fn cz_hosts_entry_rendered(entry: RustHostsEntry) -> CzOutcome;
-    // The outcome holds a `Hosts.Entry`.
+    fn cz_hosts_entry_rendered(entry: RustHostsEntry) -> CzResult;
+    // The result holds a `Hosts.Entry`.
     #[swift_bridge(swift_name = "namedHostsEntry")]
-    fn cz_hosts_entry_named(name: HostsEntryName, comment: Option<String>) -> CzOutcome;
+    fn cz_hosts_entry_named(name: HostsEntryName, comment: Option<String>) -> CzResult;
     #[swift_bridge(swift_name = "hostsEntryIpAddress")]
-    fn hosts_entry_ip_address(self: &CzOutcome) -> String;
+    fn hosts_entry_ip_address(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "hostsEntryHostnames")]
-    fn hosts_entry_hostnames(self: &CzOutcome) -> Vec<String>;
+    fn hosts_entry_hostnames(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "hostsEntryComment")]
-    fn hosts_entry_comment(self: &CzOutcome) -> Option<String>;
-    // The outcome holds an `ExitStatus`.
+    fn hosts_entry_comment(self: &CzResult) -> Option<String>;
+    // The result holds an `ExitStatus`.
     #[swift_bridge(swift_name = "newExitStatus")]
-    fn cz_exit_status_new(#[swift_bridge(label = "exitCode")] exit_code: i32) -> CzOutcome;
-    // The outcome holds the kind's `description`.
+    fn cz_exit_status_new(#[swift_bridge(label = "exitCode")] exit_code: i32) -> CzResult;
+    // The result holds the kind's `description`.
     #[swift_bridge(swift_name = "parseLinuxRLimitKind")]
-    fn cz_linux_rlimit_kind_parse(string: &str) -> CzOutcome;
+    fn cz_linux_rlimit_kind_parse(string: &str) -> CzResult;
     // Swift fills `seed` with the configuration it makes, and hands it to
     // `receive`.
     #[swift_bridge(swift_name = "linuxProcessConfigurationFromImageConfig")]
@@ -2667,7 +2671,7 @@ pub(crate) mod ffi {
       config: RustImageConfig,
       seed: RustLinuxProcessConfiguration,
       receive: RustConfigureProcess,
-    ) -> CzOutcome;
+    ) -> CzResult;
     // Swift reads `process`, sets its terminal, fills `process` back in, and
     // hands it to `receive`.
     #[swift_bridge(swift_name = "linuxProcessConfigurationSetTerminalIO")]
@@ -2675,22 +2679,22 @@ pub(crate) mod ffi {
       process: RustLinuxProcessConfiguration,
       terminal: CzTerminal,
       receive: RustConfigureProcess,
-    ) -> CzOutcome;
-    // `Signal`. Parsing's outcome holds a raw value, the maps' a
+    ) -> CzResult;
+    // `Signal`. Parsing's result holds a raw value, the maps' a
     // `[String: Int32]`, `platformName`'s a name or `Absent`, and
     // `linuxSignal`'s a raw value or `Absent`.
     #[swift_bridge(swift_name = "parseSignal")]
-    fn cz_signal_parse(name: &str) -> CzOutcome;
+    fn cz_signal_parse(name: &str) -> CzResult;
     #[swift_bridge(swift_name = "parseSignalFrom")]
-    fn cz_signal_parse_from(name: &str, names: Vec<String>, values: Vec<i32>) -> CzOutcome;
+    fn cz_signal_parse_from(name: &str, names: Vec<String>, values: Vec<i32>) -> CzResult;
     #[swift_bridge(swift_name = "linuxSignals")]
-    fn cz_signal_linux() -> CzOutcome;
+    fn cz_signal_linux() -> CzResult;
     #[swift_bridge(swift_name = "platformSignals")]
-    fn cz_signal_platform() -> CzOutcome;
+    fn cz_signal_platform() -> CzResult;
     #[swift_bridge(swift_name = "signalPlatformName")]
-    fn cz_signal_platform_name(signal: i32) -> CzOutcome;
+    fn cz_signal_platform_name(signal: i32) -> CzResult;
     #[swift_bridge(swift_name = "signalLinuxSignal")]
-    fn cz_signal_linux_signal(signal: i32) -> CzOutcome;
+    fn cz_signal_linux_signal(signal: i32) -> CzResult;
 
     // For unit tests: `LinuxRLimit.Kind`'s descriptions in Swift's order;
     // `LinuxCapabilities.allCapabilities` and `defaultOCICapabilities`, as
@@ -2701,7 +2705,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "linuxRLimitKindDescriptions")]
     fn cz_linux_rlimit_kind_descriptions() -> Vec<String>;
     #[swift_bridge(swift_name = "linuxCapabilitiesPresets")]
-    fn cz_linux_capabilities_presets() -> CzOutcome;
+    fn cz_linux_capabilities_presets() -> CzResult;
     #[swift_bridge(swift_name = "linuxSignalValues")]
     fn cz_signal_linux_values() -> Vec<i32>;
     #[swift_bridge(swift_name = "darwinSignalValues")]
@@ -2710,16 +2714,16 @@ pub(crate) mod ffi {
     fn cz_system_platform_raw_values() -> Vec<String>;
     // A `SignalError`'s signal.
     #[swift_bridge(swift_name = "signalErrorSignal")]
-    fn signal_error_signal(self: &CzOutcome) -> String;
+    fn signal_error_signal(self: &CzResult) -> String;
   }
 
   extern "Swift" {
     // LocalContentStore.swift
     type CzLocalContentStore;
     #[swift_bridge(swift_name = "openLocalContentStore")]
-    fn cz_local_content_store_new(path: &str) -> CzOutcome;
+    fn cz_local_content_store_new(path: &str) -> CzResult;
     #[swift_bridge(swift_name = "localContentStore")]
-    fn local_content_store(self: &CzOutcome) -> CzLocalContentStore;
+    fn local_content_store(self: &CzResult) -> CzLocalContentStore;
     fn get(self: &CzLocalContentStore, digest: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "deleteDigests")]
     fn delete_digests(self: &CzLocalContentStore, digests: Vec<String>, completion: RustCompletion) -> CzTask;
@@ -2737,46 +2741,46 @@ pub(crate) mod ffi {
     fn cancel_ingest_session(self: &CzLocalContentStore, id: &str, completion: RustCompletion) -> CzTask;
     // What `newIngestSession` returned.
     #[swift_bridge(swift_name = "ingestSessionId")]
-    fn ingest_session_id(self: &CzOutcome) -> String;
+    fn ingest_session_id(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "ingestSessionDirectory")]
-    fn ingest_session_directory(self: &CzOutcome) -> String;
+    fn ingest_session_directory(self: &CzResult) -> String;
 
     // `LocalContent(path:)`, held as a `Content`.
     #[swift_bridge(swift_name = "openLocalContent")]
-    fn cz_local_content_open(path: &str) -> CzOutcome;
+    fn cz_local_content_open(path: &str) -> CzResult;
     // For a test that compares Rust's copy with it.
     #[swift_bridge(swift_name = "localContentMaxDecodedSize")]
     fn cz_local_content_max_decoded_size() -> isize;
 
     // A `Content?`: Rust asks `is_some` before anything else.
     type CzContent;
-    fn content(self: &CzOutcome) -> CzContent;
+    fn content(self: &CzResult) -> CzContent;
     #[swift_bridge(swift_name = "isSome")]
     fn is_some(self: &CzContent) -> bool;
     fn path(self: &CzContent) -> String;
-    fn digest(self: &CzContent) -> CzOutcome;
-    fn size(self: &CzContent) -> CzOutcome;
-    fn data(self: &CzContent) -> CzOutcome;
+    fn digest(self: &CzContent) -> CzResult;
+    fn size(self: &CzContent) -> CzResult;
+    fn data(self: &CzContent) -> CzResult;
     #[swift_bridge(swift_name = "dataRange")]
-    fn data_range(self: &CzContent, offset: u64, length: usize) -> CzOutcome;
+    fn data_range(self: &CzContent, offset: u64, length: usize) -> CzResult;
   }
 
   extern "Swift" {
     // ContentWriter.swift
     type CzContentWriter;
     #[swift_bridge(swift_name = "openContentWriter")]
-    fn cz_content_writer_new(base: &str) -> CzOutcome;
+    fn cz_content_writer_new(base: &str) -> CzResult;
     #[swift_bridge(swift_name = "contentWriter")]
-    fn content_writer(self: &CzOutcome) -> CzContentWriter;
-    fn write(self: &CzContentWriter, data: Vec<u8>) -> CzOutcome;
-    fn create(self: &CzContentWriter, from: &str) -> CzOutcome;
+    fn content_writer(self: &CzResult) -> CzContentWriter;
+    fn write(self: &CzContentWriter, data: Vec<u8>) -> CzResult;
+    fn create(self: &CzContentWriter, from: &str) -> CzResult;
     #[swift_bridge(swift_name = "copyContent")]
-    fn cz_content_writer_copy(from: &str, destination: &str) -> CzOutcome;
+    fn cz_content_writer_copy(from: &str, destination: &str) -> CzResult;
     // What a `ContentWriter` wrote.
     #[swift_bridge(swift_name = "writtenSize")]
-    fn written_size(self: &CzOutcome) -> i64;
+    fn written_size(self: &CzResult) -> i64;
     #[swift_bridge(swift_name = "writtenDigest")]
-    fn written_digest(self: &CzOutcome) -> String;
+    fn written_digest(self: &CzResult) -> String;
   }
 
   extern "Swift" {
@@ -2785,32 +2789,32 @@ pub(crate) mod ffi {
     // An `Authentication?`.
     type CzAuthentication;
     #[swift_bridge(swift_name = "basicAuthentication")]
-    fn cz_basic_authentication(username: &str, password: &str) -> CzOutcome;
+    fn cz_basic_authentication(username: &str, password: &str) -> CzResult;
     #[swift_bridge(swift_name = "noAuthentication")]
-    fn cz_no_authentication() -> CzOutcome;
-    fn authentication(self: &CzOutcome) -> CzAuthentication;
+    fn cz_no_authentication() -> CzResult;
+    fn authentication(self: &CzResult) -> CzAuthentication;
     fn duplicate(self: &CzAuthentication) -> CzAuthentication;
     fn token(self: &CzAuthentication, completion: RustCompletion) -> CzTask;
 
     // `KeychainHelper`, as its security domain and access group. `list`'s
-    // outcome holds a `[RegistryInfo]`, its dates as seconds since 1970.
+    // result holds a `[RegistryInfo]`, its dates as seconds since 1970.
     #[swift_bridge(swift_name = "keychainHelperLookup")]
     fn cz_keychain_helper_lookup(
       #[swift_bridge(label = "securityDomain")] security_domain: &str,
       #[swift_bridge(label = "accessGroup")] access_group: Option<String>,
       hostname: &str,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "keychainHelperList")]
     fn cz_keychain_helper_list(
       #[swift_bridge(label = "securityDomain")] security_domain: &str,
       #[swift_bridge(label = "accessGroup")] access_group: Option<String>,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "keychainHelperDelete")]
     fn cz_keychain_helper_delete(
       #[swift_bridge(label = "securityDomain")] security_domain: &str,
       #[swift_bridge(label = "accessGroup")] access_group: Option<String>,
       hostname: &str,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "keychainHelperSave")]
     fn cz_keychain_helper_save(
       #[swift_bridge(label = "securityDomain")] security_domain: &str,
@@ -2818,20 +2822,20 @@ pub(crate) mod ffi {
       hostname: &str,
       username: &str,
       password: &str,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "registryInfoHostname")]
-    fn registry_info_hostname(self: &CzOutcome) -> String;
+    fn registry_info_hostname(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "registryInfoUsername")]
-    fn registry_info_username(self: &CzOutcome) -> String;
+    fn registry_info_username(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "registryInfoModifiedDate")]
-    fn registry_info_modified_date(self: &CzOutcome) -> f64;
+    fn registry_info_modified_date(self: &CzResult) -> f64;
     #[swift_bridge(swift_name = "registryInfoCreatedDate")]
-    fn registry_info_created_date(self: &CzOutcome) -> f64;
+    fn registry_info_created_date(self: &CzResult) -> f64;
     // A `KeychainHelper.Error`'s case, and a `queryError`'s message.
-    #[swift_bridge(swift_name = "keychainHelperErrorCase")]
-    fn keychain_helper_error_case(self: &CzOutcome) -> KeychainHelperErrorCase;
+    #[swift_bridge(swift_name = "keychainHelperErrorKind")]
+    fn keychain_helper_error_kind(self: &CzResult) -> KeychainHelperErrorKind;
     #[swift_bridge(swift_name = "keychainHelperErrorMessage")]
-    fn keychain_helper_error_message(self: &CzOutcome) -> String;
+    fn keychain_helper_error_message(self: &CzResult) -> String;
   }
 
   extern "Swift" {
@@ -2841,7 +2845,7 @@ pub(crate) mod ffi {
     // `has_retry_options` is false.
     type CzRegistryClient;
     #[swift_bridge(swift_name = "newRegistryClient")]
-    fn cz_registry_client_new(reference: &str, insecure: bool, auth: CzAuthentication) -> CzOutcome;
+    fn cz_registry_client_new(reference: &str, insecure: bool, auth: CzAuthentication) -> CzResult;
     #[swift_bridge(swift_name = "registryClientWithHost")]
     fn cz_registry_client_with_host(
       host: &str,
@@ -2853,9 +2857,9 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "maxRetries")] max_retries: isize,
       #[swift_bridge(label = "retryInterval")] retry_interval: u64,
       #[swift_bridge(label = "bufferSize")] buffer_size: usize,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "registryClient")]
-    fn registry_client(self: &CzOutcome) -> CzRegistryClient;
+    fn registry_client(self: &CzResult) -> CzRegistryClient;
     fn ping(self: &CzRegistryClient, completion: RustCompletion) -> CzTask;
     fn resolve(self: &CzRegistryClient, name: &str, tag: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "fetchData")]
@@ -2865,7 +2869,7 @@ pub(crate) mod ffi {
       descriptor: RustDescriptor,
       completion: RustCompletion,
     ) -> CzTask;
-    // The outcome holds the size and the digest, as `ContentWriter`'s do.
+    // The result holds the size and the digest, as `ContentWriter`'s do.
     #[swift_bridge(swift_name = "fetchBlob")]
     fn fetch_blob(
       self: &CzRegistryClient,
@@ -2897,31 +2901,31 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "artifactType")] artifact_type: Option<String>,
       completion: RustCompletion,
     ) -> CzTask;
-    // A `RegistryClient.Error`'s case, and an outcome holding a list of what
+    // A `RegistryClient.Error`'s case, and a result holding a list of what
     // the case carries.
-    #[swift_bridge(swift_name = "registryClientErrorCase")]
-    fn registry_client_error_case(self: &CzOutcome) -> RegistryClientErrorCase;
+    #[swift_bridge(swift_name = "registryClientErrorKind")]
+    fn registry_client_error_kind(self: &CzResult) -> RegistryClientErrorKind;
     #[swift_bridge(swift_name = "registryClientErrorPayload")]
-    fn registry_client_error_payload(self: &CzOutcome) -> CzOutcome;
+    fn registry_client_error_payload(self: &CzResult) -> CzResult;
   }
 
   extern "Swift" {
     // ImageStore.swift
     type CzImageStore;
     #[swift_bridge(swift_name = "openImageStore")]
-    fn cz_image_store_new(path: &str) -> CzOutcome;
+    fn cz_image_store_new(path: &str) -> CzResult;
     #[swift_bridge(swift_name = "defaultImageStore")]
-    fn cz_image_store_default() -> CzOutcome;
+    fn cz_image_store_default() -> CzResult;
     #[swift_bridge(swift_name = "imageStore")]
-    fn image_store(self: &CzOutcome) -> CzImageStore;
+    fn image_store(self: &CzResult) -> CzImageStore;
     // `ImageStore(path:contentStore:)` and `Image(description:contentStore:)`,
     // as methods on the content store they take.
     #[swift_bridge(swift_name = "imageStore")]
-    fn image_store(self: &CzLocalContentStore, path: &str) -> CzOutcome;
+    fn image_store(self: &CzLocalContentStore, path: &str) -> CzResult;
     fn image(self: &CzLocalContentStore, description: RustImageDescription) -> CzImage;
     fn path(self: &CzImageStore) -> String;
     fn get(self: &CzImageStore, reference: &str, pull: bool, completion: RustCompletion) -> CzTask;
-    // Its outcome holds an image, or `Absent`.
+    // Its result holds an image, or `Absent`.
     #[swift_bridge(swift_name = "getOrNil")]
     fn get_or_nil(self: &CzImageStore, reference: &str, completion: RustCompletion) -> CzTask;
     fn list(self: &CzImageStore, completion: RustCompletion) -> CzTask;
@@ -2944,7 +2948,7 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "maxConcurrentDownloads")] max_concurrent_downloads: usize,
       completion: RustCompletion,
     ) -> CzTask;
-    // Its outcome holds a list of platforms.
+    // Its result holds a list of platforms.
     fn platforms(
       self: &CzImageStore,
       reference: &str,
@@ -3022,18 +3026,18 @@ pub(crate) mod ffi {
     ) -> CzTask;
 
     type CzImages;
-    fn images(self: &CzOutcome) -> CzImages;
+    fn images(self: &CzResult) -> CzImages;
     fn len(self: &CzImages) -> usize;
     fn at(self: &CzImages, index: usize) -> CzImage;
 
     type CzImage;
-    fn image(self: &CzOutcome) -> CzImage;
+    fn image(self: &CzResult) -> CzImage;
     fn duplicate(self: &CzImage) -> CzImage;
     fn reference(self: &CzImage) -> String;
     fn digest(self: &CzImage) -> String;
     #[swift_bridge(swift_name = "mediaType")]
     fn media_type(self: &CzImage) -> String;
-    fn descriptor(self: &CzImage) -> CzOutcome;
+    fn descriptor(self: &CzImage) -> CzResult;
     fn index(self: &CzImage, completion: RustCompletion) -> CzTask;
     fn manifest(self: &CzImage, platform: RustPlatform, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "descriptorFor")]
@@ -3051,7 +3055,7 @@ pub(crate) mod ffi {
 
     type CzKernelImage;
     #[swift_bridge(swift_name = "kernelImage")]
-    fn kernel_image(self: &CzOutcome) -> CzKernelImage;
+    fn kernel_image(self: &CzResult) -> CzKernelImage;
     fn duplicate(self: &CzKernelImage) -> CzKernelImage;
     fn name(self: &CzKernelImage) -> String;
     fn kernel(self: &CzKernelImage, platform: RustSystemPlatform, completion: RustCompletion) -> CzTask;
@@ -3060,19 +3064,19 @@ pub(crate) mod ffi {
     fn cz_kernel_image_media_type() -> String;
     // A `Kernel` crosses field by field, and Rust builds its own.
     #[swift_bridge(swift_name = "kernelPath")]
-    fn kernel_path(self: &CzOutcome) -> String;
+    fn kernel_path(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "kernelPlatformOs")]
-    fn kernel_platform_os(self: &CzOutcome) -> PlatformOs;
+    fn kernel_platform_os(self: &CzResult) -> PlatformOs;
     #[swift_bridge(swift_name = "kernelPlatformArchitecture")]
-    fn kernel_platform_architecture(self: &CzOutcome) -> PlatformArchitecture;
+    fn kernel_platform_architecture(self: &CzResult) -> PlatformArchitecture;
     #[swift_bridge(swift_name = "kernelKernelArgs")]
-    fn kernel_kernel_args(self: &CzOutcome) -> Vec<String>;
+    fn kernel_kernel_args(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "kernelInitArgs")]
-    fn kernel_init_args(self: &CzOutcome) -> Vec<String>;
+    fn kernel_init_args(self: &CzResult) -> Vec<String>;
 
     type CzInitImage;
     #[swift_bridge(swift_name = "initImage")]
-    fn init_image(self: &CzOutcome) -> CzInitImage;
+    fn init_image(self: &CzResult) -> CzInitImage;
     fn duplicate(self: &CzInitImage) -> CzInitImage;
     fn name(self: &CzInitImage) -> String;
     #[swift_bridge(swift_name = "initBlock")]
@@ -3096,12 +3100,12 @@ pub(crate) mod ffi {
     // `number` read.
     type CzSnapshotManager;
     #[swift_bridge(swift_name = "snapshotManager")]
-    fn snapshot_manager(self: &CzOutcome) -> CzSnapshotManager;
+    fn snapshot_manager(self: &CzResult) -> CzSnapshotManager;
     #[swift_bridge(swift_name = "snapshotManager")]
     fn cz_snapshot_manager_new(
       path: &str,
       #[swift_bridge(label = "capacityInBytes")] capacity_in_bytes: u64,
-    ) -> CzOutcome;
+    ) -> CzResult;
     fn duplicate(self: &CzSnapshotManager) -> CzSnapshotManager;
     fn path(self: &CzSnapshotManager) -> String;
     fn unpack(
@@ -3155,7 +3159,7 @@ pub(crate) mod ffi {
     // before Rust's `configuration` changes it.
     type CzContainerManager;
     #[swift_bridge(swift_name = "containerManager")]
-    fn container_manager(self: &CzOutcome) -> CzContainerManager;
+    fn container_manager(self: &CzResult) -> CzContainerManager;
     // `ContainerManager`'s inits that take an image store are methods on that
     // store, because swift-bridge can't pass a `&` Swift type as an argument.
     #[swift_bridge(swift_name = "containerManager")]
@@ -3167,7 +3171,7 @@ pub(crate) mod ffi {
       rosetta: bool,
       #[swift_bridge(label = "nestedVirtualization")] nested_virtualization: bool,
       snapshots: CzSnapshots,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "containerManager")]
     fn container_manager_with_initfs_reference(
       self: &CzImageStore,
@@ -3188,7 +3192,7 @@ pub(crate) mod ffi {
       rosetta: bool,
       #[swift_bridge(label = "nestedVirtualization")] nested_virtualization: bool,
       snapshots: CzSnapshots,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "containerManagerAtRoot")]
     fn cz_container_manager_at_root_with_initfs_reference(
       kernel: RustKernel,
@@ -3203,7 +3207,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "imageStore")]
     fn image_store(self: &CzContainerManager) -> CzImageStore;
     // Holds a `CzSnapshotManager`, or `Absent` for `nil`.
-    fn snapshots(self: &CzContainerManager) -> CzOutcome;
+    fn snapshots(self: &CzContainerManager) -> CzResult;
     #[swift_bridge(swift_name = "createFromReference")]
     fn create_from_reference(
       self: &CzContainerManager,
@@ -3241,10 +3245,10 @@ pub(crate) mod ffi {
       vmm: CzVirtualMachineManager,
       network: CzNetwork,
       snapshots: CzSnapshots,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "releaseNetwork")]
-    fn release_network(self: &CzContainerManager, id: &str) -> CzOutcome;
-    fn delete(self: &CzContainerManager, id: &str) -> CzOutcome;
+    fn release_network(self: &CzContainerManager, id: &str) -> CzResult;
+    fn delete(self: &CzContainerManager, id: &str) -> CzResult;
   }
 
   extern "Swift" {
@@ -3258,19 +3262,19 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "initialFilesystem")] initial_filesystem: RustMount,
       rosetta: bool,
       #[swift_bridge(label = "nestedVirtualization")] nested_virtualization: bool,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "virtualMachineManager")]
-    fn virtual_machine_manager(self: &CzOutcome) -> CzVirtualMachineManager;
+    fn virtual_machine_manager(self: &CzResult) -> CzVirtualMachineManager;
     fn duplicate(self: &CzVirtualMachineManager) -> CzVirtualMachineManager;
-    fn create(self: &CzVirtualMachineManager, config: RustVmConfiguration) -> CzOutcome;
+    fn create(self: &CzVirtualMachineManager, config: RustVmConfiguration) -> CzResult;
 
-    // `mounts`' outcome holds the `[String: [AttachedFilesystem]]`, and
+    // `mounts`' result holds the `[String: [AttachedFilesystem]]`, and
     // `dial`'s the connection's descriptor, which Rust then owns.
     type CzVirtualMachineInstance;
     #[swift_bridge(swift_name = "virtualMachineInstance")]
-    fn virtual_machine_instance(self: &CzOutcome) -> CzVirtualMachineInstance;
+    fn virtual_machine_instance(self: &CzResult) -> CzVirtualMachineInstance;
     fn state(self: &CzVirtualMachineInstance) -> InstanceState;
-    fn mounts(self: &CzVirtualMachineInstance) -> CzOutcome;
+    fn mounts(self: &CzVirtualMachineInstance) -> CzResult;
     #[swift_bridge(swift_name = "virtiofsLayout")]
     fn virtiofs_layout(self: &CzVirtualMachineInstance) -> VirtiofsLayoutKind;
     fn start(self: &CzVirtualMachineInstance, completion: RustCompletion) -> CzTask;
@@ -3278,7 +3282,7 @@ pub(crate) mod ffi {
     fn pause(self: &CzVirtualMachineInstance, completion: RustCompletion) -> CzTask;
     fn resume(self: &CzVirtualMachineInstance, completion: RustCompletion) -> CzTask;
     fn dial(self: &CzVirtualMachineInstance, port: u32, completion: RustCompletion) -> CzTask;
-    fn listen(self: &CzVirtualMachineInstance, port: u32) -> CzOutcome;
+    fn listen(self: &CzVirtualMachineInstance, port: u32) -> CzResult;
     fn hotplug(self: &CzVirtualMachineInstance, block: RustMount, id: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "registerMounts")]
     fn register_mounts(
@@ -3286,7 +3290,7 @@ pub(crate) mod ffi {
       id: &str,
       rootfs: RustAttachedFilesystem,
       #[swift_bridge(label = "additionalMounts")] additional_mounts: Vec<RustMount>,
-    ) -> CzOutcome;
+    ) -> CzResult;
     #[swift_bridge(swift_name = "releaseHotplug")]
     fn release_hotplug(self: &CzVirtualMachineInstance, id: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "hotplugVirtioFS")]
@@ -3301,31 +3305,31 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "installRosetta")]
     fn cz_install_rosetta(completion: RustCompletion) -> CzTask;
 
-    // `next` awaits a connection, and its outcome holds the descriptor, which
+    // `next` awaits a connection, and its result holds the descriptor, which
     // Rust then owns, or `Absent` once the listener is finished.
     type CzVsockListener;
     #[swift_bridge(swift_name = "vsockListener")]
-    fn vsock_listener(self: &CzOutcome) -> CzVsockListener;
+    fn vsock_listener(self: &CzResult) -> CzVsockListener;
     fn port(self: &CzVsockListener) -> u32;
     fn next(self: &CzVsockListener, completion: RustCompletion) -> CzTask;
-    fn finish(self: &CzVsockListener) -> CzOutcome;
+    fn finish(self: &CzVsockListener) -> CzResult;
   }
 
   extern "Swift" {
     // Vminitd.swift
     //
-    // The outcome holds the `Vminitd`.
+    // The result holds the `Vminitd`.
     #[swift_bridge(swift_name = "dialAgent")]
     fn dial_agent(self: &CzVirtualMachineInstance, completion: RustCompletion) -> CzTask;
 
     // `Vminitd`, whose methods are all async. `createProcess` treats
     // `options` as `nil` when `has_options` is false. `sysctl`'s settings
     // cross as their keys and their values in the same order.
-    // `kill`'s and `startProcess`'s outcomes hold an `Int32`, `getenv`'s a
+    // `kill`'s and `startProcess`'s results hold an `Int32`, `getenv`'s a
     // `String`, `waitProcess`'s an `ExitStatus`, `containerStatistics`' a
     // `[ContainerStatistics]` and `stat`'s a `Stat`.
     type CzVminitd;
-    fn vminitd(self: &CzOutcome) -> CzVminitd;
+    fn vminitd(self: &CzResult) -> CzVminitd;
     fn duplicate(self: &CzVminitd) -> CzVminitd;
     #[swift_bridge(swift_name = "standardSetup")]
     fn standard_setup(self: &CzVminitd, completion: RustCompletion) -> CzTask;
@@ -3462,11 +3466,11 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "noNetwork")]
     fn cz_no_network() -> CzNetwork;
 
-    // The getters' outcomes hold an address, or `Absent` for `nil`. The
+    // The getters' results hold an address, or `Absent` for `nil`. The
     // `create` methods' hold a `CzVmnetInterface` or `Absent`.
     type CzVmnetNetwork;
     #[swift_bridge(swift_name = "vmnetNetwork")]
-    fn vmnet_network(self: &CzOutcome) -> CzVmnetNetwork;
+    fn vmnet_network(self: &CzResult) -> CzVmnetNetwork;
     #[swift_bridge(swift_name = "asNetwork")]
     fn as_network(self: &CzVmnetNetwork) -> CzNetwork;
     #[swift_bridge(swift_name = "vmnetNetwork")]
@@ -3477,39 +3481,39 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "hasPrefixV6")] has_prefix_v6: bool,
       #[swift_bridge(label = "prefixV6Address")] prefix_v6_address: RustIPv6Address,
       #[swift_bridge(label = "prefixV6Length")] prefix_v6_length: u8,
-    ) -> CzOutcome;
-    fn subnet(self: &CzVmnetNetwork) -> CzOutcome;
+    ) -> CzResult;
+    fn subnet(self: &CzVmnetNetwork) -> CzResult;
     #[swift_bridge(swift_name = "prefixV6")]
-    fn prefix_v6(self: &CzVmnetNetwork) -> CzOutcome;
+    fn prefix_v6(self: &CzVmnetNetwork) -> CzResult;
     #[swift_bridge(swift_name = "ipv4Gateway")]
-    fn ipv4_gateway(self: &CzVmnetNetwork) -> CzOutcome;
+    fn ipv4_gateway(self: &CzVmnetNetwork) -> CzResult;
     #[swift_bridge(swift_name = "ipv6Gateway")]
-    fn ipv6_gateway(self: &CzVmnetNetwork) -> CzOutcome;
+    fn ipv6_gateway(self: &CzVmnetNetwork) -> CzResult;
     #[swift_bridge(swift_name = "createInterface")]
-    fn create_interface(self: &CzVmnetNetwork, id: &str) -> CzOutcome;
+    fn create_interface(self: &CzVmnetNetwork, id: &str) -> CzResult;
     #[swift_bridge(swift_name = "createInterface")]
-    fn create_interface_with_mtu(self: &CzVmnetNetwork, id: &str, mtu: u32) -> CzOutcome;
+    fn create_interface_with_mtu(self: &CzVmnetNetwork, id: &str, mtu: u32) -> CzResult;
     #[swift_bridge(swift_name = "createInterfaceWithoutGateway")]
-    fn create_interface_without_gateway(self: &CzVmnetNetwork, id: &str) -> CzOutcome;
+    fn create_interface_without_gateway(self: &CzVmnetNetwork, id: &str) -> CzResult;
     #[swift_bridge(swift_name = "releaseInterface")]
-    fn release_interface(self: &CzVmnetNetwork, id: &str) -> CzOutcome;
+    fn release_interface(self: &CzVmnetNetwork, id: &str) -> CzResult;
 
-    // A `VmnetNetwork.Interface`. Its getters' outcomes hold an address, or
+    // A `VmnetNetwork.Interface`. Its getters' results hold an address, or
     // `Absent` for `nil`.
     type CzVmnetInterface;
     #[swift_bridge(swift_name = "vmnetInterface")]
-    fn vmnet_interface(self: &CzOutcome) -> CzVmnetInterface;
+    fn vmnet_interface(self: &CzResult) -> CzVmnetInterface;
     fn duplicate(self: &CzVmnetInterface) -> CzVmnetInterface;
     #[swift_bridge(swift_name = "ipv4Address")]
-    fn ipv4_address(self: &CzVmnetInterface) -> CzOutcome;
+    fn ipv4_address(self: &CzVmnetInterface) -> CzResult;
     #[swift_bridge(swift_name = "ipv4Gateway")]
-    fn ipv4_gateway(self: &CzVmnetInterface) -> CzOutcome;
+    fn ipv4_gateway(self: &CzVmnetInterface) -> CzResult;
     #[swift_bridge(swift_name = "ipv6Address")]
-    fn ipv6_address(self: &CzVmnetInterface) -> CzOutcome;
+    fn ipv6_address(self: &CzVmnetInterface) -> CzResult;
     #[swift_bridge(swift_name = "ipv6Gateway")]
-    fn ipv6_gateway(self: &CzVmnetInterface) -> CzOutcome;
+    fn ipv6_gateway(self: &CzVmnetInterface) -> CzResult;
     #[swift_bridge(swift_name = "macAddress")]
-    fn mac_address(self: &CzVmnetInterface) -> CzOutcome;
+    fn mac_address(self: &CzVmnetInterface) -> CzResult;
     fn mtu(self: &CzVmnetInterface) -> u32;
   }
 
@@ -3517,13 +3521,13 @@ pub(crate) mod ffi {
     // UnixSocketConfiguration.swift
     //
     // A `UnixSocketConfiguration`, which crosses whole so that its private
-    // `id` survives. The init's outcome holds one. Permissions cross as a
+    // `id` survives. The init's result holds one. Permissions cross as a
     // `CModeT`.
     type CzUnixSocketConfiguration;
     #[swift_bridge(swift_name = "unixSocketConfiguration")]
-    fn cz_unix_socket_configuration_new(source: &str, destination: &str) -> CzOutcome;
+    fn cz_unix_socket_configuration_new(source: &str, destination: &str) -> CzResult;
     #[swift_bridge(swift_name = "unixSocketConfiguration")]
-    fn unix_socket_configuration(self: &CzOutcome) -> CzUnixSocketConfiguration;
+    fn unix_socket_configuration(self: &CzResult) -> CzUnixSocketConfiguration;
     fn duplicate(self: &CzUnixSocketConfiguration) -> CzUnixSocketConfiguration;
     fn id(self: &CzUnixSocketConfiguration) -> String;
     fn source(self: &CzUnixSocketConfiguration) -> String;
@@ -3543,13 +3547,13 @@ pub(crate) mod ffi {
   extern "Swift" {
     // LinuxContainer.swift
     //
-    // The getters' outcomes hold a `Mount` or `Absent`. `config` fills `seed`
+    // The getters' results hold a `Mount` or `Absent`. `config` fills `seed`
     // with the container's configuration and hands it to `receive`, and
     // `execWith` takes a `seed` for `configuration` to change, as the
     // manager's `create` does.
     type CzLinuxContainer;
     #[swift_bridge(swift_name = "linuxContainer")]
-    fn linux_container(self: &CzOutcome) -> CzLinuxContainer;
+    fn linux_container(self: &CzResult) -> CzLinuxContainer;
     // `writable_layer` stands for `nil` when `has_writable_layer` is false.
     #[swift_bridge(swift_name = "linuxContainer")]
     fn cz_linux_container_new(
@@ -3561,11 +3565,11 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "vmCpus")] vm_cpus: u32,
       #[swift_bridge(label = "vmMemoryInBytes")] vm_memory_in_bytes: u64,
       configuration: RustLinuxContainerConfiguration,
-    ) -> CzOutcome;
+    ) -> CzResult;
     fn id(self: &CzLinuxContainer) -> String;
-    fn rootfs(self: &CzLinuxContainer) -> CzOutcome;
+    fn rootfs(self: &CzLinuxContainer) -> CzResult;
     #[swift_bridge(swift_name = "writableLayer")]
-    fn writable_layer(self: &CzLinuxContainer) -> CzOutcome;
+    fn writable_layer(self: &CzLinuxContainer) -> CzResult;
     fn config(self: &CzLinuxContainer, seed: RustLinuxContainerConfiguration, receive: RustConfigure);
     #[swift_bridge(swift_name = "vmCpus")]
     fn vm_cpus(self: &CzLinuxContainer) -> u32;
@@ -3595,10 +3599,10 @@ pub(crate) mod ffi {
       configuration: RustConfigureProcess,
       completion: RustCompletion,
     ) -> CzTask;
-    // The outcome holds the connection's descriptor, which Rust then owns.
+    // The result holds the connection's descriptor, which Rust then owns.
     #[swift_bridge(swift_name = "dialVsock")]
     fn dial_vsock(self: &CzLinuxContainer, port: u32, completion: RustCompletion) -> CzTask;
-    // The outcome holds the instance `withVirtualMachineInstance` hands out.
+    // The result holds the instance `withVirtualMachineInstance` hands out.
     #[swift_bridge(swift_name = "virtualMachineInstance")]
     fn virtual_machine_instance(self: &CzLinuxContainer, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "closeStdin")]
@@ -3635,7 +3639,7 @@ pub(crate) mod ffi {
     // For unit tests: `LinuxContainer.defaultMounts()` and
     // `defaultOCIMounts()`, as a list of the two, and `defaultCopyChunkSize`.
     #[swift_bridge(swift_name = "linuxContainerDefaultMounts")]
-    fn cz_linux_container_default_mounts() -> CzOutcome;
+    fn cz_linux_container_default_mounts() -> CzResult;
     #[swift_bridge(swift_name = "linuxContainerDefaultCopyChunkSize")]
     fn cz_linux_container_default_copy_chunk_size() -> usize;
 
@@ -3647,19 +3651,19 @@ pub(crate) mod ffi {
     // `udp`, `icmp`, `ip`, `udp6`, `icmp6` and `ip6` counters, in that order,
     // or `Absent`, and each of the last three may be `Absent`.
     #[swift_bridge(swift_name = "statisticsName")]
-    fn statistics_name(self: &CzOutcome) -> String;
+    fn statistics_name(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "statisticsNumbers")]
-    fn statistics_numbers(self: &CzOutcome) -> Vec<u64>;
+    fn statistics_numbers(self: &CzResult) -> Vec<u64>;
     #[swift_bridge(swift_name = "statisticsOptionalNumbers")]
-    fn statistics_optional_numbers(self: &CzOutcome) -> CzOutcome;
+    fn statistics_optional_numbers(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "statisticsCategory")]
-    fn statistics_category(self: &CzOutcome, category: i64) -> CzOutcome;
+    fn statistics_category(self: &CzResult, category: i64) -> CzResult;
     #[swift_bridge(swift_name = "statisticsNetworkProtocols")]
-    fn statistics_network_protocols(self: &CzOutcome) -> CzOutcome;
+    fn statistics_network_protocols(self: &CzResult) -> CzResult;
 
     type CzLinuxProcess;
     #[swift_bridge(swift_name = "linuxProcess")]
-    fn linux_process(self: &CzOutcome) -> CzLinuxProcess;
+    fn linux_process(self: &CzResult) -> CzLinuxProcess;
     fn id(self: &CzLinuxProcess) -> String;
     #[swift_bridge(swift_name = "owningContainer")]
     fn owning_container(self: &CzLinuxProcess) -> Option<String>;
@@ -3684,10 +3688,10 @@ pub(crate) mod ffi {
     // `create` does. `config` fills `seed` and hands it to `receive`, as a
     // container's does.
     // `statistics` takes `container_ids` for `nil` when `has_container_ids` is
-    // false, and its outcome holds a `[ContainerStatistics]`.
+    // false, and its result holds a `[ContainerStatistics]`.
     type CzLinuxPod;
     #[swift_bridge(swift_name = "linuxPod")]
-    fn linux_pod(self: &CzOutcome) -> CzLinuxPod;
+    fn linux_pod(self: &CzResult) -> CzLinuxPod;
     #[swift_bridge(swift_name = "linuxPod")]
     fn cz_linux_pod_new(
       id: &str,
@@ -3695,7 +3699,7 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "vmCpus")] vm_cpus: u32,
       #[swift_bridge(label = "vmMemoryInBytes")] vm_memory_in_bytes: u64,
       configuration: RustPodConfiguration,
-    ) -> CzOutcome;
+    ) -> CzResult;
     fn id(self: &CzLinuxPod) -> String;
     fn config(self: &CzLinuxPod, seed: RustPodConfiguration, receive: RustConfigurePod);
     #[swift_bridge(swift_name = "vmCpus")]

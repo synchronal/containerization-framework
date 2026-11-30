@@ -3,7 +3,7 @@
 use super::CzImage;
 use super::CzImageStore;
 use super::CzNetwork;
-use super::CzOutcome;
+use super::CzResult;
 use super::CzSnapshots;
 use super::CzTask;
 use super::CzVirtualMachineManager;
@@ -36,7 +36,7 @@ failing_tasks!(
 
 // `ContainerManager`'s inits that take an image store.
 uninhabited!(CzImageStore {
-  fn container_manager(vm::Kernel, container::Mount, CzNetwork, bool, bool, CzSnapshots) -> CzOutcome;
+  fn container_manager(vm::Kernel, container::Mount, CzNetwork, bool, bool, CzSnapshots) -> CzResult;
   fn container_manager_with_initfs_reference(
     vm::Kernel,
     &str,
@@ -50,7 +50,7 @@ uninhabited!(CzImageStore {
 
 uninhabited!(CzContainerManager {
   fn image_store() -> CzImageStore;
-  fn snapshots() -> CzOutcome;
+  fn snapshots() -> CzResult;
   fn create_from_reference(
     &str,
     &str,
@@ -78,6 +78,6 @@ uninhabited!(CzContainerManager {
     platform::ConfigureContainer,
     Completion,
   ) -> CzTask;
-  fn release_network(&str) -> CzOutcome;
-  fn delete(&str) -> CzOutcome;
+  fn release_network(&str) -> CzResult;
+  fn delete(&str) -> CzResult;
 });

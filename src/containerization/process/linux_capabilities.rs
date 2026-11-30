@@ -65,10 +65,10 @@ impl LinuxCapabilities {
 
   /// `LinuxCapabilities.toOCI()`, which leaves out empty sets.
   pub fn to_oci(&self) -> Result<containerization_oci::runtime::LinuxCapabilities, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_linux_capabilities_to_oci(self.clone()),
       "convert capabilities to OCI's",
     )
-    .map(|outcome| outcome.oci_linux_capabilities())
+    .map(|result| result.oci_linux_capabilities())
   }
 }

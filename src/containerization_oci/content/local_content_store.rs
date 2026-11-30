@@ -19,13 +19,13 @@ unsafe impl Sync for LocalContentStore {}
 impl LocalContentStore {
   /// `LocalContentStore(path:)`.
   pub fn new(path: &Path) -> Result<Self, Error> {
-    let outcome = platform::outcome(
+    let result = platform::get(
       ffi::cz_local_content_store_new(platform::path(path)?),
       format!("open the content store at {}", path.display()),
     )?;
 
     Ok(Self {
-      handle: outcome.local_content_store(),
+      handle: result.local_content_store(),
     })
   }
 
@@ -35,8 +35,8 @@ impl LocalContentStore {
       |completion| self.handle.get(digest, completion),
       format!("get {digest}"),
     )
-    .map(|outcome| {
-      let handle = outcome.content();
+    .map(|result| {
+      let handle = result.content();
 
       handle.is_some().then_some(Content { handle })
     })
@@ -52,7 +52,7 @@ impl LocalContentStore {
       |completion| self.handle.delete_digests(digests, completion),
       "delete content",
     )
-    .map(|outcome| (outcome.strings(), outcome.number()))
+    .map(|result| (result.strings(), result.number()))
     .await
   }
 
@@ -65,7 +65,7 @@ impl LocalContentStore {
       |completion| self.handle.delete_keeping(keeping, completion),
       "delete content",
     )
-    .map(|outcome| (outcome.strings(), outcome.number()))
+    .map(|result| (result.strings(), result.number()))
     .await
   }
 
@@ -84,7 +84,7 @@ impl LocalContentStore {
       |body, completion| self.handle.ingest(body, completion),
       "ingest content",
     )
-    .map(|outcome| outcome.strings())
+    .map(|result| result.strings())
     .await
   }
 
@@ -95,10 +95,10 @@ impl LocalContentStore {
       |completion| self.handle.new_ingest_session(completion),
       "start an ingest session",
     )
-    .map(|outcome| {
+    .map(|result| {
       (
-        outcome.ingest_session_id(),
-        PathBuf::from(outcome.ingest_session_directory()),
+        result.ingest_session_id(),
+        PathBuf::from(result.ingest_session_directory()),
       )
     })
     .await
@@ -110,7 +110,7 @@ impl LocalContentStore {
       |completion| self.handle.complete_ingest_session(id, completion),
       format!("complete ingest session {id}"),
     )
-    .map(|outcome| outcome.strings())
+    .map(|result| result.strings())
     .await
   }
 
@@ -130,7 +130,7 @@ impl LocalContentStore {
       |completion| self.handle.total_allocated_size(completion),
       "size the content store",
     )
-    .map(|outcome| outcome.number())
+    .map(|result| result.number())
     .await
   }
 }

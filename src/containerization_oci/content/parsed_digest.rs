@@ -31,19 +31,19 @@ impl ParsedDigest {
     )
   }
 
-  fn parsed(outcome: ffi::CzOutcome, action: String) -> Result<Self, Error> {
-    platform::outcome(outcome, action).map(|outcome| Self {
-      encoded: outcome.parsed_digest_encoded(),
+  fn parsed(result: ffi::CzResult, action: String) -> Result<Self, Error> {
+    platform::get(result, action).map(|result| Self {
+      encoded: result.parsed_digest_encoded(),
     })
   }
 
   /// `ParsedDigest.isValid(_:)`.
   pub fn is_valid(digest: &str) -> Result<bool, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_parsed_digest_is_valid(digest),
       format!("check whether {digest:?} is a digest"),
     )
-    .map(|outcome| outcome.boolean())
+    .map(|result| result.boolean())
   }
 
   /// `ParsedDigest.encoded`.
@@ -53,16 +53,15 @@ impl ParsedDigest {
 
   /// `ParsedDigest.description`.
   pub fn description(&self) -> Result<String, Error> {
-    platform::outcome(ffi::cz_parsed_digest_description(&self.encoded), "describe a digest")
-      .map(|outcome| outcome.text())
+    platform::get(ffi::cz_parsed_digest_description(&self.encoded), "describe a digest").map(|result| result.text())
   }
 
   /// `ParsedDigest.path(in:)`.
   pub fn path(&self, in_root: &Path) -> Result<PathBuf, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_parsed_digest_path(&self.encoded, platform::path(in_root)?),
       format!("find {} in {}", self.encoded, in_root.display()),
     )
-    .map(|outcome| PathBuf::from(outcome.text()))
+    .map(|result| PathBuf::from(result.text()))
   }
 }

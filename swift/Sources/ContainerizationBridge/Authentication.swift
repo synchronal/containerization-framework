@@ -24,14 +24,14 @@ final class CzAuthentication: Sendable {
   }
 }
 
-func basicAuthentication(username: RustStr, password: RustStr) -> CzOutcome {
+func basicAuthentication(username: RustStr, password: RustStr) -> CzResult {
   let authentication = BasicAuthentication(username: username.toString(), password: password.toString())
 
-  return CzOutcome { CzAuthentication(authentication) }
+  return CzResult { CzAuthentication(authentication) }
 }
 
-func noAuthentication() -> CzOutcome {
-  CzOutcome { CzAuthentication(nil) }
+func noAuthentication() -> CzResult {
+  CzResult { CzAuthentication(nil) }
 }
 
 /// The `KeychainHelper` each of Rust's keychain calls makes for itself.
@@ -39,24 +39,24 @@ private func keychainHelper(_ securityDomain: RustStr, _ accessGroup: RustString
   KeychainHelper(securityDomain: securityDomain.toString(), accessGroup: accessGroup?.toString())
 }
 
-func keychainHelperLookup(securityDomain: RustStr, accessGroup: RustString?, hostname: RustStr) -> CzOutcome {
+func keychainHelperLookup(securityDomain: RustStr, accessGroup: RustString?, hostname: RustStr) -> CzResult {
   let helper = keychainHelper(securityDomain, accessGroup)
   let hostname = hostname.toString()
 
-  return CzOutcome { CzAuthentication(try helper.lookup(hostname: hostname)) }
+  return CzResult { CzAuthentication(try helper.lookup(hostname: hostname)) }
 }
 
-func keychainHelperList(securityDomain: RustStr, accessGroup: RustString?) -> CzOutcome {
+func keychainHelperList(securityDomain: RustStr, accessGroup: RustString?) -> CzResult {
   let helper = keychainHelper(securityDomain, accessGroup)
 
-  return CzOutcome { try helper.list() }
+  return CzResult { try helper.list() }
 }
 
-func keychainHelperDelete(securityDomain: RustStr, accessGroup: RustString?, hostname: RustStr) -> CzOutcome {
+func keychainHelperDelete(securityDomain: RustStr, accessGroup: RustString?, hostname: RustStr) -> CzResult {
   let helper = keychainHelper(securityDomain, accessGroup)
   let hostname = hostname.toString()
 
-  return CzOutcome { try helper.delete(hostname: hostname) }
+  return CzResult { try helper.delete(hostname: hostname) }
 }
 
 func keychainHelperSave(
@@ -65,16 +65,16 @@ func keychainHelperSave(
   hostname: RustStr,
   username: RustStr,
   password: RustStr
-) -> CzOutcome {
+) -> CzResult {
   let helper = keychainHelper(securityDomain, accessGroup)
   let hostname = hostname.toString()
   let username = username.toString()
   let password = password.toString()
 
-  return CzOutcome { try helper.save(hostname: hostname, username: username, password: password) }
+  return CzResult { try helper.save(hostname: hostname, username: username, password: password) }
 }
 
-extension CzOutcome {
+extension CzResult {
   func authentication() -> CzAuthentication { taken() }
 
   // A `RegistryInfo`, field by field: Rust builds its own.
@@ -97,7 +97,7 @@ extension CzOutcome {
 
   // A `KeychainHelper.Error`: its case, and a `queryError`'s message.
 
-  func keychainHelperErrorCase() -> KeychainHelperErrorCase {
+  func keychainHelperErrorKind() -> KeychainHelperErrorKind {
     switch taken() as KeychainHelper.Error {
     case .keyNotFound: .KeyNotFound
     case .invalidInput: .InvalidInput

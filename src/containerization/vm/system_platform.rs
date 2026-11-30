@@ -38,11 +38,11 @@ impl SystemPlatform {
 
   /// `SystemPlatform.ociPlatform()`.
   pub fn oci_platform(&self) -> Result<containerization_oci::image::Platform, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_system_platform_oci_platform(*self),
       "convert a system platform to OCI's",
     )
-    .map(|outcome| outcome.platform())
+    .map(|result| result.platform())
   }
 }
 

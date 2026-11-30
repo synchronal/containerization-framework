@@ -6,10 +6,10 @@ import ContainerizationOCI
 import Crypto
 import Foundation
 
-func openContentWriter(base: RustStr) -> CzOutcome {
+func openContentWriter(base: RustStr) -> CzResult {
   let base = URL(filePath: base.toString())
 
-  return CzOutcome { CzContentWriter(try ContentWriter(for: base)) }
+  return CzResult { CzContentWriter(try ContentWriter(for: base)) }
 }
 
 /// Unchecked: Rust's `ContentWriter` isn't `Sync`, so one call runs at a time.
@@ -20,26 +20,26 @@ final class CzContentWriter: @unchecked Sendable {
     self.writer = writer
   }
 
-  // Each outcome holds the size and the digest, as its `digestString`.
+  // Each result holds the size and the digest, as its `digestString`.
 
-  func write(data: RustVec<UInt8>) -> CzOutcome {
+  func write(data: RustVec<UInt8>) -> CzResult {
     let data = Data(data)
 
-    return CzOutcome { Written(try writer.write(data)) }
+    return CzResult { Written(try writer.write(data)) }
   }
 
-  func create(from: RustStr) -> CzOutcome {
+  func create(from: RustStr) -> CzResult {
     let url = URL(filePath: from.toString())
 
-    return CzOutcome { Written(try writer.create(from: url)) }
+    return CzResult { Written(try writer.create(from: url)) }
   }
 }
 
-func copyContent(from: RustStr, destination: RustStr) -> CzOutcome {
+func copyContent(from: RustStr, destination: RustStr) -> CzResult {
   let url = URL(filePath: from.toString())
   let destination = URL(filePath: destination.toString())
 
-  return CzOutcome { Written(try ContentWriter.copy(from: url, destination: destination)) }
+  return CzResult { Written(try ContentWriter.copy(from: url, destination: destination)) }
 }
 
 /// What a `ContentWriter` wrote.
@@ -54,7 +54,7 @@ struct Written {
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   func contentWriter() -> CzContentWriter { taken() }
 
   func writtenSize() -> Int64 {

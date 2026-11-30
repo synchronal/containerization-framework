@@ -83,7 +83,7 @@ func rustVec<T: Vectorizable>(_ values: some Sequence<T>) -> RustVec<T> {
   return vec
 }
 
-/// What an outcome holds for a `nil` result, which `Any` can't hold apart from
+/// What a result holds for a `nil` value, which `Any` can't hold apart from
 /// a missing value.
 struct Absent {}
 
@@ -111,7 +111,7 @@ func rustStrings(_ values: some Sequence<String>) -> RustVec<RustString> {
 
 /// A mount's `RuntimeOptions`, as the bridge's kind and the options it
 /// carries. A `shared` mount's subpath is its only option.
-func runtimeKind(_ options: Containerization.Mount.RuntimeOptions) -> (RuntimeKind, [String]) {
+func runtimeOptionsKind(_ options: Containerization.Mount.RuntimeOptions) -> (RuntimeOptionsKind, [String]) {
   switch options {
   case .virtioblk(let options): (.Virtioblk, options)
   case .virtiofs(let options): (.Virtiofs, options)

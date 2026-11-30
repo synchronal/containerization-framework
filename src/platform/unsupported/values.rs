@@ -1,6 +1,6 @@
 //! Stand-ins for `Values.swift`: what Containerization's value types compute.
 
-use super::CzOutcome;
+use super::CzResult;
 use super::CzTerminal;
 use super::HostsEntryName;
 use super::LogLevel;

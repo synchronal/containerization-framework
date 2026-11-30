@@ -44,26 +44,26 @@ impl linux_pod::Configuration {
     &mut self,
     name: String,
     format: String,
-    kind: ffi::PodVolumeKind,
+    kind: ffi::PodVolumeSourceKind,
     location: String,
     timeout: Option<f64>,
     read_only: bool,
     size_bytes: Option<u64>,
   ) {
     let source = match kind {
-      ffi::PodVolumeKind::Nbd => pod_volume::Source::Nbd {
+      ffi::PodVolumeSourceKind::Nbd => pod_volume::Source::Nbd {
         url: location,
         // A `Duration` near its maximum crosses as a `Double` just above it,
         // which `try_from_secs_f64` rejects.
         timeout: timeout.map(|seconds| Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX)),
         read_only,
       },
-      ffi::PodVolumeKind::DiskImage => pod_volume::Source::DiskImage {
+      ffi::PodVolumeSourceKind::DiskImage => pod_volume::Source::DiskImage {
         path: PathBuf::from(location),
         read_only,
       },
-      ffi::PodVolumeKind::Tmpfs => pod_volume::Source::Tmpfs { size_bytes },
-      ffi::PodVolumeKind::Virtiofs => pod_volume::Source::Virtiofs {
+      ffi::PodVolumeSourceKind::Tmpfs => pod_volume::Source::Tmpfs { size_bytes },
+      ffi::PodVolumeSourceKind::Virtiofs => pod_volume::Source::Virtiofs {
         path: PathBuf::from(location),
         read_only,
       },
@@ -92,12 +92,12 @@ impl linux_pod::PodVolume {
     str format;
   }
 
-  pub(crate) fn source_kind(&self) -> ffi::PodVolumeKind {
+  pub(crate) fn source_kind(&self) -> ffi::PodVolumeSourceKind {
     match self.source {
-      pod_volume::Source::Nbd { .. } => ffi::PodVolumeKind::Nbd,
-      pod_volume::Source::DiskImage { .. } => ffi::PodVolumeKind::DiskImage,
-      pod_volume::Source::Tmpfs { .. } => ffi::PodVolumeKind::Tmpfs,
-      pod_volume::Source::Virtiofs { .. } => ffi::PodVolumeKind::Virtiofs,
+      pod_volume::Source::Nbd { .. } => ffi::PodVolumeSourceKind::Nbd,
+      pod_volume::Source::DiskImage { .. } => ffi::PodVolumeSourceKind::DiskImage,
+      pod_volume::Source::Tmpfs { .. } => ffi::PodVolumeSourceKind::Tmpfs,
+      pod_volume::Source::Virtiofs { .. } => ffi::PodVolumeSourceKind::Virtiofs,
     }
   }
 

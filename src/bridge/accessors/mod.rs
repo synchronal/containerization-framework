@@ -1,5 +1,5 @@
 //! Crate-private getters Swift reads value types through, the setters it
-//! fills them with, and the `CzOutcome` readers that turn what Swift returns
+//! fills them with, and the `CzResult` readers that turn what Swift returns
 //! into Rust values.
 //!
 //! The files are grouped by the public module each type is in, not by the
@@ -240,8 +240,8 @@ fn raw_values<T: Copy>(all: &[T], raw_value: fn(T) -> &'static str) -> Vec<&'sta
   all.iter().map(|case| raw_value(*case)).collect()
 }
 
-impl ffi::CzOutcome {
-  /// What an outcome holds, or `None` for `Absent`.
+impl ffi::CzResult {
+  /// What a result holds, or `None` for `Absent`.
   fn optional<T>(&self, read: impl FnOnce(&Self) -> T) -> Option<T> {
     self.is_some().then(|| read(self))
   }
@@ -265,12 +265,12 @@ impl ffi::CzOutcome {
       .collect()
   }
 
-  /// What an outcome holds as text, or `None` for `Absent`.
+  /// What a result holds as text, or `None` for `Absent`.
   pub(crate) fn optional_text(&self) -> Option<String> {
     self.optional(Self::text)
   }
 
-  /// The `Int32?` an outcome holds.
+  /// The `Int32?` a result holds.
   pub(crate) fn optional_int32(&self) -> Option<i32> {
     self.optional(Self::int32)
   }

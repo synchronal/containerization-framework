@@ -15,6 +15,7 @@ use crate::containerization_os;
 use crate::containerization_os::file_descriptor_ops;
 use crate::containerization_os::volume_subpath;
 use std::fmt;
+use std::io;
 
 /// An error thrown by Swift or by a Rust closure, a value that could not cross
 /// between Rust and Swift, or a call made off macOS.
@@ -148,6 +149,8 @@ pub enum SwiftError {
   UnixType(containerization_os::unix_type::Error),
   /// A `SocketError`.
   Socket(containerization_os::SocketError),
+  /// Foundation's `POSIXError`.
+  POSIX(POSIXError),
   /// An error of a type this crate doesn't bind, such as one from Foundation
   /// or SwiftNIO, as Swift describes it.
   Other(String),
@@ -180,12 +183,40 @@ impl fmt::Display for SwiftError {
       Self::Allocator(error) => error.fmt(formatter),
       Self::UnixType(error) => error.fmt(formatter),
       Self::Socket(error) => error.fmt(formatter),
+      Self::POSIX(error) => error.fmt(formatter),
       Self::Other(description) => formatter.write_str(description),
     }
   }
 }
 
 impl std::error::Error for SwiftError {}
+
+/// Foundation's `POSIXError`. Its [`fmt::Display`] is Swift's `description`,
+/// which is that of the `NSError` it bridges to.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct POSIXError {
+  /// The `rawValue` of its `POSIXErrorCode`, which is the `errno`.
+  pub code: i32,
+}
+
+impl fmt::Display for POSIXError {
+  fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    // `io::Error` describes an errno as `strerror` does, then adds its own
+    // suffix.
+    let described = io::Error::from_raw_os_error(self.code).to_string();
+    let message = described
+      .strip_suffix(&format!(" (os error {})", self.code))
+      .unwrap_or(&described);
+
+    write!(
+      formatter,
+      "Error Domain=NSPOSIXErrorDomain Code={} \"{message}\"",
+      self.code
+    )
+  }
+}
+
+impl std::error::Error for POSIXError {}
 
 /// A string quoted as Swift's `debugDescription` quotes it, as Swift prints
 /// a string field of a value that isn't `CustomStringConvertible`.

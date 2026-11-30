@@ -3,7 +3,7 @@
 
 use super::CzArchiveReader;
 use super::CzImage;
-use super::CzOutcome;
+use super::CzResult;
 use super::CzTask;
 use crate::containerization::image;
 use crate::containerization_ext4::ext4;
@@ -51,15 +51,15 @@ pub(crate) fn cz_ext4_unpack(
 uninhabited!(CzExt4Reader {
   fn super_block() -> Vec<u8>;
   fn exists(&str, bool) -> bool;
-  fn stat(&str, bool) -> CzOutcome;
-  fn list_directory(&str) -> CzOutcome;
-  fn read_file(&str, u64, Option<usize>, bool) -> CzOutcome;
-  fn export(&str) -> CzOutcome;
+  fn stat(&str, bool) -> CzResult;
+  fn list_directory(&str) -> CzResult;
+  fn read_file(&str, u64, Option<usize>, bool) -> CzResult;
+  fn export(&str) -> CzResult;
 });
 
 uninhabited!(CzExt4Formatter {
-  fn link(&str, &str) -> CzOutcome;
-  fn unlink(&str, bool) -> CzOutcome;
+  fn link(&str, &str) -> CzResult;
+  fn unlink(&str, bool) -> CzResult;
   fn create(
     &str,
     Option<String>,
@@ -77,8 +77,8 @@ uninhabited!(CzExt4Formatter {
     Vec<u64>,
     Vec<u8>,
     bool,
-  ) -> CzOutcome;
-  fn close() -> CzOutcome;
+  ) -> CzResult;
+  fn close() -> CzResult;
   fn unpack(&str, &str, &str, platform::Progress, Completion) -> CzTask;
   fn unpack_reader(CzArchiveReader, platform::Progress, Completion) -> CzTask;
 });

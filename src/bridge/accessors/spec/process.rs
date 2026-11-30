@@ -6,7 +6,7 @@ use crate::bridge::accessors::present;
 use crate::bridge::ffi;
 use crate::containerization_oci::runtime;
 
-impl ffi::CzOutcome {
+impl ffi::CzResult {
   pub(crate) fn process(&self) -> runtime::Process {
     runtime::Process {
       cwd: self.process_cwd(),

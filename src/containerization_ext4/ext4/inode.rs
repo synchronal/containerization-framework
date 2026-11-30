@@ -61,6 +61,6 @@ impl Inode {
   /// `EXT4.Inode.Root()`, which makes the root directory's inode with its
   /// times set to now.
   pub fn root() -> Result<Self, Error> {
-    platform::outcome(ffi::cz_ext4_inode_root(), "make a root inode").map(|outcome| outcome.inode())
+    platform::get(ffi::cz_ext4_inode_root(), "make a root inode").map(|result| result.inode())
   }
 }

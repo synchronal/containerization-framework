@@ -11,14 +11,14 @@ use crate::containerization::process::LinuxRLimit as RustLinuxRLimit;
 use crate::containerization_oci::runtime::User as RustUser;
 
 use super::ffi::CapabilitySet;
-use super::ffi::PodVolumeKind;
+use super::ffi::PodVolumeSourceKind;
 use super::ffi::RlimitKind;
-use super::ffi::RuntimeKind;
+use super::ffi::RuntimeOptionsKind;
 
 #[swift_bridge::bridge]
 mod ffi {
   #[swift_bridge(already_declared)]
-  enum RuntimeKind {}
+  enum RuntimeOptionsKind {}
 
   #[swift_bridge(already_declared)]
   enum RlimitKind {}
@@ -27,7 +27,7 @@ mod ffi {
   enum CapabilitySet {}
 
   #[swift_bridge(already_declared)]
-  enum PodVolumeKind {}
+  enum PodVolumeSourceKind {}
 
   extern "Rust" {
     type RustRootfsCreateOptions;
@@ -50,8 +50,8 @@ mod ffi {
     fn options_len(self: &RustMount) -> usize;
     #[swift_bridge(swift_name = "optionsAt")]
     fn options_at(self: &RustMount, index: usize) -> &str;
-    #[swift_bridge(swift_name = "runtimeKind")]
-    fn runtime_kind(self: &RustMount) -> RuntimeKind;
+    #[swift_bridge(swift_name = "runtimeOptionsKind")]
+    fn runtime_options_kind(self: &RustMount) -> RuntimeOptionsKind;
     #[swift_bridge(swift_name = "runtimeOptionsLen")]
     fn runtime_options_len(self: &RustMount) -> usize;
     #[swift_bridge(swift_name = "runtimeOptionsAt")]
@@ -158,7 +158,7 @@ mod ffi {
     fn name(self: &RustPodVolume) -> &str;
     fn format(self: &RustPodVolume) -> &str;
     #[swift_bridge(swift_name = "sourceKind")]
-    fn source_kind(self: &RustPodVolume) -> PodVolumeKind;
+    fn source_kind(self: &RustPodVolume) -> PodVolumeSourceKind;
     fn location(self: &RustPodVolume) -> Option<String>;
     #[swift_bridge(swift_name = "lossyLocation")]
     fn lossy_location(self: &RustPodVolume) -> String;

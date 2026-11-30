@@ -161,12 +161,12 @@ impl LinuxPod {
     let mut config = Configuration::default();
     configuration(&mut config)?;
 
-    platform::outcome(
+    platform::get(
       ffi::cz_linux_pod_new(id, vmm.handle.duplicate(), vm.cpus, vm.memory_in_bytes, config),
       format!("make pod {id}"),
     )
-    .map(|outcome| Self {
-      handle: outcome.linux_pod(),
+    .map(|result| Self {
+      handle: result.linux_pod(),
     })
   }
 
@@ -314,7 +314,7 @@ impl LinuxPod {
       },
       format!("wait for {container_id} in pod {}", self.id()),
     )
-    .and_then(|outcome| process::ExitStatus::from_outcome(&outcome))
+    .and_then(|result| process::ExitStatus::from_result(&result))
     .await
   }
 
@@ -360,8 +360,8 @@ impl LinuxPod {
       },
       format!("exec {process_id} in {container_id} in pod {}", self.id()),
     )
-    .map(|outcome| process::LinuxProcess {
-      handle: outcome.linux_process(),
+    .map(|result| process::LinuxProcess {
+      handle: result.linux_process(),
     })
     .await
   }
@@ -372,7 +372,7 @@ impl LinuxPod {
       |completion| self.handle.list_containers(completion),
       format!("list pod {}'s containers", self.id()),
     )
-    .map(|outcome| outcome.strings())
+    .map(|result| result.strings())
     .await
   }
 
@@ -389,7 +389,7 @@ impl LinuxPod {
       },
       format!("read pod {}'s statistics", self.id()),
     )
-    .map(|outcome| outcome.container_statistics_list())
+    .map(|result| result.container_statistics_list())
     .await
   }
 

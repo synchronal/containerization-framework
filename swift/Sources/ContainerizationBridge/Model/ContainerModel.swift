@@ -25,7 +25,7 @@ extension Containerization.Mount {
   init(_ mount: RustMountRef) {
     let options = strings(mount.runtimeOptionsLen(), mount.runtimeOptionsAt)
     let runtimeOptions: RuntimeOptions =
-      switch mount.runtimeKind() {
+      switch mount.runtimeOptionsKind() {
       case .Virtioblk: .virtioblk(options)
       case .Virtiofs: .virtiofs(options)
       case .Shared: .shared(options.first)
@@ -146,7 +146,7 @@ extension LinuxContainer.Configuration {
     sysctl = dictionary(configuration.sysctlLen(), configuration.sysctlKeyAt, configuration.sysctlValueAt)
     interfaces = try lentInterfaces(
       configuration.interfacesLen(),
-      configuration.interfaceKindAt,
+      configuration.interfaceTypeAt,
       configuration.natInterfaceAt,
       configuration.vmnetInterfaceAt
     )
@@ -207,7 +207,7 @@ extension LinuxPod.Configuration {
 
     interfaces = try lentInterfaces(
       configuration.interfacesLen(),
-      configuration.interfaceKindAt,
+      configuration.interfaceTypeAt,
       configuration.natInterfaceAt,
       configuration.vmnetInterfaceAt
     )
@@ -291,7 +291,7 @@ protocol FilledSandbox {
   func clearBootLog()
   func setBootLogFile<S: IntoRustString>(_ path: S, _ append: Bool)
   func setBootLogFileHandle(_ descriptor: Int32)
-  func setSeccompProfile(_ mode: SeccompMode, _ profile: CzOutcome)
+  func setSeccompProfile(_ mode: SeccompMode, _ profile: CzResult)
 }
 
 extension RustLinuxContainerConfigurationRefMut: FilledSandbox {}
@@ -335,7 +335,7 @@ func fill(_ built: RustLinuxContainerConfigurationRefMut, from configuration: Li
   }
 
   for mount in configuration.mounts {
-    let (kind, options) = runtimeKind(mount.runtimeOptions)
+    let (kind, options) = runtimeOptionsKind(mount.runtimeOptions)
 
     built.pushMount(
       rust(mount.type),
@@ -455,14 +455,14 @@ private func fill(
   }
 
   switch seccompProfile {
-  case .unconfined: built.setSeccompProfile(.Unconfined, CzOutcome.holding(nil))
-  case .default: built.setSeccompProfile(.Default, CzOutcome.holding(nil))
-  case .profile(let profile): built.setSeccompProfile(.Profile, CzOutcome.holding(profile))
+  case .unconfined: built.setSeccompProfile(.Unconfined, CzResult.holding(nil))
+  case .default: built.setSeccompProfile(.Default, CzResult.holding(nil))
+  case .profile(let profile): built.setSeccompProfile(.Profile, CzResult.holding(profile))
   }
 }
 
 // A `Mount` and an `ExitStatus`, field by field: Rust builds its own.
-extension CzOutcome {
+extension CzResult {
   func mountType() -> String {
     (taken() as Containerization.Mount).type
   }
@@ -479,12 +479,12 @@ extension CzOutcome {
     rustStrings((taken() as Containerization.Mount).options)
   }
 
-  func mountRuntimeKind() -> RuntimeKind {
-    runtimeKind((taken() as Containerization.Mount).runtimeOptions).0
+  func mountRuntimeOptionsKind() -> RuntimeOptionsKind {
+    runtimeOptionsKind((taken() as Containerization.Mount).runtimeOptions).0
   }
 
   func mountRuntimeOptions() -> RustVec<RustString> {
-    rustStrings(runtimeKind((taken() as Containerization.Mount).runtimeOptions).1)
+    rustStrings(runtimeOptionsKind((taken() as Containerization.Mount).runtimeOptions).1)
   }
 
   func exitCode() -> Int32 {

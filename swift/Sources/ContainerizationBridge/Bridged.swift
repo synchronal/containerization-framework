@@ -2,12 +2,12 @@
 // How a throwing Swift call reaches Rust.
 //
 // swift-bridge 0.1.59's `Result<_, String>` from Swift miscompiles with most
-// argument and value types, so a throwing method returns a `CzOutcome`
+// argument and value types, so a throwing method returns a `CzResult`
 // instead: the value it made, or what it threw. Rust asks `error`, then takes
 // the value it expects, once.
 //
-// This file holds the outcome and the getters that read a shape rather than
-// a type. Each type's getters are in an `extension CzOutcome` in its own file.
+// This file holds `CzResult` and the getters that read a shape rather than
+// a type. Each type's getters are in an `extension CzResult` in its own file.
 //
 // Function names and labels are the `swift_name`s and `label`s in
 // `src/bridge/mod.rs`, or else Rust's own; swift-bridge's generated shims call
@@ -16,9 +16,9 @@
 
 import Foundation
 
-/// Unchecked: Rust reads an outcome once, on the thread it was returned to.
+/// Unchecked: Rust reads a result once, on the thread it was returned to.
 /// Public because swift-bridge's glue for a Rust method that takes one is.
-public final class CzOutcome: @unchecked Sendable {
+public final class CzResult: @unchecked Sendable {
   private let failure: (any Error)?
   /// Internal so that a getter that reads more than one shape can switch on
   /// it from its type's file.
@@ -44,25 +44,25 @@ public final class CzOutcome: @unchecked Sendable {
     self.init(value: value, thrown: thrown)
   }
 
-  /// An outcome holding what `thrown` says.
+  /// A result holding what `thrown` says.
   convenience init(thrown: any Error) {
     self.init(value: nil, thrown: thrown)
   }
 
   /// Runs an async `body`, keeping what it returns or what it throws.
-  static func awaited<T>(_ body: () async throws -> T) async -> CzOutcome {
+  static func awaited<T>(_ body: () async throws -> T) async -> CzResult {
     do {
-      return CzOutcome(value: try await body(), thrown: nil)
+      return CzResult(value: try await body(), thrown: nil)
     } catch {
-      return CzOutcome(value: nil, thrown: error)
+      return CzResult(value: nil, thrown: error)
     }
   }
 
-  /// An outcome holding part of another's value, or `Absent` for `nil`, for
+  /// A result holding part of another's value, or `Absent` for `nil`, for
   /// Rust to read with the same getters. (Not an `init`: a trailing closure
   /// could bind to its `Any?`.)
-  static func holding(_ part: Any?) -> CzOutcome {
-    CzOutcome { absent(part) }
+  static func holding(_ part: Any?) -> CzResult {
+    CzResult { absent(part) }
   }
 
   /// What was thrown, as Swift describes it.
@@ -70,10 +70,10 @@ public final class CzOutcome: @unchecked Sendable {
     failure.map { "\($0)" }
   }
 
-  /// An outcome holding what Containerization threw, for the getters in
+  /// A result holding what Containerization threw, for the getters in
   /// `Errors.swift`, or `Absent` when the bridge itself failed.
-  func thrown() -> CzOutcome {
-    CzOutcome.holding(failure.flatMap { $0 is BridgeError ? nil : $0 })
+  func thrown() -> CzResult {
+    CzResult.holding(failure.flatMap { $0 is BridgeError ? nil : $0 })
   }
 
   func taken<T>() -> T {
@@ -87,7 +87,7 @@ public final class CzOutcome: @unchecked Sendable {
 
   func cast<T>(_ held: Any?) -> T {
     guard let held = held as? T else {
-      preconditionFailure("Rust took a \(T.self) from an outcome holding \(String(describing: held))")
+      preconditionFailure("Rust took a \(T.self) from a result holding \(String(describing: held))")
     }
     return held
   }
@@ -104,9 +104,9 @@ public final class CzOutcome: @unchecked Sendable {
     UInt((taken() as [Any]).count)
   }
 
-  /// The `index`th element of a held array, as an outcome of its own.
-  func at(index: UInt) -> CzOutcome {
-    CzOutcome.holding((taken() as [Any])[Int(index)])
+  /// The `index`th element of a held array, as a result of its own.
+  func at(index: UInt) -> CzResult {
+    CzResult.holding((taken() as [Any])[Int(index)])
   }
 
   /// A held `[String: String]`'s keys, and its values in the same order.
@@ -124,8 +124,8 @@ public final class CzOutcome: @unchecked Sendable {
   }
 
   /// A held `[String: T]`'s values, in the order of `entryKeys`.
-  func entryValues() -> CzOutcome {
-    CzOutcome.holding(sortedEntries().map(\.value))
+  func entryValues() -> CzResult {
+    CzResult.holding(sortedEntries().map(\.value))
   }
 
   private func sortedEntries() -> [(key: String, value: Any)] {

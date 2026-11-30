@@ -3,7 +3,7 @@
 use crate::bridge::ffi;
 use crate::containerization_oci::runtime;
 
-impl ffi::CzOutcome {
+impl ffi::CzResult {
   fn hook(&self) -> runtime::Hook {
     runtime::Hook {
       path: self.hook_path(),
@@ -17,12 +17,12 @@ impl ffi::CzOutcome {
     let hooks = |kind| self.hooks_of(kind).list(Self::hook);
 
     runtime::Hooks {
-      prestart: hooks(ffi::HookKind::Prestart),
-      create_runtime: hooks(ffi::HookKind::CreateRuntime),
-      create_container: hooks(ffi::HookKind::CreateContainer),
-      start_container: hooks(ffi::HookKind::StartContainer),
-      poststart: hooks(ffi::HookKind::Poststart),
-      poststop: hooks(ffi::HookKind::Poststop),
+      prestart: hooks(ffi::HooksProperty::Prestart),
+      create_runtime: hooks(ffi::HooksProperty::CreateRuntime),
+      create_container: hooks(ffi::HooksProperty::CreateContainer),
+      start_container: hooks(ffi::HooksProperty::StartContainer),
+      poststart: hooks(ffi::HooksProperty::Poststart),
+      poststop: hooks(ffi::HooksProperty::Poststop),
     }
   }
 }
@@ -37,22 +37,22 @@ impl runtime::Hook {
 }
 
 impl runtime::Hooks {
-  pub(crate) fn hooks_len(&self, kind: ffi::HookKind) -> usize {
+  pub(crate) fn hooks_len(&self, kind: ffi::HooksProperty) -> usize {
     self.of(kind).len()
   }
 
-  pub(crate) fn hooks_at(&self, kind: ffi::HookKind, index: usize) -> &runtime::Hook {
+  pub(crate) fn hooks_at(&self, kind: ffi::HooksProperty, index: usize) -> &runtime::Hook {
     &self.of(kind)[index]
   }
 
-  fn of(&self, kind: ffi::HookKind) -> &[runtime::Hook] {
+  fn of(&self, kind: ffi::HooksProperty) -> &[runtime::Hook] {
     match kind {
-      ffi::HookKind::Prestart => &self.prestart,
-      ffi::HookKind::CreateRuntime => &self.create_runtime,
-      ffi::HookKind::CreateContainer => &self.create_container,
-      ffi::HookKind::StartContainer => &self.start_container,
-      ffi::HookKind::Poststart => &self.poststart,
-      ffi::HookKind::Poststop => &self.poststop,
+      ffi::HooksProperty::Prestart => &self.prestart,
+      ffi::HooksProperty::CreateRuntime => &self.create_runtime,
+      ffi::HooksProperty::CreateContainer => &self.create_container,
+      ffi::HooksProperty::StartContainer => &self.start_container,
+      ffi::HooksProperty::Poststart => &self.poststart,
+      ffi::HooksProperty::Poststop => &self.poststop,
     }
   }
 }

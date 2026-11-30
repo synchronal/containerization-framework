@@ -34,44 +34,44 @@ final class CzVmnetNetwork: @unchecked Sendable {
     CzNetwork(network)
   }
 
-  func subnet() -> CzOutcome {
-    CzOutcome.holding(network.subnet)
+  func subnet() -> CzResult {
+    CzResult.holding(network.subnet)
   }
 
-  func prefixV6() -> CzOutcome {
-    CzOutcome.holding(network.prefixV6)
+  func prefixV6() -> CzResult {
+    CzResult.holding(network.prefixV6)
   }
 
-  func ipv4Gateway() -> CzOutcome {
-    CzOutcome.holding(network.ipv4Gateway)
+  func ipv4Gateway() -> CzResult {
+    CzResult.holding(network.ipv4Gateway)
   }
 
-  func ipv6Gateway() -> CzOutcome {
-    CzOutcome.holding(network.ipv6Gateway)
+  func ipv6Gateway() -> CzResult {
+    CzResult.holding(network.ipv6Gateway)
   }
 
-  func createInterface(id: RustStr) -> CzOutcome {
+  func createInterface(id: RustStr) -> CzResult {
     let id = id.toString()
 
-    return CzOutcome { absent(try vmnetInterface(network.createInterface(id))) }
+    return CzResult { absent(try vmnetInterface(network.createInterface(id))) }
   }
 
-  func createInterface(id: RustStr, mtu: UInt32) -> CzOutcome {
+  func createInterface(id: RustStr, mtu: UInt32) -> CzResult {
     let id = id.toString()
 
-    return CzOutcome { absent(try vmnetInterface(network.createInterface(id, mtu: mtu))) }
+    return CzResult { absent(try vmnetInterface(network.createInterface(id, mtu: mtu))) }
   }
 
-  func createInterfaceWithoutGateway(id: RustStr) -> CzOutcome {
+  func createInterfaceWithoutGateway(id: RustStr) -> CzResult {
     let id = id.toString()
 
-    return CzOutcome { absent(try vmnetInterface(network.createInterfaceWithoutGateway(id))) }
+    return CzResult { absent(try vmnetInterface(network.createInterfaceWithoutGateway(id))) }
   }
 
-  func releaseInterface(id: RustStr) -> CzOutcome {
+  func releaseInterface(id: RustStr) -> CzResult {
     let id = id.toString()
 
-    return CzOutcome { try network.releaseInterface(id) }
+    return CzResult { try network.releaseInterface(id) }
   }
 }
 
@@ -98,24 +98,24 @@ public final class CzVmnetInterface: Sendable {
     CzVmnetInterface(interface)
   }
 
-  func ipv4Address() -> CzOutcome {
-    CzOutcome.holding(interface.ipv4Address)
+  func ipv4Address() -> CzResult {
+    CzResult.holding(interface.ipv4Address)
   }
 
-  func ipv4Gateway() -> CzOutcome {
-    CzOutcome.holding(interface.ipv4Gateway)
+  func ipv4Gateway() -> CzResult {
+    CzResult.holding(interface.ipv4Gateway)
   }
 
-  func ipv6Address() -> CzOutcome {
-    CzOutcome.holding(interface.ipv6Address)
+  func ipv6Address() -> CzResult {
+    CzResult.holding(interface.ipv6Address)
   }
 
-  func ipv6Gateway() -> CzOutcome {
-    CzOutcome.holding(interface.ipv6Gateway)
+  func ipv6Gateway() -> CzResult {
+    CzResult.holding(interface.ipv6Gateway)
   }
 
-  func macAddress() -> CzOutcome {
-    CzOutcome.holding(interface.macAddress)
+  func macAddress() -> CzResult {
+    CzResult.holding(interface.macAddress)
   }
 
   func mtu() -> UInt32 {
@@ -130,7 +130,7 @@ func vmnetNetwork(
   hasPrefixV6: Bool,
   prefixV6Address: RustIPv6Address,
   prefixV6Length: UInt8
-) -> CzOutcome {
+) -> CzResult {
   let mode: operating_modes_t =
     switch mode {
     case .Shared: .VMNET_SHARED_MODE
@@ -138,7 +138,7 @@ func vmnetNetwork(
     case .Bridged: .VMNET_BRIDGED_MODE
     }
 
-  return CzOutcome {
+  return CzResult {
     let subnet = try subnetAddress.map { try CIDRv4(bridged: $0, prefix: subnetPrefix) }
     let prefixV6 = hasPrefixV6 ? try CIDRv6(bridged: prefixV6Address, prefix: prefixV6Length) : nil
 
@@ -146,7 +146,7 @@ func vmnetNetwork(
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   func vmnetNetwork() -> CzVmnetNetwork { taken() }
   func vmnetInterface() -> CzVmnetInterface { taken() }
 }

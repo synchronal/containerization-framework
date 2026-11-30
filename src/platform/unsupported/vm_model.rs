@@ -1,7 +1,7 @@
 //! Stand-ins for `Model/VMModel.swift`: an `AttachedFilesystem`, read field by
 //! field.
 
-use super::CzOutcome;
+use super::CzResult;
 use crate::containerization::vm;
 use std::collections::BTreeMap;
 

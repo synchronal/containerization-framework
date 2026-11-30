@@ -1,6 +1,6 @@
 //! Stand-ins for `VolumeSubpath.swift`.
 
-use super::CzOutcome;
+use super::CzResult;
 
 taken!(volume_subpath_extracted -> (String, Vec<String>),);
 

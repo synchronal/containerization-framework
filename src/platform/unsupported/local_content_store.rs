@@ -1,7 +1,7 @@
 //! Stand-ins for `LocalContentStore.swift`: `LocalContentStore` and
 //! `Content`.
 
-use super::CzOutcome;
+use super::CzResult;
 use super::CzTask;
 use crate::platform;
 use crate::task::Completion;
@@ -33,8 +33,8 @@ uninhabited!(CzLocalContentStore {
 uninhabited!(CzContent {
   fn is_some() -> bool;
   fn path() -> String;
-  fn digest() -> CzOutcome;
-  fn size() -> CzOutcome;
-  fn data() -> CzOutcome;
-  fn data_range(u64, usize) -> CzOutcome;
+  fn digest() -> CzResult;
+  fn size() -> CzResult;
+  fn data() -> CzResult;
+  fn data_range(u64, usize) -> CzResult;
 });

@@ -77,7 +77,7 @@ impl Vminitd {
       |completion| self.handle.getenv(key, completion),
       format!("read {key} in the guest"),
     )
-    .map(|outcome| outcome.text())
+    .map(|result| result.text())
     .await
   }
 
@@ -127,7 +127,7 @@ impl Vminitd {
       |completion| self.handle.kill(pid, signal, completion),
       format!("signal process {pid} in the guest"),
     )
-    .map(|outcome| outcome.int32())
+    .map(|result| result.int32())
     .await
   }
 
@@ -186,7 +186,7 @@ impl Vminitd {
       },
       format!("start process {id} in the guest"),
     )
-    .map(|outcome| outcome.int32())
+    .map(|result| result.int32())
     .await
   }
 
@@ -240,7 +240,7 @@ impl Vminitd {
       },
       format!("wait for process {id} in the guest"),
     )
-    .and_then(|outcome| process::ExitStatus::from_outcome(&outcome))
+    .and_then(|result| process::ExitStatus::from_result(&result))
     .await
   }
 
@@ -376,7 +376,7 @@ impl Vminitd {
       },
       "read container statistics in the guest",
     )
-    .map(|outcome| outcome.container_statistics_list())
+    .map(|result| result.container_statistics_list())
     .await
   }
 
@@ -428,7 +428,7 @@ impl Vminitd {
       |completion| self.handle.stat(root, path, completion),
       format!("stat {path} in the guest"),
     )
-    .map(|outcome| outcome.stat())
+    .map(|result| result.stat())
     .await
   }
 

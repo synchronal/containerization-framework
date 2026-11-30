@@ -53,7 +53,7 @@ impl EXT4Unpacker {
         format!("unpack {} to {}", image.reference(), at.display()),
       )
     })
-    .map(|outcome| outcome.mount())
+    .map(|result| result.mount())
     .await
   }
 

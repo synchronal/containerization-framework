@@ -42,7 +42,7 @@ extension LinuxSyscall {
 
 // MARK: Swift to Rust
 
-extension CzOutcome {
+extension CzResult {
   func seccompDefaultAction() -> String {
     (taken() as LinuxSeccomp).defaultAction.rawValue
   }
@@ -67,8 +67,8 @@ extension CzOutcome {
     (taken() as LinuxSeccomp).listenerMetadata
   }
 
-  func seccompSyscalls() -> CzOutcome {
-    CzOutcome.holding((taken() as LinuxSeccomp).syscalls)
+  func seccompSyscalls() -> CzResult {
+    CzResult.holding((taken() as LinuxSeccomp).syscalls)
   }
 
   func syscallNames() -> RustVec<RustString> {
@@ -83,8 +83,8 @@ extension CzOutcome {
     (taken() as LinuxSyscall).errnoRet
   }
 
-  func syscallArgs() -> CzOutcome {
-    CzOutcome.holding((taken() as LinuxSyscall).args)
+  func syscallArgs() -> CzResult {
+    CzResult.holding((taken() as LinuxSyscall).args)
   }
 
   func seccompArgIndex() -> UInt {

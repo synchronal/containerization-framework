@@ -10,7 +10,7 @@ import Foundation
 
 // MARK: Reference
 
-extension CzOutcome {
+extension CzResult {
   func reference() -> CzReference { taken() }
 }
 
@@ -49,16 +49,16 @@ final class CzReference {
     reference.description
   }
 
-  func withTag(tag: RustStr) -> CzOutcome {
+  func withTag(tag: RustStr) -> CzResult {
     let tag = tag.toString()
 
-    return CzOutcome { CzReference(try reference.withTag(tag)) }
+    return CzResult { CzReference(try reference.withTag(tag)) }
   }
 
-  func withDigest(digest: RustStr) -> CzOutcome {
+  func withDigest(digest: RustStr) -> CzResult {
     let digest = digest.toString()
 
-    return CzOutcome { CzReference(try reference.withDigest(digest)) }
+    return CzResult { CzReference(try reference.withDigest(digest)) }
   }
 
   func normalize() {
@@ -66,31 +66,31 @@ final class CzReference {
   }
 }
 
-func newReference(path: RustStr, domain: RustString?, tag: RustString?, digest: RustString?) -> CzOutcome {
+func newReference(path: RustStr, domain: RustString?, tag: RustString?, digest: RustString?) -> CzResult {
   let path = path.toString()
   let domain = domain?.toString()
   let tag = tag?.toString()
   let digest = digest?.toString()
 
-  return CzOutcome { CzReference(try Reference(path: path, domain: domain, tag: tag, digest: digest)) }
+  return CzResult { CzReference(try Reference(path: path, domain: domain, tag: tag, digest: digest)) }
 }
 
-func parseReference(string: RustStr) -> CzOutcome {
+func parseReference(string: RustStr) -> CzResult {
   let string = string.toString()
 
-  return CzOutcome { CzReference(try Reference.parse(string)) }
+  return CzResult { CzReference(try Reference.parse(string)) }
 }
 
-func referenceWithName(name: RustStr) -> CzOutcome {
+func referenceWithName(name: RustStr) -> CzResult {
   let name = name.toString()
 
-  return CzOutcome { CzReference(try Reference.withName(name)) }
+  return CzResult { CzReference(try Reference.withName(name)) }
 }
 
-func referenceResolveDomain(domain: RustStr) -> CzOutcome {
+func referenceResolveDomain(domain: RustStr) -> CzResult {
   let domain = domain.toString()
 
-  return CzOutcome { Reference.resolveDomain(domain: domain) }
+  return CzResult { Reference.resolveDomain(domain: domain) }
 }
 
 // MARK: ParsedDigest
@@ -104,41 +104,41 @@ extension ParsedDigest {
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   func parsedDigestEncoded() -> String {
     (taken() as ParsedDigest).encoded
   }
 }
 
-func parseDigest(digest: RustStr) -> CzOutcome {
+func parseDigest(digest: RustStr) -> CzResult {
   let digest = digest.toString()
 
-  return CzOutcome { try ParsedDigest(parsing: digest) }
+  return CzResult { try ParsedDigest(parsing: digest) }
 }
 
-func parseDigestPathComponent(component: RustStr) -> CzOutcome {
+func parseDigestPathComponent(component: RustStr) -> CzResult {
   let component = component.toString()
 
-  return CzOutcome { try ParsedDigest(parsingPathComponent: component) }
+  return CzResult { try ParsedDigest(parsingPathComponent: component) }
 }
 
-func digestIsValid(digest: RustStr) -> CzOutcome {
+func digestIsValid(digest: RustStr) -> CzResult {
   let digest = digest.toString()
 
-  return CzOutcome { ParsedDigest.isValid(digest) }
+  return CzResult { ParsedDigest.isValid(digest) }
 }
 
-func digestDescription(encoded: RustStr) -> CzOutcome {
+func digestDescription(encoded: RustStr) -> CzResult {
   let encoded = encoded.toString()
 
-  return CzOutcome { try ParsedDigest(bridged: encoded).description }
+  return CzResult { try ParsedDigest(bridged: encoded).description }
 }
 
-func digestPath(encoded: RustStr, root: RustStr) -> CzOutcome {
+func digestPath(encoded: RustStr, root: RustStr) -> CzResult {
   let encoded = encoded.toString()
   let root = URL(filePath: root.toString())
 
-  return CzOutcome { try ParsedDigest(bridged: encoded).path(in: root).path(percentEncoded: false) }
+  return CzResult { try ParsedDigest(bridged: encoded).path(in: root).path(percentEncoded: false) }
 }
 
 func digestAlgorithm() -> String {

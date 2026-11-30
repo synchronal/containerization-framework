@@ -1,7 +1,7 @@
 //! Stand-ins for `Archive.swift`: ContainerizationArchive's writers, readers
 //! and entries.
 
-use super::CzOutcome;
+use super::CzResult;
 use super::CzTask;
 use crate::containerization::image;
 use crate::containerization_archive;
@@ -26,18 +26,18 @@ handles!(
   CzArchiveEntryReader,
 );
 
-impl CzOutcome {
+impl CzResult {
   pub(crate) fn data_map_value(&self, _key: &str) -> Vec<u8> {
-    unreachable!("a failed outcome holds nothing")
+    unreachable!("a failed result holds nothing")
   }
 }
 
 /// Swift would own the descriptor, so it is closed here instead.
-pub(crate) fn cz_archive_reader_with_file_handle(_format: &str, _filter: &str, file_handle: i32) -> CzOutcome {
+pub(crate) fn cz_archive_reader_with_file_handle(_format: &str, _filter: &str, file_handle: i32) -> CzResult {
   // SAFETY: `ArchiveReader::with_file_handle` passes the descriptor of an
   // `OwnedFd` it gave up.
   drop(unsafe { <std::os::fd::OwnedFd as std::os::fd::FromRawFd>::from_raw_fd(file_handle) });
-  CzOutcome
+  CzResult
 }
 
 failing_tasks!(cz_ext4_unpack_archive(image::EXT4Unpacker, &str, &str, &str));
@@ -87,44 +87,44 @@ uninhabited!(CzWriteEntry {
   fn set_path_utf8(Option<String>);
   fn symlink_target() -> Option<String>;
   fn set_symlink_target(Option<String>);
-  fn xattrs() -> CzOutcome;
+  fn xattrs() -> CzResult;
   fn set_xattrs(Vec<String>, Vec<u64>, Vec<u8>);
 });
 
 uninhabited!(CzArchiveWriter {
   fn new_entry() -> CzWriteEntry;
-  fn open(&str) -> CzOutcome;
-  fn open_with_file_descriptor(i32) -> CzOutcome;
-  fn finish_encoding() -> CzOutcome;
+  fn open(&str) -> CzResult;
+  fn open_with_file_descriptor(i32) -> CzResult;
+  fn finish_encoding() -> CzResult;
   fn make_transaction_writer() -> CzArchiveWriterTransaction;
-  fn write_entry(CzWriteEntry, bool, Vec<u8>) -> CzOutcome;
-  fn archive_directory(&str) -> CzOutcome;
-  fn archive(Vec<String>, &str) -> CzOutcome;
+  fn write_entry(CzWriteEntry, bool, Vec<u8>) -> CzResult;
+  fn archive_directory(&str) -> CzResult;
+  fn archive(Vec<String>, &str) -> CzResult;
 });
 
 uninhabited!(CzArchiveWriterTransaction {
-  fn write_header(CzWriteEntry) -> CzOutcome;
-  fn write_chunk(Vec<u8>) -> CzOutcome;
-  fn finish() -> CzOutcome;
+  fn write_header(CzWriteEntry) -> CzResult;
+  fn write_chunk(Vec<u8>) -> CzResult;
+  fn finish() -> CzResult;
 });
 
 uninhabited!(CzArchiveReader {
   fn duplicate() -> CzArchiveReader;
   fn make_iterator() -> CzArchiveIterator;
   fn make_streaming_iterator() -> CzStreamingIterator;
-  fn throw_if_stream_failed() -> CzOutcome;
-  fn extract_contents(&str) -> CzOutcome;
-  fn extract_file(&str) -> CzOutcome;
+  fn throw_if_stream_failed() -> CzResult;
+  fn extract_contents(&str) -> CzResult;
+  fn extract_file(&str) -> CzResult;
 });
 
 uninhabited!(CzArchiveIterator {
-  fn next() -> CzOutcome;
+  fn next() -> CzResult;
 });
 
 uninhabited!(CzStreamingIterator {
-  fn next() -> CzOutcome;
+  fn next() -> CzResult;
 });
 
 uninhabited!(CzArchiveEntryReader {
-  fn read(usize) -> CzOutcome;
+  fn read(usize) -> CzResult;
 });

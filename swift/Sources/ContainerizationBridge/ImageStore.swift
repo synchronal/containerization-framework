@@ -7,24 +7,24 @@ import Foundation
 
 import struct ContainerizationOCI.Platform
 
-func openImageStore(path: RustStr) -> CzOutcome {
+func openImageStore(path: RustStr) -> CzResult {
   let path = URL(filePath: path.toString())
 
-  return CzOutcome { CzImageStore(try ImageStore(path: path)) }
+  return CzResult { CzImageStore(try ImageStore(path: path)) }
 }
 
-func defaultImageStore() -> CzOutcome {
-  CzOutcome { CzImageStore(ImageStore.default) }
+func defaultImageStore() -> CzResult {
+  CzResult { CzImageStore(ImageStore.default) }
 }
 
 // The calls that take a content store are methods on it, because swift-bridge
 // can't pass a borrowed Swift type as an argument.
 extension CzLocalContentStore {
-  func imageStore(path: RustStr) -> CzOutcome {
+  func imageStore(path: RustStr) -> CzResult {
     let path = URL(filePath: path.toString())
     let store = store
 
-    return CzOutcome { CzImageStore(try ImageStore(path: path, contentStore: store)) }
+    return CzResult { CzImageStore(try ImageStore(path: path, contentStore: store)) }
   }
 
   func image(description: RustImageDescription) -> CzImage {
@@ -328,8 +328,8 @@ final class CzImage: Sendable {
   }
 
   /// `descriptor`, which doesn't throw: Rust reads it without asking `error`.
-  func descriptor() -> CzOutcome {
-    CzOutcome.holding(image.descriptor)
+  func descriptor() -> CzResult {
+    CzResult.holding(image.descriptor)
   }
 
   func index(completion: RustCompletion) -> CzTask {
@@ -404,7 +404,7 @@ func kernelImageMediaType() -> String {
   KernelImage.mediaType
 }
 
-extension CzOutcome {
+extension CzResult {
   func imageStore() -> CzImageStore { taken() }
   func image() -> CzImage { taken() }
   func images() -> CzImages { taken() }

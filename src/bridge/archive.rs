@@ -2,12 +2,12 @@
 
 use crate::containerization_archive::ArchiveWriterConfiguration as RustArchiveWriterConfiguration;
 
-use super::ffi::ArchiveOptionKind;
+use super::ffi::ArchiveOptionsKind;
 
 #[swift_bridge::bridge]
 mod ffi {
   #[swift_bridge(already_declared)]
-  enum ArchiveOptionKind {}
+  enum ArchiveOptionsKind {}
 
   extern "Rust" {
     // Its enums are their `rawValue`s. An option's level and format are
@@ -18,7 +18,7 @@ mod ffi {
     #[swift_bridge(swift_name = "optionsLen")]
     fn options_len(self: &RustArchiveWriterConfiguration) -> usize;
     #[swift_bridge(swift_name = "optionKindAt")]
-    fn option_kind_at(self: &RustArchiveWriterConfiguration, index: usize) -> ArchiveOptionKind;
+    fn option_kind_at(self: &RustArchiveWriterConfiguration, index: usize) -> ArchiveOptionsKind;
     #[swift_bridge(swift_name = "optionCompressionLevelAt")]
     fn option_compression_level_at(self: &RustArchiveWriterConfiguration, index: usize) -> u32;
     #[swift_bridge(swift_name = "optionXattrFormatAt")]

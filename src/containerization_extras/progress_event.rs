@@ -18,7 +18,7 @@ impl ProgressEvent {
   pub fn event(&self) -> Result<String, Error> {
     let (kind, value) = self.kind();
 
-    platform::outcome(ffi::cz_progress_event_event(kind, value), "name a progress event").map(|outcome| outcome.text())
+    platform::get(ffi::cz_progress_event_event(kind, value), "name a progress event").map(|result| result.text())
   }
 
   /// `ProgressEvent.value`. Swift's is an `Int` or an `Int64`, as the case
@@ -28,22 +28,22 @@ impl ProgressEvent {
   }
 
   /// The case as it crosses to Swift, and its value.
-  fn kind(&self) -> (ffi::ProgressKind, i64) {
+  fn kind(&self) -> (ffi::ProgressEventKind, i64) {
     match *self {
-      ProgressEvent::AddItems(value) => (ffi::ProgressKind::Items, value as i64),
-      ProgressEvent::AddTotalItems(value) => (ffi::ProgressKind::TotalItems, value as i64),
-      ProgressEvent::AddSize(value) => (ffi::ProgressKind::Size, value),
-      ProgressEvent::AddTotalSize(value) => (ffi::ProgressKind::TotalSize, value),
+      ProgressEvent::AddItems(value) => (ffi::ProgressEventKind::Items, value as i64),
+      ProgressEvent::AddTotalItems(value) => (ffi::ProgressEventKind::TotalItems, value as i64),
+      ProgressEvent::AddSize(value) => (ffi::ProgressEventKind::Size, value),
+      ProgressEvent::AddTotalSize(value) => (ffi::ProgressEventKind::TotalSize, value),
     }
   }
 
   /// The event Swift sent as a case and its value.
-  pub(crate) fn from_kind(kind: ffi::ProgressKind, value: i64) -> Self {
+  pub(crate) fn from_kind(kind: ffi::ProgressEventKind, value: i64) -> Self {
     match kind {
-      ffi::ProgressKind::Items => ProgressEvent::AddItems(value as isize),
-      ffi::ProgressKind::TotalItems => ProgressEvent::AddTotalItems(value as isize),
-      ffi::ProgressKind::Size => ProgressEvent::AddSize(value),
-      ffi::ProgressKind::TotalSize => ProgressEvent::AddTotalSize(value),
+      ffi::ProgressEventKind::Items => ProgressEvent::AddItems(value as isize),
+      ffi::ProgressEventKind::TotalItems => ProgressEvent::AddTotalItems(value as isize),
+      ffi::ProgressEventKind::Size => ProgressEvent::AddSize(value),
+      ffi::ProgressEventKind::TotalSize => ProgressEvent::AddTotalSize(value),
     }
   }
 }

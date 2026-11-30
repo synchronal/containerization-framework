@@ -21,7 +21,7 @@ extension Hook {
 
 extension Hooks {
   init(_ hooks: RustHooksRef) {
-    func of(_ kind: HookKind) -> [Hook] {
+    func of(_ kind: HooksProperty) -> [Hook] {
       list(hooks.hooksLen(kind)) { Hook(hooks.hooksAt(kind, $0)) }
     }
 
@@ -38,7 +38,7 @@ extension Hooks {
 
 // MARK: Swift to Rust
 
-extension CzOutcome {
+extension CzResult {
   func hookPath() -> String {
     (taken() as Hook).path
   }
@@ -55,7 +55,7 @@ extension CzOutcome {
     (taken() as Hook).timeout
   }
 
-  func hooksOf(kind: HookKind) -> CzOutcome {
+  func hooksOf(kind: HooksProperty) -> CzResult {
     let hooks: Hooks = taken()
     let list: [Hook] =
       switch kind {
@@ -67,6 +67,6 @@ extension CzOutcome {
       case .Poststop: hooks.poststop
       }
 
-    return CzOutcome.holding(list)
+    return CzResult.holding(list)
   }
 }

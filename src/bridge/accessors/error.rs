@@ -5,10 +5,11 @@ use crate::containerization::process;
 use crate::containerization_error;
 use crate::containerization_oci::client;
 use crate::containerization_os;
+use crate::error::POSIXError;
 use crate::error::SwiftError;
 
-impl ffi::CzOutcome {
-  /// The error an outcome holds.
+impl ffi::CzResult {
+  /// The error a result holds.
   pub(crate) fn swift_error(&self) -> SwiftError {
     match self.error_type() {
       ffi::ErrorType::Containerization => SwiftError::Containerization(self.containerization_error()),
@@ -39,6 +40,9 @@ impl ffi::CzOutcome {
         self.unix_type_error_name(),
       )),
       ffi::ErrorType::Socket => SwiftError::Socket(self.socket_error()),
+      ffi::ErrorType::POSIX => SwiftError::POSIX(POSIXError {
+        code: self.posix_error_code(),
+      }),
       ffi::ErrorType::Other => SwiftError::Other(self.error_description()),
     }
   }
@@ -70,11 +74,12 @@ mod tests {
       ffi::cz_capability_set_parse("nothing"),
       ffi::cz_signal_parse("SIGNOTHING"),
       ffi::cz_file_info("/nowhere/at/all"),
+      ffi::cz_sysctl_by_name("no.such.sysctl"),
     ];
 
-    for outcome in thrown {
-      let message = outcome.error().expect("a thrown error");
-      let error = outcome.thrown().swift_error();
+    for result in thrown {
+      let message = result.error().expect("a thrown error");
+      let error = result.thrown().swift_error();
 
       assert!(!matches!(error, SwiftError::Other(_)), "{error:?}");
       assert_eq!(error.to_string(), message);

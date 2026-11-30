@@ -2,7 +2,7 @@
 //! `SnapshotManager?` and the `[Image]` its `delete` keeps.
 
 use super::CzImage;
-use super::CzOutcome;
+use super::CzResult;
 use super::CzTask;
 use crate::containerization_oci;
 use crate::platform;

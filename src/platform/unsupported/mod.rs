@@ -2,13 +2,13 @@
 //! functions, so the wrappers are written once and a cross-platform workspace
 //! still compiles.
 //!
-//! Nothing can make a Swift object here: every constructor's outcome is a
+//! Nothing can make a Swift object here: every constructor's result is a
 //! failure, and every handle is uninhabited, so its methods never run.
 
 const MACOS_ONLY: &str = "Containerization.framework is macOS only";
 
 /// `ProgressEvent`, less its value.
-pub(crate) enum ProgressKind {
+pub(crate) enum ProgressEventKind {
   Items,
   TotalItems,
   Size,
@@ -106,9 +106,9 @@ pub(crate) enum ContainerizationErrorCode {
 
 macro_rules! taken {
   ($($name:ident -> $type:ty),* $(,)?) => {
-    impl CzOutcome {
+    impl CzResult {
       $(pub(crate) fn $name(&self) -> $type {
-        unreachable!("a failed outcome holds nothing")
+        unreachable!("a failed result holds nothing")
       })*
     }
   };
@@ -126,8 +126,8 @@ macro_rules! handles {
 /// Declares free functions, by their argument types, that always fail here.
 macro_rules! failing {
   ($($name:ident($($type:ty),* $(,)?)),* $(,)?) => {
-    $(pub(crate) fn $name($(_: $type),*) -> CzOutcome {
-      CzOutcome
+    $(pub(crate) fn $name($(_: $type),*) -> CzResult {
+      CzResult
     })*
   };
 }
@@ -137,7 +137,7 @@ macro_rules! failing {
 macro_rules! failing_tasks {
   ($($name:ident($($type:ty),* $(,)?)),* $(,)?) => {
     $(pub(crate) fn $name($(_: $type,)* completion: $crate::task::Completion) -> CzTask {
-      completion.call(CzOutcome);
+      completion.call(CzResult);
       CzTask
     })*
   };

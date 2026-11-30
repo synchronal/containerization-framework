@@ -69,17 +69,17 @@ public final class CzUnixSocketConfiguration: @unchecked Sendable {
 }
 
 /// `UnixSocketConfiguration(source:destination:)`, with its other arguments at
-/// their defaults. It can't fail, but returns an outcome so that Rust's
+/// their defaults. It can't fail, but returns a result so that Rust's
 /// stand-in elsewhere can.
-func unixSocketConfiguration(source: RustStr, destination: RustStr) -> CzOutcome {
+func unixSocketConfiguration(source: RustStr, destination: RustStr) -> CzResult {
   let source = URL(filePath: source.toString())
   let destination = URL(filePath: destination.toString())
 
-  return CzOutcome {
+  return CzResult {
     CzUnixSocketConfiguration(UnixSocketConfiguration(source: source, destination: destination))
   }
 }
 
-extension CzOutcome {
+extension CzResult {
   func unixSocketConfiguration() -> CzUnixSocketConfiguration { taken() }
 }

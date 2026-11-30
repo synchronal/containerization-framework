@@ -48,16 +48,16 @@ impl Reference {
 
   /// `Reference.resolveDomain(domain:)`.
   pub fn resolve_domain(domain: &str) -> Result<String, Error> {
-    platform::outcome(
+    platform::get(
       ffi::cz_reference_resolve_domain(domain),
       format!("resolve the domain {domain:?}"),
     )
-    .map(|outcome| outcome.text())
+    .map(|result| result.text())
   }
 
-  fn made(outcome: ffi::CzOutcome, action: String) -> Result<Self, Error> {
-    platform::outcome(outcome, action).map(|outcome| Self {
-      handle: outcome.reference(),
+  fn made(result: ffi::CzResult, action: String) -> Result<Self, Error> {
+    platform::get(result, action).map(|result| Self {
+      handle: result.reference(),
     })
   }
 

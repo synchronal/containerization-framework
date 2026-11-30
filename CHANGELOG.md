@@ -16,8 +16,9 @@
     `EXT4.Formatter.Error`, `EXT4.FileXattrsState.Error`, `UnpackError`,
     `AddressError`, `CIDR.Error`, `AllocatorError`, `SignalError`,
     `ReadStream.Error`, `File.Error`, `Terminal.Error`,
-    `CapabilityParsingError`, `UnixType.Error` and `SocketError`. Each one's
-    `Display` matches Swift's description.
+    `CapabilityParsingError`, `UnixType.Error`, `SocketError` and
+    Foundation's `POSIXError`. Each one's `Display` matches Swift's
+    description.
 
 ### Breaking changes
 
