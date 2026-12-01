@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.15.1
+
 - Add `swift-bridge-build` as a build dependency on all platforms.
 
 ## v0.15.0
