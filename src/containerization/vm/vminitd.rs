@@ -71,7 +71,7 @@ pub struct CopyMetadata {
 ///
 /// Like Swift's, it keeps its connection until [`Vminitd::close`] closes it.
 /// `init(connection:group:)` takes a NIO event loop group and isn't bound;
-/// nor is `grpcClient`, which takes gRPC types. Nor is
+/// nor is `grpcClient`, whose type comes from gRPC. Nor is
 /// `writeFile(path:data:flags:mode:)`: `WriteFileFlags` has no public
 /// initializer, so only Containerization itself can make the flags it takes.
 pub struct Vminitd {
