@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.16.0
+
 - Add `Vminitd::copy`, which binds `Vminitd.copy(direction:...)`. It copies a
   file or directory into or out of the guest, as its
   `vm::copy_request::Direction` says. The caller accepts a vsock connection
