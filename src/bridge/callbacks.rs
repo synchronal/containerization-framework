@@ -10,6 +10,7 @@ use crate::platform::ConfigurePodContainer as RustConfigurePodContainer;
 use crate::platform::ConfigureProcess as RustConfigureProcess;
 use crate::platform::Enumerate as RustEnumerate;
 use crate::platform::Ingest as RustIngest;
+use crate::platform::OnMetadata as RustOnMetadata;
 use crate::platform::Progress as RustProgressHandler;
 use crate::platform::WithDescriptor as RustWithDescriptor;
 
@@ -61,6 +62,11 @@ mod ffi {
     #[swift_bridge(swift_name = "isSome")]
     fn is_some(self: &RustProgressHandler) -> bool;
     fn call(self: &RustProgressHandler, kinds: Vec<ProgressEventKind>, values: Vec<i64>);
+
+    // `Vminitd.copy`'s `onMetadata`, which Swift calls with a
+    // `CopyMetadata`'s fields. It can't throw.
+    type RustOnMetadata;
+    fn call(self: &RustOnMetadata, is_archive: bool, total_size: u64);
 
     // A `(FileDescriptor) throws -> Void`, which `FileDescriptorOps.mkdir`
     // calls once with the directory it opened.

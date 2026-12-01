@@ -51,6 +51,12 @@ pub(crate) enum FdOpsSymlinkPolicy {
   FollowBeneath,
 }
 
+/// `CopyRequest.Direction`, less its `UNRECOGNIZED` case.
+pub(crate) enum CopyDirection {
+  CopyIn,
+  CopyOut,
+}
+
 /// `FilesystemOperation`.
 pub(crate) enum FilesystemOperationKind {
   Freeze,

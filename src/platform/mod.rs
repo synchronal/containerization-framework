@@ -18,6 +18,7 @@ pub(crate) use self::unsupported as ffi;
 
 use crate::containerization::container;
 use crate::containerization::process;
+use crate::containerization::vm;
 use crate::containerization_extras;
 use crate::containerization_os::file_descriptor_ops;
 use crate::error::Error;
@@ -115,6 +116,52 @@ pub(crate) fn progressing<'a, T: 'a>(
   });
 
   started.before(move || panic.resume())
+}
+
+type OnMetadataBody = Box<dyn FnMut(vm::vminitd::CopyMetadata) + Send>;
+
+/// `Vminitd.copy`'s `onMetadata`, as it crosses to Swift. Without a body, it
+/// does nothing, as Swift's default does. A body that panics is dropped, so
+/// anything receiving from it stops waiting.
+pub(crate) struct OnMetadata {
+  body: Mutex<Option<OnMetadataBody>>,
+  panic: Panic,
+}
+
+impl OnMetadata {
+  fn new(body: Option<OnMetadataBody>) -> Self {
+    Self {
+      body: Mutex::new(body),
+      panic: Panic::default(),
+    }
+  }
+
+  #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+  pub(crate) fn call(&self, is_archive: bool, total_size: u64) {
+    let mut body = self.body.lock().unwrap_or_else(PoisonError::into_inner);
+    let Some(on_metadata) = body.as_mut() else {
+      return;
+    };
+    let metadata = vm::vminitd::CopyMetadata { is_archive, total_size };
+
+    if self.panic.catch(|| on_metadata(metadata)).is_none() {
+      *body = None;
+    }
+  }
+}
+
+/// Starts a Swift call as `awaiting` does, handing it `body` as
+/// `Vminitd.copy`'s `onMetadata`. A panic in `body` is resumed before the
+/// call's result is read.
+pub(crate) fn copying(
+  body: Option<OnMetadataBody>,
+  call: impl FnOnce(OnMetadata, task::Completion) -> ffi::CzTask,
+  action: impl Into<String>,
+) -> task::Call<'static, ffi::CzResult> {
+  let on_metadata = OnMetadata::new(body);
+  let panic = on_metadata.panic.clone();
+
+  awaiting(|completion| call(on_metadata, completion), action).before(move || panic.resume())
 }
 
 type Configuring<T> = Box<dyn FnOnce(&mut T) -> Result<(), Error> + Send>;
@@ -524,6 +571,51 @@ pub(crate) fn xattrs(xattrs: &BTreeMap<String, Vec<u8>>) -> (Vec<String>, Vec<u6
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn hands_every_copy_metadata_to_its_closure() {
+    let (sender, received) = std::sync::mpsc::channel();
+    let on_metadata = OnMetadata::new(Some(Box::new(move |metadata| sender.send(metadata).unwrap())));
+
+    on_metadata.call(false, 12);
+    on_metadata.call(true, 0);
+    drop(on_metadata);
+
+    let metadata: Vec<_> = received.iter().collect();
+    assert_eq!(
+      metadata,
+      [
+        vm::vminitd::CopyMetadata {
+          is_archive: false,
+          total_size: 12,
+        },
+        vm::vminitd::CopyMetadata {
+          is_archive: true,
+          total_size: 0,
+        },
+      ]
+    );
+  }
+
+  #[test]
+  fn drops_a_copy_metadata_closure_that_panics_and_keeps_the_panic() {
+    let (sender, received) = std::sync::mpsc::channel::<()>();
+    let on_metadata = OnMetadata::new(Some(Box::new(move |_| {
+      let _sender = &sender;
+      panic!("no thanks");
+    })));
+
+    on_metadata.call(false, 12);
+    on_metadata.call(false, 12);
+
+    assert_eq!(
+      received.try_recv(),
+      Err(std::sync::mpsc::TryRecvError::Disconnected),
+      "the closure and its sender should be dropped"
+    );
+    let payload = std::panic::catch_unwind(AssertUnwindSafe(|| on_metadata.panic.resume())).unwrap_err();
+    assert_eq!(payload.downcast_ref::<&str>(), Some(&"no thanks"));
+  }
 
   #[test]
   fn crosses_dates_on_either_side_of_1970() {

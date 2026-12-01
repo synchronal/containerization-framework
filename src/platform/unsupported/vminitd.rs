@@ -1,5 +1,6 @@
 //! Stand-ins for `Vminitd.swift`: the guest agent.
 
+use super::CopyDirection;
 use super::CzResult;
 use super::CzTask;
 use super::CzUnixSocketConfiguration;
@@ -9,6 +10,7 @@ use crate::containerization::network;
 use crate::containerization_extras;
 use crate::containerization_oci;
 use crate::containerization_os;
+use crate::platform;
 use crate::task::Completion;
 use std::convert::Infallible;
 
@@ -62,6 +64,7 @@ uninhabited!(CzVminitd {
   fn set_time(i64, i32, Completion) -> CzTask;
   fn sysctl(Vec<String>, Vec<String>, Completion) -> CzTask;
   fn stat(&str, &str, Completion) -> CzTask;
+  fn copy(CopyDirection, &str, &str, u32, u32, bool, bool, platform::OnMetadata, Completion) -> CzTask;
   fn enable_rosetta(Completion) -> CzTask;
   fn relay_socket(u32, CzUnixSocketConfiguration, Completion) -> CzTask;
   fn stop_socket_relay(CzUnixSocketConfiguration, Completion) -> CzTask;

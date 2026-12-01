@@ -85,6 +85,7 @@ use crate::platform::ConfigurePodContainer as RustConfigurePodContainer;
 use crate::platform::ConfigureProcess as RustConfigureProcess;
 use crate::platform::Enumerate as RustEnumerate;
 use crate::platform::Ingest as RustIngest;
+use crate::platform::OnMetadata as RustOnMetadata;
 use crate::platform::Progress as RustProgressHandler;
 use crate::platform::WithDescriptor as RustWithDescriptor;
 use crate::task::Completion as RustCompletion;
@@ -220,6 +221,12 @@ pub(crate) mod ffi {
     Ipv6MulticastPrefix,
     Ipv6AllNodes,
     Ipv6AllRouters,
+  }
+
+  // `CopyRequest.Direction`, less its `UNRECOGNIZED` case.
+  enum CopyDirection {
+    CopyIn,
+    CopyOut,
   }
 
   // `FilesystemOperation`.
@@ -583,6 +590,8 @@ pub(crate) mod ffi {
     type RustConfigurePod;
     #[swift_bridge(already_declared)]
     type RustConfigurePodContainer;
+    #[swift_bridge(already_declared)]
+    type RustOnMetadata;
     #[swift_bridge(already_declared)]
     type RustProgressHandler;
     #[swift_bridge(already_declared)]
@@ -3440,6 +3449,18 @@ pub(crate) mod ffi {
     fn set_time(self: &CzVminitd, sec: i64, usec: i32, completion: RustCompletion) -> CzTask;
     fn sysctl(self: &CzVminitd, keys: Vec<String>, values: Vec<String>, completion: RustCompletion) -> CzTask;
     fn stat(self: &CzVminitd, root: &str, path: &str, completion: RustCompletion) -> CzTask;
+    fn copy(
+      self: &CzVminitd,
+      direction: CopyDirection,
+      root: &str,
+      path: &str,
+      #[swift_bridge(label = "vsockPort")] vsock_port: u32,
+      mode: u32,
+      #[swift_bridge(label = "createParents")] create_parents: bool,
+      #[swift_bridge(label = "isArchive")] is_archive: bool,
+      #[swift_bridge(label = "onMetadata")] on_metadata: RustOnMetadata,
+      completion: RustCompletion,
+    ) -> CzTask;
     #[swift_bridge(swift_name = "enableRosetta")]
     fn enable_rosetta(self: &CzVminitd, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "relaySocket")]

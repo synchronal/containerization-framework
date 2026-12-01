@@ -5,6 +5,7 @@
 
 mod attached_filesystem;
 mod boot_log;
+pub mod copy_request;
 mod filesystem_operation;
 pub mod kernel;
 pub mod system_platform;
@@ -12,7 +13,7 @@ mod virtiofs_layout;
 mod virtual_machine_instance_state;
 mod vm_configuration;
 mod vm_resources;
-mod vminitd;
+pub mod vminitd;
 mod vsock_listener;
 mod vz_virtual_machine_instance;
 pub mod vz_virtual_machine_manager;

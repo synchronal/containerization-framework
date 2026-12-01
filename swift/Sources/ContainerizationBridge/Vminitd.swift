@@ -267,6 +267,38 @@ final class CzVminitd: Sendable {
     return .awaiting(completion) { try await self.agent.stat(root: root, path: path) }
   }
 
+  func copy(
+    direction: CopyDirection,
+    root: RustStr,
+    path: RustStr,
+    vsockPort: UInt32,
+    mode: UInt32,
+    createParents: Bool,
+    isArchive: Bool,
+    onMetadata: RustOnMetadata,
+    completion: RustCompletion
+  ) -> CzTask {
+    let direction = Com_Apple_Containerization_Sandbox_V3_CopyRequest.Direction(direction)
+    let root = root.toString()
+    let path = path.toString()
+    // This isn't `Sendable`, but Rust locks the closure, so any thread may
+    // call it.
+    nonisolated(unsafe) let onMetadata = onMetadata
+
+    return .awaiting(completion) {
+      try await self.agent.copy(
+        direction: direction,
+        root: root,
+        path: path,
+        vsockPort: vsockPort,
+        mode: mode,
+        createParents: createParents,
+        isArchive: isArchive,
+        onMetadata: { metadata in onMetadata.call(metadata.isArchive, metadata.totalSize) }
+      )
+    }
+  }
+
   func enableRosetta(completion: RustCompletion) -> CzTask {
     .awaiting(completion) { try await self.agent.enableRosetta() }
   }
@@ -281,6 +313,17 @@ final class CzVminitd: Sendable {
     let configuration = configuration.configuration
 
     return .awaiting(completion) { try await self.agent.stopSocketRelay(configuration: configuration) }
+  }
+}
+
+extension Com_Apple_Containerization_Sandbox_V3_CopyRequest.Direction {
+  /// The direction the bridge's `CopyDirection` names.
+  fileprivate init(_ direction: CopyDirection) {
+    self =
+      switch direction {
+      case .CopyIn: .copyIn
+      case .CopyOut: .copyOut
+      }
   }
 }
 

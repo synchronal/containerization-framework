@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add `Vminitd::copy`, which binds `Vminitd.copy(direction:...)`. It copies a
+  file or directory into or out of the guest, as its
+  `vm::copy_request::Direction` says. The caller accepts a vsock connection
+  from the guest, and writes or reads the data on it while the copy runs.
+  `vm::vminitd::CopyOptions` holds the defaulted arguments. When copying out,
+  its `on_metadata` closure receives a `vm::vminitd::CopyMetadata`, which says
+  whether the data is an archive and how large it is.
+
 ## v0.15.1
 
 - Add `swift-bridge-build` as a build dependency on all platforms.
