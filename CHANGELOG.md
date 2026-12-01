@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add `swift-bridge-build` as a build dependency on all platforms.
+
 ## v0.15.0
 
 - Swift errors now reach Rust as typed values. `Error::Swift { action, error }`
