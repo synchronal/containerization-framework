@@ -227,6 +227,7 @@ pub mod containerization_extras;
 pub mod containerization_io;
 pub mod containerization_oci;
 pub mod containerization_os;
+pub mod containerization_test_support;
 pub mod task;
 pub mod versions;
 

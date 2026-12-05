@@ -2734,6 +2734,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "localContentStore")]
     fn local_content_store(self: &CzResult) -> CzLocalContentStore;
     fn get(self: &CzLocalContentStore, digest: &str, completion: RustCompletion) -> CzTask;
+    fn copy(self: &CzLocalContentStore, digest: &str, to: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "deleteDigests")]
     fn delete_digests(self: &CzLocalContentStore, digests: Vec<String>, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "deleteKeeping")]
@@ -3009,6 +3010,16 @@ pub(crate) mod ffi {
     fn calculate_orphaned_blobs_size(self: &CzImageStore, completion: RustCompletion) -> CzTask;
     fn create(self: &CzImageStore, description: RustImageDescription, completion: RustCompletion) -> CzTask;
     fn load(self: &CzImageStore, from: &str, progress: RustProgressHandler, completion: RustCompletion) -> CzTask;
+    #[swift_bridge(swift_name = "loadAs")]
+    fn load_as(
+      self: &CzImageStore,
+      from: &str,
+      reference: &str,
+      #[swift_bridge(label = "hasPlatform")] has_platform: bool,
+      platform: RustPlatform,
+      progress: RustProgressHandler,
+      completion: RustCompletion,
+    ) -> CzTask;
     // `InitImage.create` and `KernelImage.create`, as methods on the image
     // store they take. The content store crosses as a `duplicate()`, and
     // `labels` as its keys and values.
@@ -3162,10 +3173,10 @@ pub(crate) mod ffi {
   extern "Swift" {
     // ContainerManager.swift
     //
-    // `create` and `createWithRootfs` take the image as a `duplicate()`, since
-    // swift-bridge can't pass a `&` Swift type. Each create method takes a
-    // `seed`, which Swift fills with the configuration the manager seeds
-    // before Rust's `configuration` changes it.
+    // `create` and the `createWithRootfs` methods take the image as a
+    // `duplicate()`, since swift-bridge can't pass a `&` Swift type. Each
+    // create method takes a `seed`, which Swift fills with the configuration
+    // the manager seeds before Rust's `configuration` changes it.
     type CzContainerManager;
     #[swift_bridge(swift_name = "containerManager")]
     fn container_manager(self: &CzResult) -> CzContainerManager;
@@ -3245,6 +3256,20 @@ pub(crate) mod ffi {
       image: CzImage,
       rootfs: RustMount,
       options: RustRootfsCreateOptions,
+      seed: RustLinuxContainerConfiguration,
+      configuration: RustConfigure,
+      completion: RustCompletion,
+    ) -> CzTask;
+    #[swift_bridge(swift_name = "createWithRootfsAndWritableLayerSize")]
+    fn create_with_rootfs_and_writable_layer_size(
+      self: &CzContainerManager,
+      id: &str,
+      image: CzImage,
+      rootfs: RustMount,
+      #[swift_bridge(label = "writableLayerSizeInBytes")] writable_layer_size_in_bytes: u64,
+      networking: bool,
+      #[swift_bridge(label = "vmCpus")] vm_cpus: u32,
+      #[swift_bridge(label = "vmMemoryInBytes")] vm_memory_in_bytes: u64,
       seed: RustLinuxContainerConfiguration,
       configuration: RustConfigure,
       completion: RustCompletion,
@@ -3794,5 +3819,21 @@ pub(crate) mod ffi {
     ) -> CzTask;
     #[swift_bridge(swift_name = "attachVolume")]
     fn attach_volume(self: &CzLinuxPod, volume: RustPodVolume, completion: RustCompletion) -> CzTask;
+  }
+
+  extern "Swift" {
+    // NBDServer.swift
+    type CzNbdServer;
+    #[swift_bridge(swift_name = "nbdServer")]
+    fn nbd_server(self: &CzResult) -> CzNbdServer;
+    #[swift_bridge(swift_name = "nbdServer")]
+    fn cz_nbd_server_new(
+      #[swift_bridge(label = "filePath")] file_path: &str,
+      #[swift_bridge(label = "socketPath")] socket_path: &str,
+    ) -> CzResult;
+    #[swift_bridge(swift_name = "nbdServer")]
+    fn cz_nbd_server_with_port(#[swift_bridge(label = "filePath")] file_path: &str, port: u16) -> CzResult;
+    fn url(self: &CzNbdServer) -> String;
+    fn stop(self: &CzNbdServer);
   }
 }

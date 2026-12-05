@@ -78,6 +78,18 @@ uninhabited!(CzContainerManager {
     platform::ConfigureContainer,
     Completion,
   ) -> CzTask;
+  fn create_with_rootfs_and_writable_layer_size(
+    &str,
+    CzImage,
+    container::Mount,
+    u64,
+    bool,
+    u32,
+    u64,
+    container::linux_container::Configuration,
+    platform::ConfigureContainer,
+    Completion,
+  ) -> CzTask;
   fn release_network(&str) -> CzResult;
   fn delete(&str) -> CzResult;
 });

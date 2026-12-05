@@ -95,7 +95,9 @@ impl Vminitd {
       .await
   }
 
-  /// `Vminitd.close()`.
+  /// `Vminitd.close()`, which cancels the connection to the guest agent rather
+  /// than shutting it down gracefully, so any calls still in flight are
+  /// cancelled too.
   pub async fn close(&self) -> Result<(), Error> {
     platform::awaiting(
       |completion| self.handle.close(completion),

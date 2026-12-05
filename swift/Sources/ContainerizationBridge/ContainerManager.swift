@@ -303,6 +303,41 @@ final class CzContainerManager: @unchecked Sendable {
     }
   }
 
+  /// `create(_:image:rootfs:writableLayerSizeInBytes:networking:vm:configuration:)`,
+  /// with `seed` and `configuration` as in `create`.
+  func createWithRootfsAndWritableLayerSize(
+    id: RustStr,
+    image: CzImage,
+    rootfs: RustMount,
+    writableLayerSizeInBytes: UInt64,
+    networking: Bool,
+    vmCpus: UInt32,
+    vmMemoryInBytes: UInt64,
+    seed: RustLinuxContainerConfiguration,
+    configuration: RustConfigure,
+    completion: RustCompletion
+  ) -> CzTask {
+    let id = id.toString()
+    let image = image.image
+    let rootfs = Containerization.Mount(rootfs)
+    let vm = VMResources(vmCpus, vmMemoryInBytes)
+    let configure = configuredContainer(seed, by: configuration)
+
+    return .awaiting(completion) {
+      CzLinuxContainer(
+        try await self.manager.create(
+          id,
+          image: image,
+          rootfs: rootfs,
+          writableLayerSizeInBytes: writableLayerSizeInBytes,
+          networking: networking,
+          vm: vm,
+          configuration: configure
+        )
+      )
+    }
+  }
+
   func releaseNetwork(id: RustStr) -> CzResult {
     let id = id.toString()
 

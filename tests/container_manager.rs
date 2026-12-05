@@ -204,6 +204,95 @@ fn creates_a_container_from_its_snapshots() {
 }
 
 #[test]
+fn creates_a_container_on_a_served_snapshot_beneath_a_writable_layer() {
+  let image = support::store::image(&support::store::image_store());
+  let path = support::store::root().join("snapshots-test-manager-served");
+  let _ = std::fs::remove_dir_all(&path);
+  let snapshot = cfw::containerization::image::SnapshotManager::new(&path, support::TEST_ROOTFS_SIZE_IN_BYTES)
+    .expect("a snapshot manager should be made")
+    .unpack(&image, Default::default())
+    .block_on()
+    .expect("the image should unpack into a snapshot");
+  // A Unix socket's path must fit in 104 bytes.
+  let socket = std::path::PathBuf::from(format!("/tmp/cfw-nbd-manager-{}.sock", std::process::id()));
+  let server =
+    cfw::containerization_test_support::NBDServer::new(&snapshot, &socket).expect("the snapshot should be served");
+  let rootfs = cfw::containerization::container::Mount::block("ext4", server.url(), "/", &[], &[]);
+
+  let booted = Container::boot_with_writable_layer("cfw-test-manager-served", rootfs, 64 * 1024 * 1024);
+  let writable_layer = booted
+    .container()
+    .writable_layer()
+    .expect("the manager should add a writable layer");
+
+  assert_eq!(booted.container().rootfs().source, server.url());
+  assert_eq!(
+    std::path::PathBuf::from(&writable_layer.source),
+    booted.directory().join("writable.ext4")
+  );
+  assert_eq!(
+    booted.sh("write", "echo written > /written && cat /written"),
+    "written\n"
+  );
+
+  drop(booted);
+  server.stop();
+  assert!(
+    !cfw::containerization_ext4::ext4::EXT4Reader::new(&snapshot)
+      .expect("the snapshot should be readable")
+      .exists("/written".as_ref(), false)
+      .expect("Swift looks for the file"),
+    "the guest writes to the writable layer, not the snapshot"
+  );
+  std::fs::remove_dir_all(&path).expect("the snapshots should be removable");
+}
+
+#[test]
+fn removes_the_directory_of_a_container_it_failed_to_create() {
+  let store = support::store::image_store();
+  let image = support::store::image(&store);
+  let mut manager = support::store::manager(&store);
+  let name = "cfw-test-manager-writable-layer-failed";
+  let writable_layer = support::store::root()
+    .join("containers")
+    .join(name)
+    .join("writable.ext4");
+  let seen = writable_layer.clone();
+  let (made, configuration_saw) = std::sync::mpsc::channel();
+
+  // A run that died before deleting its container may have left it behind.
+  let _ = manager.delete(name);
+
+  let error = manager
+    .create_with_rootfs_and_writable_layer_size(
+      name,
+      &image,
+      cfw::containerization::container::Mount::block("ext4", "/nowhere/rootfs.ext4", "/", &[], &[]),
+      16 * 1024 * 1024,
+      Default::default(),
+      move |_| {
+        made.send(seen.is_file()).expect("the test is listening");
+        Err(cfw::Error::failed("configure the container", "it gave up"))
+      },
+    )
+    .block_on()
+    .expect_err("a configuration that fails");
+
+  assert_eq!(error.action(), "configure the container");
+  assert!(
+    configuration_saw.recv().expect("the configuration ran"),
+    "the writable layer is made before the configuration runs"
+  );
+  assert!(
+    !writable_layer
+      .parent()
+      .expect("the container's directory")
+      .exists(),
+    "a failed create removes the container's directory"
+  );
+}
+
+#[test]
 fn opens_a_store_at_its_root() {
   let kernel = support::store::kernel();
   let _lock = support::store::initfs_lock();

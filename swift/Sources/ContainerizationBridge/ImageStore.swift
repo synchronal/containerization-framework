@@ -226,6 +226,25 @@ final class CzImageStore: Sendable {
     return .awaiting(completion) { CzImages(try await self.store.load(from: directory, progress: progress)) }
   }
 
+  /// `load(from:as:platform:progress:)`, with the platform as in `save`.
+  func loadAs(
+    from: RustStr,
+    reference: RustStr,
+    hasPlatform: Bool,
+    platform: RustPlatform,
+    progress: RustProgressHandler,
+    completion: RustCompletion
+  ) -> CzTask {
+    let directory = URL(filePath: from.toString())
+    let reference = reference.toString()
+    let platform = hasPlatform ? Platform(platform) : nil
+    let progress = progressHandler(progress)
+
+    return .awaiting(completion) {
+      CzImage(try await self.store.load(from: directory, as: reference, platform: platform, progress: progress))
+    }
+  }
+
   func createInitImage(
     reference: RustStr,
     rootfs: RustStr,

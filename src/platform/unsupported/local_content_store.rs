@@ -20,6 +20,7 @@ failing!(cz_local_content_store_new(&str), cz_local_content_open(&str));
 
 uninhabited!(CzLocalContentStore {
   fn get(&str, Completion) -> CzTask;
+  fn copy(&str, &str, Completion) -> CzTask;
   fn duplicate() -> CzLocalContentStore;
   fn new_ingest_session(Completion) -> CzTask;
   fn complete_ingest_session(&str, Completion) -> CzTask;

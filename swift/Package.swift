@@ -15,7 +15,7 @@ let bridgingHeader =
 // Pinned exactly: the init image that `versions::INIT_IMAGE` names carries a
 // guest agent speaking this release's protocol. Any other library is a
 // runtime mismatch, not a compile error.
-let containerization: Version = "0.57.0"
+let containerization: Version = "0.59.0"
 
 let package = Package(
   name: "ContainerizationBridge",
@@ -46,6 +46,7 @@ let package = Package(
         .product(name: "ContainerizationIO", package: "containerization"),
         .product(name: "ContainerizationOCI", package: "containerization"),
         .product(name: "ContainerizationOS", package: "containerization"),
+        .product(name: "ContainerizationTestSupport", package: "containerization"),
         .product(name: "Crypto", package: "swift-crypto"),
         .product(name: "Logging", package: "swift-log"),
         .product(name: "SystemPackage", package: "swift-system"),

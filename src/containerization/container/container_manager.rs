@@ -1,6 +1,7 @@
 //! `ContainerManager`, the options for its initializers:
 //! [`ContainerManagerOptions`] and [`WithVmmOptions`], and the options for its
-//! `create`s: [`CreateOptions`] and [`CreateWithRootfsOptions`].
+//! `create`s: [`CreateOptions`], [`CreateWithRootfsOptions`] and
+//! [`CreateWithRootfsAndWritableLayerSizeOptions`].
 
 use super::LinuxContainer;
 use super::Mount;
@@ -98,6 +99,25 @@ impl Default for CreateWithRootfsOptions {
   fn default() -> Self {
     Self {
       writable_layer: None,
+      networking: true,
+      vm: vm::VMResources::default(),
+    }
+  }
+}
+
+/// `ContainerManager.create(_:image:rootfs:writableLayerSizeInBytes:...)`'s
+/// defaulted arguments, between the writable layer's size and the
+/// configuration. [`Default`] uses Swift's defaults: networked, and
+/// `VMResources.default`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CreateWithRootfsAndWritableLayerSizeOptions {
+  pub networking: bool,
+  pub vm: vm::VMResources,
+}
+
+impl Default for CreateWithRootfsAndWritableLayerSizeOptions {
+  fn default() -> Self {
+    Self {
       networking: true,
       vm: vm::VMResources::default(),
     }
@@ -382,6 +402,52 @@ impl ContainerManager {
           image.handle.duplicate(),
           rootfs,
           options,
+          linux_container::Configuration::default(),
+          configure,
+          completion,
+        )
+      },
+      format!("create {id}"),
+    )
+    .map(|result| LinuxContainer {
+      handle: result.linux_container(),
+    })
+    .borrowing()
+    .await
+  }
+
+  /// `ContainerManager.create(_:image:rootfs:writableLayerSizeInBytes:networking:vm:configuration:)`.
+  ///
+  /// Swift makes the container's directory, and in it an empty ext4 writable
+  /// layer of `writable_layer_size_in_bytes`. `rootfs` is the read-only lower
+  /// layer of an overlayfs, so it can be a root filesystem outside that
+  /// directory, such as an image's snapshot served over a network block
+  /// device. If the create fails, Swift removes the directory.
+  ///
+  /// `configuration` runs as [`Self::create`]'s does, against the
+  /// configuration the manager seeded, which includes a boot log in the
+  /// container's directory. The closure must not block on a future, and the
+  /// future borrows the manager, as [`Self::create`] explains.
+  pub async fn create_with_rootfs_and_writable_layer_size(
+    &mut self,
+    id: &str,
+    image: &image::Image,
+    rootfs: Mount,
+    writable_layer_size_in_bytes: u64,
+    options: CreateWithRootfsAndWritableLayerSizeOptions,
+    configuration: impl FnOnce(&mut linux_container::Configuration) -> Result<(), Error> + Send + 'static,
+  ) -> Result<LinuxContainer, Error> {
+    platform::configured(
+      configuration,
+      |configure, completion| {
+        self.handle.create_with_rootfs_and_writable_layer_size(
+          id,
+          image.handle.duplicate(),
+          rootfs,
+          writable_layer_size_in_bytes,
+          options.networking,
+          options.vm.cpus,
+          options.vm.memory_in_bytes,
           linux_container::Configuration::default(),
           configure,
           completion,

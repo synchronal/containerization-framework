@@ -1,6 +1,7 @@
-//! `ImageStore`, and the options for its `pull`, `platforms`, `push`es and
-//! `getInitImage`: [`PullOptions`], [`PlatformsOptions`], [`PushOptions`],
-//! [`PushAllOptions`] and [`GetInitImageOptions`].
+//! `ImageStore`, and the options for its `pull`, `platforms`, `push`es,
+//! `getInitImage` and `load(from:as:...)`: [`PullOptions`],
+//! [`PlatformsOptions`], [`PushOptions`], [`PushAllOptions`],
+//! [`GetInitImageOptions`] and [`LoadAsOptions`].
 
 use super::Description;
 use super::Image;
@@ -131,6 +132,25 @@ impl fmt::Debug for GetInitImageOptions {
     formatter
       .debug_struct("GetInitImageOptions")
       .field("auth", &self.auth)
+      .finish_non_exhaustive()
+  }
+}
+
+/// `ImageStore.load(from:as:...)`'s defaulted arguments. [`Default`] uses
+/// Swift's defaults: no `platform`, which imports every platform in the
+/// layout, and no `progress`.
+#[derive(Default)]
+pub struct LoadAsOptions {
+  pub platform: Option<containerization_oci::image::Platform>,
+  pub progress: Option<containerization_extras::ProgressHandler>,
+}
+
+/// Leaves out the progress handler, which is a closure.
+impl fmt::Debug for LoadAsOptions {
+  fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    formatter
+      .debug_struct("LoadAsOptions")
+      .field("platform", &self.platform)
       .finish_non_exhaustive()
   }
 }
@@ -408,6 +428,33 @@ impl ImageStore {
       )
     })
     .map(|result| images(&result))
+    .await
+  }
+
+  /// `ImageStore.load(from:as:platform:progress:)`, which imports the one
+  /// image in an OCI Image Layout directory and stores it under `reference`,
+  /// replacing any image already stored there.
+  ///
+  /// Unlike [`Self::load`], it ignores the names in the layout and takes
+  /// every blob from the layout, never from the content store, so an
+  /// untrusted layout can't replace another image or use another image's
+  /// layers. Swift throws a `ContainerizationError` with code
+  /// `invalidArgument` if the layout doesn't hold exactly one image.
+  pub async fn load_as(&self, directory: &Path, reference: &str, options: LoadAsOptions) -> Result<Image, Error> {
+    let path = platform::path(directory)?;
+    let (has_platform, platform) = containerization_oci::image::Platform::crossing(options.platform.as_ref());
+
+    platform::progressing(options.progress, |progress| {
+      platform::awaiting(
+        |completion| {
+          self
+            .handle
+            .load_as(path, reference, has_platform, platform, progress, completion)
+        },
+        format!("load {reference} from {}", directory.display()),
+      )
+    })
+    .map(|result| Image { handle: result.image() })
     .await
   }
 

@@ -43,6 +43,21 @@ impl LocalContentStore {
     .await
   }
 
+  /// `LocalContentStore.copy(digest:to:)`: copies the content to `to`, and
+  /// returns `false` if the store doesn't have it. The copy holds the lock
+  /// that deletions take, so a deletion can't remove the content while it is
+  /// copied.
+  pub async fn copy(&self, digest: &str, to: &Path) -> Result<bool, Error> {
+    let destination = platform::path(to)?;
+
+    platform::awaiting(
+      |completion| self.handle.copy(digest, destination, completion),
+      format!("copy {digest} to {}", to.display()),
+    )
+    .map(|result| result.boolean())
+    .await
+  }
+
   /// `LocalContentStore.delete(digests:)`: the digests deleted, and the bytes
   /// freed.
   pub async fn delete(&self, digests: &[&str]) -> Result<(Vec<String>, u64), Error> {

@@ -108,6 +108,36 @@ impl Container {
       .unwrap_or_else(|error| panic!("{name} should boot: {error}"))
   }
 
+  /// Creates and starts [`store::IMAGE`] from `rootfs`, which stays read-only
+  /// beneath an empty writable layer of `writable_layer_size_in_bytes` that
+  /// the manager makes in the container's directory.
+  pub fn boot_with_writable_layer(
+    name: &str,
+    rootfs: cfw::containerization::container::Mount,
+    writable_layer_size_in_bytes: u64,
+  ) -> Self {
+    let (image, mut manager) = prepare(name, store::manager);
+    let options = cfw::containerization::container::container_manager::CreateWithRootfsAndWritableLayerSizeOptions {
+      networking: false,
+      vm: super::vm(),
+    };
+
+    let created = manager
+      .create_with_rootfs_and_writable_layer_size(
+        name,
+        &image,
+        rootfs,
+        writable_layer_size_in_bytes,
+        options,
+        suite_configuration(name, |_| {}),
+      )
+      .block_on();
+
+    created
+      .and_then(|container| Self::start(manager, container))
+      .unwrap_or_else(|error| panic!("{name} should boot: {error}"))
+  }
+
   fn start(
     manager: cfw::containerization::container::ContainerManager,
     container: cfw::containerization::container::LinuxContainer,

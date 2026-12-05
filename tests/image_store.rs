@@ -215,13 +215,15 @@ const LAYER: &str = "application/vnd.oci.image.layer.v1.tar";
 /// `ContentWriter`, returning its index's descriptor. Nothing unpacks the
 /// layer, so it needn't be a tar.
 fn write_image(directory: &Path) -> Result<cfw::containerization_oci::image::Descriptor, cfw::Error> {
-  write_sparse_image(directory, &[])
+  write_sparse_image(directory, &["arm64"], &[])
 }
 
-/// The same, except that the index also lists a linux manifest for each
-/// architecture in `absent`, whose blob isn't written.
+/// The same, with a one-layer linux manifest for each architecture in
+/// `present`. The index also lists a linux manifest for each architecture in
+/// `absent`, whose blob isn't written.
 fn write_sparse_image(
   directory: &Path,
+  present: &[&str],
   absent: &[&str],
 ) -> Result<cfw::containerization_oci::image::Descriptor, cfw::Error> {
   let writer = cfw::containerization_oci::content::ContentWriter::new(directory)?;
@@ -231,32 +233,35 @@ fn write_sparse_image(
     std::fs::write(&path, contents).expect("the blob should write");
     writer.create(&path)
   };
+  let mut manifests = Vec::new();
 
-  let (config_size, config) = blob(
-    "config",
-    r#"{"architecture":"arm64","os":"linux","rootfs":{"type":"layers","diff_ids":[]}}"#,
-  )?;
-  let (layer_size, layer) = blob("layer", "a layer")?;
-  let (manifest_size, manifest) = blob(
-    "manifest",
-    &format!(
-      r#"{{"schemaVersion":2,"mediaType":"{MANIFEST}","config":{{"mediaType":"{CONFIG}","digest":"{config}","size":{config_size}}},"layers":[{{"mediaType":"{LAYER}","digest":"{layer}","size":{layer_size}}}]}}"#
-    ),
-  )?;
-  let absent: String = absent
-    .iter()
-    .enumerate()
-    .map(|(number, architecture)| {
-      format!(
-        r#",{{"mediaType":"{MANIFEST}","digest":"sha256:{:064x}","size":1,"platform":{{"architecture":"{architecture}","os":"linux"}}}}"#,
-        number + 1
-      )
-    })
-    .collect();
+  for architecture in present {
+    let (config_size, config) = blob(
+      "config",
+      &format!(r#"{{"architecture":"{architecture}","os":"linux","rootfs":{{"type":"layers","diff_ids":[]}}}}"#),
+    )?;
+    let (layer_size, layer) = blob("layer", &format!("a layer for {architecture}"))?;
+    let (manifest_size, manifest) = blob(
+      "manifest",
+      &format!(
+        r#"{{"schemaVersion":2,"mediaType":"{MANIFEST}","config":{{"mediaType":"{CONFIG}","digest":"{config}","size":{config_size}}},"layers":[{{"mediaType":"{LAYER}","digest":"{layer}","size":{layer_size}}}]}}"#
+      ),
+    )?;
+    manifests.push(format!(
+      r#"{{"mediaType":"{MANIFEST}","digest":"{manifest}","size":{manifest_size},"platform":{{"architecture":"{architecture}","os":"linux"}}}}"#
+    ));
+  }
+  for (number, architecture) in absent.iter().enumerate() {
+    manifests.push(format!(
+      r#"{{"mediaType":"{MANIFEST}","digest":"sha256:{:064x}","size":1,"platform":{{"architecture":"{architecture}","os":"linux"}}}}"#,
+      number + 1
+    ));
+  }
   let (index_size, index) = blob(
     "index",
     &format!(
-      r#"{{"schemaVersion":2,"mediaType":"{INDEX}","manifests":[{{"mediaType":"{MANIFEST}","digest":"{manifest}","size":{manifest_size},"platform":{{"architecture":"arm64","os":"linux"}}}}{absent}]}}"#
+      r#"{{"schemaVersion":2,"mediaType":"{INDEX}","manifests":[{}]}}"#,
+      manifests.join(",")
     ),
   )?;
 
@@ -303,16 +308,23 @@ fn creates_an_image_from_ingested_blobs() {
   );
 }
 
-/// Writes an OCI layout holding `index` under `reference`. Its blobs must
-/// already be in the layout's `blobs/sha256`.
-fn write_layout(layout: &Path, index: &cfw::containerization_oci::image::Descriptor, reference: &str) {
+/// Writes an OCI layout holding `index` once under each of `references`. Its
+/// blobs must already be in the layout's `blobs/sha256`.
+fn write_layout(layout: &Path, index: &cfw::containerization_oci::image::Descriptor, references: &[&str]) {
+  let manifests: Vec<String> = references
+    .iter()
+    .map(|reference| {
+      format!(
+        r#"{{"mediaType":"{INDEX}","digest":"{}","size":{},"annotations":{{"io.containerd.image.name":"{reference}"}}}}"#,
+        index.digest, index.size
+      )
+    })
+    .collect();
+
   std::fs::write(layout.join("oci-layout"), r#"{"imageLayoutVersion":"1.0.0"}"#).expect("oci-layout");
   std::fs::write(
     layout.join("index.json"),
-    format!(
-      r#"{{"schemaVersion":2,"manifests":[{{"mediaType":"{INDEX}","digest":"{}","size":{},"annotations":{{"io.containerd.image.name":"{reference}"}}}}]}}"#,
-      index.digest, index.size
-    ),
+    format!(r#"{{"schemaVersion":2,"manifests":[{}]}}"#, manifests.join(",")),
   )
   .expect("index.json");
 }
@@ -325,7 +337,7 @@ fn loads_an_oci_layout_and_reports_its_progress() {
   std::fs::create_dir_all(&blobs).expect("the layout's blob directory");
 
   let index = write_image(&blobs).expect("the image's blobs should write");
-  write_layout(layout.path(), &index, reference);
+  write_layout(layout.path(), &index, &[reference]);
 
   let directory = tempfile::tempdir().expect("a temporary directory");
   let store = cfw::containerization::image::ImageStore::new(directory.path()).expect("a new image store should open");
@@ -355,8 +367,8 @@ fn loads_the_platforms_a_layout_holds_when_its_index_lists_more() {
   let reference = "containerization-framework/test-sparse:latest";
   std::fs::create_dir_all(&blobs).expect("the layout's blob directory");
 
-  let index = write_sparse_image(&blobs, &["amd64"]).expect("the image's blobs should write");
-  write_layout(layout.path(), &index, reference);
+  let index = write_sparse_image(&blobs, &["arm64"], &["amd64"]).expect("the image's blobs should write");
+  write_layout(layout.path(), &index, &[reference]);
 
   let directory = tempfile::tempdir().expect("a temporary directory");
   let loaded = cfw::containerization::image::ImageStore::new(directory.path())
@@ -381,6 +393,153 @@ fn loads_the_platforms_a_layout_holds_when_its_index_lists_more() {
     loaded[0].manifest(&arm64).block_on().is_ok(),
     "the platform that was present should be usable"
   );
+}
+
+/// The references of the images `store` holds.
+fn references(store: &cfw::containerization::image::ImageStore) -> Vec<String> {
+  store
+    .list()
+    .block_on()
+    .expect("the store's images")
+    .iter()
+    .map(|image| image.reference())
+    .collect()
+}
+
+#[test]
+fn loads_one_platform_of_a_layout_under_the_reference_it_is_given() {
+  let layout = tempfile::tempdir().expect("a temporary directory");
+  let blobs = layout.path().join("blobs").join("sha256");
+  let reference = "containerization-framework/test-load-as:latest";
+  std::fs::create_dir_all(&blobs).expect("the layout's blob directory");
+
+  let index = write_sparse_image(&blobs, &["arm64", "amd64"], &[]).expect("the image's blobs should write");
+  write_layout(
+    layout.path(),
+    &index,
+    &["containerization-framework/test-layout-name:latest"],
+  );
+
+  let directory = tempfile::tempdir().expect("a temporary directory");
+  let store = cfw::containerization::image::ImageStore::new(directory.path()).expect("a new image store should open");
+  let arm64 = support::platform("linux/arm64");
+  let (events, handler) = support::recorded();
+
+  let image = store
+    .load_as(
+      layout.path(),
+      reference,
+      cfw::containerization::image::image_store::LoadAsOptions {
+        platform: Some(arm64.clone()),
+        progress: Some(handler),
+      },
+    )
+    .block_on()
+    .expect("the layout should load");
+
+  assert_eq!(image.reference(), reference);
+  assert_eq!(image.digest(), index.digest);
+  assert_eq!(references(&store), [reference], "the layout's own name isn't stored");
+  assert!(
+    image.manifest(&arm64).block_on().is_ok(),
+    "the platform asked for should be imported"
+  );
+  assert!(
+    image
+      .manifest(&support::platform("linux/amd64"))
+      .block_on()
+      .is_err(),
+    "the other platform shouldn't be"
+  );
+  assert!(
+    !events.lock().expect("the recording").is_empty(),
+    "loading reports its progress"
+  );
+}
+
+#[test]
+fn refuses_to_load_a_layout_of_more_than_one_image_under_one_reference() {
+  let layout = tempfile::tempdir().expect("a temporary directory");
+  let blobs = layout.path().join("blobs").join("sha256");
+  std::fs::create_dir_all(&blobs).expect("the layout's blob directory");
+
+  let index = write_image(&blobs).expect("the image's blobs should write");
+  write_layout(
+    layout.path(),
+    &index,
+    &[
+      "containerization-framework/test-first:latest",
+      "containerization-framework/test-second:latest",
+    ],
+  );
+
+  let directory = tempfile::tempdir().expect("a temporary directory");
+  let store = cfw::containerization::image::ImageStore::new(directory.path()).expect("a new image store should open");
+
+  let error = store
+    .load_as(
+      layout.path(),
+      "containerization-framework/test-load-as:latest",
+      Default::default(),
+    )
+    .block_on()
+    .expect_err("a layout of two images");
+
+  assert!(
+    error.is_code(cfw::containerization_error::Code::InvalidArgument),
+    "{error}"
+  );
+  assert!(references(&store).is_empty(), "nothing should be stored");
+}
+
+#[test]
+fn loads_every_blob_from_the_layout_rather_than_its_content_store() {
+  let layout = tempfile::tempdir().expect("a temporary directory");
+  let blobs = layout.path().join("blobs").join("sha256");
+  let named = "containerization-framework/test-layout-name:latest";
+  let reference = "containerization-framework/test-load-as:latest";
+  std::fs::create_dir_all(&blobs).expect("the layout's blob directory");
+
+  let index = write_image(&blobs).expect("the image's blobs should write");
+  write_layout(layout.path(), &index, &[named]);
+
+  let directory = tempfile::tempdir().expect("a temporary directory");
+  let store = cfw::containerization::image::ImageStore::new(directory.path()).expect("a new image store should open");
+  let arm64 = support::platform("linux/arm64");
+  let loaded = store
+    .load(layout.path(), None)
+    .block_on()
+    .expect("the whole layout should load");
+  let layer = loaded[0]
+    .manifest(&arm64)
+    .block_on()
+    .expect("the loaded image's manifest")
+    .layers[0]
+    .digest
+    .clone();
+
+  // The store now holds the layer, and the layout no longer does.
+  std::fs::remove_file(blobs.join(layer.trim_start_matches("sha256:"))).expect("the layer should be removable");
+  assert!(
+    store.load(layout.path(), None).block_on().is_ok(),
+    "load takes a missing layer from the content store"
+  );
+
+  assert!(
+    store
+      .load_as(
+        layout.path(),
+        reference,
+        cfw::containerization::image::image_store::LoadAsOptions {
+          platform: Some(arm64),
+          ..Default::default()
+        },
+      )
+      .block_on()
+      .is_err(),
+    "load_as shouldn't take the layer from the content store"
+  );
+  assert_eq!(references(&store), [named]);
 }
 
 #[test]

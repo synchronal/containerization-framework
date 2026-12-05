@@ -82,6 +82,39 @@ fn finds_no_blob_the_store_never_held() {
   );
 }
 
+#[test]
+fn copies_a_blob_it_has() {
+  let image = support::store::image(&support::store::image_store());
+  let store = support::store::content_store();
+  let directory = tempfile::tempdir().expect("a temporary directory");
+  let copied = directory.path().join("index");
+  let absent = directory.path().join("absent");
+
+  assert!(
+    store
+      .copy(&image.digest(), &copied)
+      .block_on()
+      .expect("the index should copy"),
+    "the store has the image's index"
+  );
+  assert_eq!(
+    std::fs::read(&copied).expect("the copy should be readable"),
+    store
+      .get(&image.digest())
+      .block_on()
+      .expect("a lookup")
+      .expect("the image's index")
+      .data()
+      .expect("the index's bytes")
+  );
+
+  assert!(
+    !store.copy(ABSENT, &absent).block_on().expect("a lookup"),
+    "the store has nothing to copy"
+  );
+  assert!(!absent.exists(), "nothing is written for a blob the store lacks");
+}
+
 /// A file outside any ingest directory, and a store of its own.
 fn blob_and_store(contents: &str) -> (tempfile::TempDir, cfw::containerization_oci::content::LocalContentStore) {
   let directory = tempfile::tempdir().expect("a temporary directory");

@@ -29,6 +29,13 @@ final class CzLocalContentStore: Sendable {
     return .awaiting(completion) { CzContent(try await self.store.get(digest: digest)) }
   }
 
+  func copy(digest: RustStr, to: RustStr, completion: RustCompletion) -> CzTask {
+    let digest = digest.toString()
+    let destination = URL(filePath: to.toString())
+
+    return .awaiting(completion) { try await self.store.copy(digest: digest, to: destination) }
+  }
+
   func deleteDigests(digests: RustVec<RustString>, completion: RustCompletion) -> CzTask {
     let digests = strings(digests)
 

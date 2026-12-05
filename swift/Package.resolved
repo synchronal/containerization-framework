@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/containerization.git",
       "state" : {
-        "revision" : "0ac42ce27c983074cb4d5f1137ffc2cc862d5338",
-        "version" : "0.57.0"
+        "revision" : "9a4c1546d4a7012ee81a2f07963c7319a8350e74",
+        "version" : "0.59.0"
       }
     },
     {

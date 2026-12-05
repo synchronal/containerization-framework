@@ -413,6 +413,47 @@ fn attaches_a_volume_while_running() {
 }
 
 #[test]
+fn stops_with_nothing_running() {
+  let directory = tempfile::tempdir().expect("a temporary directory");
+  let vmm = support::store::vmm();
+  let pod = cfw::containerization::container::LinuxPod::new("cfw-test-stop-pod", &vmm, support::vm(), |_| Ok(()))
+    .expect("a pod should be made");
+  let rootfs = support::store::unpack(&directory.path().join("true.ext4"));
+
+  pod
+    .stop()
+    .block_on()
+    .expect("a pod that was never created stops");
+  pod.stop().block_on().expect("and stops again");
+
+  pod
+    .add_container("true", rootfs, |configuration| {
+      configuration.process.arguments = vec!["/bin/true".to_string()];
+      configuration.cpus = support::TEST_CPUS;
+      configuration.memory_in_bytes = support::TEST_MEMORY_IN_BYTES;
+      Ok(())
+    })
+    .block_on()
+    .expect("the container should be added");
+  pod.create().block_on().expect("the pod should create");
+  pod
+    .start_container("true")
+    .block_on()
+    .expect("the container should start");
+  assert_eq!(
+    pod
+      .wait_container("true", None)
+      .block_on()
+      .expect("the container should exit")
+      .exit_code,
+    0
+  );
+
+  pod.stop().block_on().expect("the pod should stop");
+  pod.stop().block_on().expect("a stopped pod stops again");
+}
+
+#[test]
 fn resumes_a_panic_in_a_containers_configuration_on_the_callers_thread() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let vmm = support::store::vmm();

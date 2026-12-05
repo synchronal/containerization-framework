@@ -205,6 +205,8 @@ rustflags = ["-C", "link-arg=-Wl,-rpath,/usr/lib/swift"]
   `ProcNetSnmp` and `binfmt`.
 - `cloud_hypervisor`: in `device`, `DiskConfig` and `ImageType`, which
   `Mount::ch_disk_config` returns.
+- `containerization_test_support`: `NBDServer`, which serves a file as a
+  network block device for tests.
 
 A few things work differently because Rust can't express them the way Swift
 does:
@@ -259,7 +261,7 @@ fails to start unless you build an init image with one.
 ## Versioning
 
 The init image's `vminitd` must match the Containerization release this crate
-builds against (0.57.0, in `swift/Package.swift`): they share a protocol, and a
+builds against (0.59.0, in `swift/Package.swift`): they share a protocol, and a
 mismatch fails at runtime rather than at build time. As in Containerization,
 the caller chooses the kernel and the init image.
 

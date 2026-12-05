@@ -275,7 +275,10 @@ impl LinuxPod {
       .await
   }
 
-  /// `LinuxPod.stop()`.
+  /// `LinuxPod.stop()`, which stops the pod's VM and all its containers.
+  /// Stopping a pod with nothing running, because it is already stopped or
+  /// was never created, does nothing. A pod in the errored state returns its
+  /// error.
   pub async fn stop(&self) -> Result<(), Error> {
     platform::awaiting(
       |completion| self.handle.stop(completion),

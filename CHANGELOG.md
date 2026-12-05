@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+- Update Containerization to 0.59.0. Use the matching init image,
+  `ghcr.io/apple/containerization/vminit:0.59.0`, which `versions::INIT_IMAGE`
+  now pins.
+  - `ContainerManager::create_with_rootfs_and_writable_layer_size` binds
+    `ContainerManager.create(_:image:rootfs:writableLayerSizeInBytes:...)`.
+    It makes the container's directory with an empty writable layer of the
+    given size, and uses the root filesystem as the read-only layer beneath
+    it, so the root filesystem can live outside that directory.
+    `CreateWithRootfsAndWritableLayerSizeOptions` holds Swift's two defaulted
+    arguments, `networking` and `vm`.
+  - `ImageStore::load_as` binds `ImageStore.load(from:as:platform:progress:)`,
+    which loads the one image in an OCI layout under a reference the caller
+    chooses. It ignores the names in the layout and takes every blob from the
+    layout rather than the content store, so an untrusted layout can't
+    replace another image or use another image's layers.
+    `image_store::LoadAsOptions` holds Swift's two defaulted arguments,
+    `platform` and `progress`.
+  - `LocalContentStore::copy` binds `LocalContentStore.copy(digest:to:)`,
+    which copies a blob out of the store while holding the lock that
+    deletions take.
+  - The new `containerization_test_support` module binds Containerization's
+    `ContainerizationTestSupport` library. Its `NBDServer` serves a file as a
+    network block device over a Unix socket or TCP, for use as a block mount
+    or an NBD pod volume in tests.
+  - `LinuxPod::stop` now does nothing for a pod with nothing running. It used
+    to fail for a pod that was never created or was already stopped.
+
+### Breaking changes
+
+- `Vminitd::close` now cancels its connection rather than shutting it down
+  gracefully. A call still in flight used to finish before `close` returned,
+  and now it fails as cancelled. Clones of a `Vminitd` share one connection,
+  so closing one clone cancels calls made through the others too. Await those
+  calls before calling `close`.
+
 ## v0.16.0
 
 - Add `Vminitd::copy`, which binds `Vminitd.copy(direction:...)`. It copies a

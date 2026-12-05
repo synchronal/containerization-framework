@@ -91,6 +91,7 @@ uninhabited!(CzImageStore {
   fn calculate_orphaned_blobs_size(Completion) -> CzTask;
   fn create(image::Description, Completion) -> CzTask;
   fn load(&str, platform::Progress, Completion) -> CzTask;
+  fn load_as(&str, &str, bool, containerization_oci::image::Platform, platform::Progress, Completion) -> CzTask;
 });
 
 uninhabited!(CzImages {
