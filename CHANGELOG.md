@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.17.0
+
 - Update Containerization to 0.59.0. Use the matching init image,
   `ghcr.io/apple/containerization/vminit:0.59.0`, which `versions::INIT_IMAGE`
   now pins.
