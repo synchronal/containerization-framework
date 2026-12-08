@@ -138,31 +138,31 @@ public final class CzResult: @unchecked Sendable {
 
   func int32() -> Int32 { taken() }
 
-  func integer() -> Int64 { taken() }
+  func int64() -> Int64 { taken() }
 
   /// A `UInt64`, or the bytes freed from a delete's unlabeled
   /// `([String], UInt64)`, which Rust reads with `strings` and this. The
   /// labeled result of `cleanUpOrphanedBlobs` is rebuilt unlabeled to be
   /// that exact shape.
-  func number() -> UInt64 {
+  func uint64() -> UInt64 {
     if let deleted = value as? ([String], UInt64) {
       return deleted.1
     }
     return taken()
   }
 
-  func wideHigh() -> UInt64 {
+  func uint128High() -> UInt64 {
     UInt64((taken() as UInt128) >> 64)
   }
 
-  func wideLow() -> UInt64 {
+  func uint128Low() -> UInt64 {
     UInt64(truncatingIfNeeded: taken() as UInt128)
   }
 
   func text() -> String { taken() }
 
   /// A `[String]`, or the digests removed from a delete's unlabeled
-  /// `([String], UInt64)`, as `number` reads it.
+  /// `([String], UInt64)`, as `uint64` reads it.
   func strings() -> RustVec<RustString> {
     if let deleted = value as? ([String], UInt64) {
       return rustStrings(deleted.0)

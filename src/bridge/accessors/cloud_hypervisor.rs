@@ -22,6 +22,7 @@ impl ffi::CzResult {
 
 #[cfg(test)]
 mod tests {
+  use crate::bridge::accessors::raw_values;
   use crate::bridge::ffi;
   use crate::cloud_hypervisor::device;
 
@@ -29,10 +30,7 @@ mod tests {
   fn copies_swifts_image_type_raw_values() {
     assert_eq!(
       ffi::cz_image_type_raw_values(),
-      device::ImageType::ALL
-        .iter()
-        .map(|image_type| image_type.raw_value())
-        .collect::<Vec<_>>()
+      raw_values(device::ImageType::ALL, device::ImageType::raw_value)
     );
   }
 }

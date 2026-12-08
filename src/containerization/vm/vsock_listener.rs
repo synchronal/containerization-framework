@@ -107,8 +107,9 @@ impl Stream for VsockListener {
   }
 }
 
-/// Closes any connection that Swift accepted but the caller never received,
-/// and cancels a `next` call that is still waiting.
+/// Closes the connection that a pending `next` call already received, and
+/// cancels one that is still waiting. Connections that Swift accepted but no
+/// `next` call took stay open, as they do in Swift.
 impl Drop for VsockListener {
   fn drop(&mut self) {
     let next = self

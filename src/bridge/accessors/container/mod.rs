@@ -131,19 +131,19 @@ macro_rules! seccomp_accessors {
     /// `profile` holds the `LinuxSeccomp` of a `Profile`, or `Absent`.
     pub(crate) fn set_seccomp_profile(
       &mut self,
-      mode: $crate::bridge::ffi::SeccompMode,
+      kind: $crate::bridge::ffi::SeccompProfileKind,
       profile: $crate::bridge::ffi::CzResult,
     ) {
-      self.seccomp_profile = $crate::bridge::accessors::container::configuration::seccomp_profile(mode, profile);
+      self.seccomp_profile = $crate::bridge::accessors::container::configuration::seccomp_profile(kind, profile);
     }
 
-    pub(crate) fn seccomp_mode(&self) -> $crate::bridge::ffi::SeccompMode {
-      $crate::bridge::accessors::container::configuration::seccomp_mode(&self.seccomp_profile)
+    pub(crate) fn seccomp_profile_kind(&self) -> $crate::bridge::ffi::SeccompProfileKind {
+      $crate::bridge::accessors::container::configuration::seccomp_profile_kind(&self.seccomp_profile)
     }
 
-    /// Swift calls this only when [`Self::seccomp_mode`] is `Profile`.
+    /// Swift calls this only when [`Self::seccomp_profile_kind`] is `Profile`.
     pub(crate) fn seccomp_profile(&self) -> &$crate::containerization_oci::runtime::LinuxSeccomp {
-      $crate::bridge::accessors::container::configuration::custom_seccomp(&self.seccomp_profile)
+      $crate::bridge::accessors::container::configuration::linux_seccomp(&self.seccomp_profile)
     }
   };
 }

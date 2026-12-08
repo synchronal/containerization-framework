@@ -4,7 +4,7 @@ use crate::containerization::container::linux_container::Configuration as RustLi
 use crate::containerization::container::linux_pod::Configuration as RustPodConfiguration;
 use crate::containerization::container::linux_pod::ContainerConfiguration as RustPodContainerConfiguration;
 use crate::containerization::process::LinuxProcessConfiguration as RustLinuxProcessConfiguration;
-use crate::platform::ConfigureContainer as RustConfigure;
+use crate::platform::ConfigureContainer as RustConfigureContainer;
 use crate::platform::ConfigurePod as RustConfigurePod;
 use crate::platform::ConfigurePodContainer as RustConfigurePodContainer;
 use crate::platform::ConfigureProcess as RustConfigureProcess;
@@ -39,8 +39,8 @@ mod ffi {
 
     // A `(inout LinuxContainer.Configuration) throws -> Void`: Swift calls
     // it once, with the configuration it seeded.
-    type RustConfigure;
-    fn call(self: &RustConfigure, configuration: &mut RustLinuxContainerConfiguration) -> bool;
+    type RustConfigureContainer;
+    fn call(self: &RustConfigureContainer, configuration: &mut RustLinuxContainerConfiguration) -> bool;
 
     // A `(inout LinuxProcessConfiguration) throws -> Void`: Swift calls it
     // once, with the configuration it filled.

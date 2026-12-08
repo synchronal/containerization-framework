@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 import Containerization
+import ContainerizationOS
 import Foundation
 import Synchronization
 
@@ -15,7 +16,7 @@ func duplicate(_ descriptor: Int32) throws -> FileHandle {
   let copy = dup(descriptor)
 
   guard copy >= 0 else {
-    throw BridgeError.malformed("descriptor", String(descriptor))
+    throw POSIXError.fromErrno()
   }
 
   return FileHandle(fileDescriptor: copy, closeOnDealloc: true)
@@ -148,7 +149,7 @@ func configuring<Seed, Value>(
   make: @escaping (Seed) throws -> Value
 ) -> @Sendable (inout Value) throws -> Void {
   // Not `Sendable`, but only the closure below uses them, and each Swift API
-  // that takes it calls it once, while `blocking` waits.
+  // that takes it calls it once.
   nonisolated(unsafe) let seed = seed
   nonisolated(unsafe) let fill = fill
   nonisolated(unsafe) let call = call

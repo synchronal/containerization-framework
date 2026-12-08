@@ -91,7 +91,7 @@ impl ffi::CzResult {
     );
     let optional = self
       .proc_net_snmp_counters_optional_numbers()
-      .list(|number| number.optional(Self::number));
+      .list(|number| number.optional(Self::uint64));
     let [
       received_bytes,
       transmitted_bytes,
@@ -206,37 +206,37 @@ impl ffi::CzResult {
 
   /// The `KeychainQuery.Error` a result holds.
   pub(crate) fn keychain_query_error(&self) -> keychain::keychain_query::Error {
-    type Case = ffi::KeychainQueryErrorKind;
+    type Kind = ffi::KeychainQueryErrorKind;
     let payload = self.keychain_query_error_payload();
 
     match self.keychain_query_error_kind() {
-      Case::UnhandledError => keychain::keychain_query::Error::UnhandledError {
+      Kind::UnhandledError => keychain::keychain_query::Error::UnhandledError {
         status: payload.at(0).int32(),
       },
-      Case::UnexpectedDataFetched => keychain::keychain_query::Error::UnexpectedDataFetched,
-      Case::KeyNotPresent => keychain::keychain_query::Error::KeyNotPresent {
+      Kind::UnexpectedDataFetched => keychain::keychain_query::Error::UnexpectedDataFetched,
+      Kind::KeyNotPresent => keychain::keychain_query::Error::KeyNotPresent {
         key: payload.at(0).text(),
       },
-      Case::InvalidPasswordConversion => keychain::keychain_query::Error::InvalidPasswordConversion,
+      Kind::InvalidPasswordConversion => keychain::keychain_query::Error::InvalidPasswordConversion,
     }
   }
 
   /// The `SocketError` a result holds.
   pub(crate) fn socket_error(&self) -> containerization_os::SocketError {
     type SocketError = containerization_os::SocketError;
-    type Case = ffi::SocketErrorKind;
+    type Kind = ffi::SocketErrorKind;
     let payload = self.socket_error_payload();
 
     match self.socket_error_kind() {
-      Case::Closed => SocketError::Closed,
-      Case::AcceptStreamExists => SocketError::AcceptStreamExists,
-      Case::InvalidOperationOnSocket => SocketError::InvalidOperationOnSocket(payload.at(0).text()),
-      Case::MissingBaseAddress => SocketError::MissingBaseAddress,
-      Case::WithErrno => SocketError::WithErrno {
+      Kind::Closed => SocketError::Closed,
+      Kind::AcceptStreamExists => SocketError::AcceptStreamExists,
+      Kind::InvalidOperationOnSocket => SocketError::InvalidOperationOnSocket(payload.at(0).text()),
+      Kind::MissingBaseAddress => SocketError::MissingBaseAddress,
+      Kind::WithErrno => SocketError::WithErrno {
         message: payload.at(0).text(),
         errno: payload.at(1).int32(),
       },
-      Case::InvalidFileDescriptor => SocketError::InvalidFileDescriptor,
+      Kind::InvalidFileDescriptor => SocketError::InvalidFileDescriptor,
     }
   }
 

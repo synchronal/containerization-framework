@@ -99,35 +99,35 @@ impl containerization_extras::DefaultRoute {
 impl ffi::CzResult {
   /// The `AddressError` a result holds.
   pub(crate) fn address_error(&self) -> address::AddressError {
-    type Case = ffi::AddressErrorKind;
+    type Kind = ffi::AddressErrorKind;
 
     match self.address_error_kind() {
-      Case::UnableToParse => address::AddressError::UnableToParse,
-      Case::InvalidZoneIdentifier => address::AddressError::InvalidZoneIdentifier,
-      Case::InvalidIPv4SuffixInIPv6Address => address::AddressError::InvalidIPv4SuffixInIPv6Address,
-      Case::MultipleEllipsis => address::AddressError::MultipleEllipsis,
-      Case::InvalidHexGroup => address::AddressError::InvalidHexGroup,
-      Case::MalformedAddress => address::AddressError::MalformedAddress,
-      Case::IncompleteAddress => address::AddressError::IncompleteAddress,
+      Kind::UnableToParse => address::AddressError::UnableToParse,
+      Kind::InvalidZoneIdentifier => address::AddressError::InvalidZoneIdentifier,
+      Kind::InvalidIPv4SuffixInIPv6Address => address::AddressError::InvalidIPv4SuffixInIPv6Address,
+      Kind::MultipleEllipsis => address::AddressError::MultipleEllipsis,
+      Kind::InvalidHexGroup => address::AddressError::InvalidHexGroup,
+      Kind::MalformedAddress => address::AddressError::MalformedAddress,
+      Kind::IncompleteAddress => address::AddressError::IncompleteAddress,
     }
   }
 
   /// The `AllocatorError` a result holds.
   pub(crate) fn allocator_error(&self) -> containerization_extras::AllocatorError {
     type AllocatorError = containerization_extras::AllocatorError;
-    type Case = ffi::AllocatorErrorKind;
+    type Kind = ffi::AllocatorErrorKind;
     let payload = self.allocator_error_payload();
     let text = || payload.at(0).text();
 
     match self.allocator_error_kind() {
-      Case::AllocatorDisabled => AllocatorError::AllocatorDisabled,
-      Case::AllocatorFull => AllocatorError::AllocatorFull,
-      Case::AlreadyAllocated => AllocatorError::AlreadyAllocated(text()),
-      Case::InvalidAddress => AllocatorError::InvalidAddress(text()),
-      Case::InvalidArgument => AllocatorError::InvalidArgument(text()),
-      Case::InvalidIndex => AllocatorError::InvalidIndex(payload.at(0).integer() as isize),
-      Case::NotAllocated => AllocatorError::NotAllocated(text()),
-      Case::RangeExceeded => AllocatorError::RangeExceeded,
+      Kind::AllocatorDisabled => AllocatorError::AllocatorDisabled,
+      Kind::AllocatorFull => AllocatorError::AllocatorFull,
+      Kind::AlreadyAllocated => AllocatorError::AlreadyAllocated(text()),
+      Kind::InvalidAddress => AllocatorError::InvalidAddress(text()),
+      Kind::InvalidArgument => AllocatorError::InvalidArgument(text()),
+      Kind::InvalidIndex => AllocatorError::InvalidIndex(payload.at(0).int64() as isize),
+      Kind::NotAllocated => AllocatorError::NotAllocated(text()),
+      Kind::RangeExceeded => AllocatorError::RangeExceeded,
     }
   }
 
@@ -217,6 +217,6 @@ impl ffi::CzResult {
   }
 
   pub(crate) fn uint128(&self) -> u128 {
-    u128::from(self.wide_high()) << 64 | u128::from(self.wide_low())
+    u128::from(self.uint128_high()) << 64 | u128::from(self.uint128_low())
   }
 }

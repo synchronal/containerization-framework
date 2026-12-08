@@ -1,4 +1,4 @@
-//! Getters for the container statistics Swift reports.
+//! Readers for the container statistics Swift reports.
 
 use crate::bridge::accessors;
 use crate::bridge::ffi;
@@ -189,7 +189,7 @@ impl ffi::CzResult {
   fn statistics_optional_fields<const N: usize>(&self) -> [Option<u64>; N] {
     let fields = self
       .statistics_optional_numbers()
-      .list(|number| number.optional(Self::number));
+      .list(|number| number.optional(Self::uint64));
 
     accessors::fixed(fields, "the statistics' optional numbers")
   }

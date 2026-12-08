@@ -128,22 +128,22 @@ final class CzContent: Sendable {
   }
 
   func path() -> String {
-    content?.path.path(percentEncoded: false) ?? ""
+    content!.path.path(percentEncoded: false)
   }
 
   func digest() -> CzResult {
-    CzResult { try content?.digest().digestString ?? "" }
+    CzResult { try content!.digest().digestString }
   }
 
   func size() -> CzResult {
-    CzResult { try content?.size() ?? 0 }
+    CzResult { try content!.size() }
   }
 
   func data() -> CzResult {
-    CzResult { try content?.data() as Data? }
+    CzResult { try content!.data() }
   }
 
   func dataRange(offset: UInt64, length: UInt) -> CzResult {
-    CzResult { try content?.data(offset: offset, length: try int(length, "length")) as Data? }
+    CzResult { try content!.data(offset: offset, length: try int(length, "length")) }
   }
 }

@@ -196,22 +196,23 @@ impl vm::Kernel {
 
 #[cfg(test)]
 mod tests {
+  use crate::bridge::accessors::raw_values;
   use crate::bridge::ffi;
   use crate::containerization::vm;
   use crate::containerization::vm::system_platform;
 
   #[test]
   fn copies_swifts_system_platform_raw_values() {
-    let os = system_platform::OS::ALL_CASES
-      .iter()
-      .map(|os| os.raw_value());
-    let architectures = system_platform::Architecture::ALL_CASES
-      .iter()
-      .map(|architecture| architecture.raw_value());
-
     assert_eq!(
       ffi::cz_system_platform_raw_values(),
-      os.chain(architectures).collect::<Vec<_>>()
+      [
+        raw_values(system_platform::OS::ALL_CASES, system_platform::OS::raw_value),
+        raw_values(
+          system_platform::Architecture::ALL_CASES,
+          system_platform::Architecture::raw_value
+        ),
+      ]
+      .concat()
     );
   }
 

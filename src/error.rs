@@ -17,8 +17,8 @@ use crate::containerization_os::volume_subpath;
 use std::fmt;
 use std::io;
 
-/// An error thrown by Swift or by a Rust closure, a value that could not cross
-/// between Rust and Swift, or a call made off macOS.
+/// An error thrown by Swift, a failure without a Swift error, or a call made
+/// off macOS.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum Error {
@@ -30,8 +30,9 @@ pub enum Error {
     error: SwiftError,
   },
   /// The call failed without a Swift error: a Rust closure returned this
-  /// error, or a value the call passed or returned could not cross between
-  /// Rust and Swift.
+  /// error, a value the call passed or returned could not cross between Rust
+  /// and Swift, a string named none of a Swift enum's cases, or Swift ended
+  /// the call without a result.
   Failed {
     /// What was attempted, such as `pass the path /tmp/x to Swift`.
     action: String,

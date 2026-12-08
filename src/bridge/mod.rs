@@ -79,7 +79,7 @@ use crate::containerization_oci::runtime::Mount as RustOciMount;
 use crate::containerization_oci::runtime::Process as RustProcess;
 use crate::containerization_oci::runtime::Spec as RustSpec;
 use crate::containerization_os::linux::binfmt::Entry as RustBinfmtEntry;
-use crate::platform::ConfigureContainer as RustConfigure;
+use crate::platform::ConfigureContainer as RustConfigureContainer;
 use crate::platform::ConfigurePod as RustConfigurePod;
 use crate::platform::ConfigurePodContainer as RustConfigurePodContainer;
 use crate::platform::ConfigureProcess as RustConfigureProcess;
@@ -108,7 +108,7 @@ pub(crate) mod ffi {
   }
 
   // `SeccompProfile`, less the profile its `profile` case carries.
-  enum SeccompMode {
+  enum SeccompProfileKind {
     Unconfined,
     Default,
     Profile,
@@ -161,7 +161,8 @@ pub(crate) mod ffi {
     Amd64,
   }
 
-  // `ProgressEvent`, less its value: `addItems` is `Items`, and so on.
+  // `ProgressEvent`, less its value. The cases drop the `add` prefix that all
+  // of Swift's share, as Clippy's `enum_variant_names` asks.
   enum ProgressEventKind {
     Items,
     TotalItems,
@@ -583,7 +584,7 @@ pub(crate) mod ffi {
     #[swift_bridge(already_declared)]
     type RustLinuxSeccomp;
     #[swift_bridge(already_declared)]
-    type RustConfigure;
+    type RustConfigureContainer;
     #[swift_bridge(already_declared)]
     type RustConfigureProcess;
     #[swift_bridge(already_declared)]
@@ -707,7 +708,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "setBootLogFileHandle")]
     fn set_boot_log_file_handle(self: &mut RustLinuxContainerConfiguration, descriptor: i32);
     #[swift_bridge(swift_name = "setSeccompProfile")]
-    fn set_seccomp_profile(self: &mut RustLinuxContainerConfiguration, mode: SeccompMode, profile: CzResult);
+    fn set_seccomp_profile(self: &mut RustLinuxContainerConfiguration, kind: SeccompProfileKind, profile: CzResult);
     fn process(self: &RustLinuxContainerConfiguration) -> &RustLinuxProcessConfiguration;
     fn cpus(self: &RustLinuxContainerConfiguration) -> u32;
     #[swift_bridge(swift_name = "memoryInBytes")]
@@ -756,8 +757,8 @@ pub(crate) mod ffi {
     fn boot_log(self: &RustLinuxContainerConfiguration) -> &RustBootLog;
     #[swift_bridge(swift_name = "ociRuntimePath")]
     fn oci_runtime_path(self: &RustLinuxContainerConfiguration) -> Option<&str>;
-    #[swift_bridge(swift_name = "seccompMode")]
-    fn seccomp_mode(self: &RustLinuxContainerConfiguration) -> SeccompMode;
+    #[swift_bridge(swift_name = "seccompProfileKind")]
+    fn seccomp_profile_kind(self: &RustLinuxContainerConfiguration) -> SeccompProfileKind;
     #[swift_bridge(swift_name = "seccompProfile")]
     fn seccomp_profile(self: &RustLinuxContainerConfiguration) -> &RustLinuxSeccomp;
     #[swift_bridge(swift_name = "useInit")]
@@ -859,7 +860,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "setBootLogFileHandle")]
     fn set_boot_log_file_handle(self: &mut RustPodConfiguration, descriptor: i32);
     #[swift_bridge(swift_name = "setSeccompProfile")]
-    fn set_seccomp_profile(self: &mut RustPodConfiguration, mode: SeccompMode, profile: CzResult);
+    fn set_seccomp_profile(self: &mut RustPodConfiguration, kind: SeccompProfileKind, profile: CzResult);
     #[swift_bridge(swift_name = "clearVolumes")]
     fn clear_volumes(self: &mut RustPodConfiguration);
     #[swift_bridge(swift_name = "pushVolume")]
@@ -901,8 +902,8 @@ pub(crate) mod ffi {
     fn volumes_at(self: &RustPodConfiguration, index: usize) -> &RustPodVolume;
     #[swift_bridge(swift_name = "ociRuntimePath")]
     fn oci_runtime_path(self: &RustPodConfiguration) -> Option<&str>;
-    #[swift_bridge(swift_name = "seccompMode")]
-    fn seccomp_mode(self: &RustPodConfiguration) -> SeccompMode;
+    #[swift_bridge(swift_name = "seccompProfileKind")]
+    fn seccomp_profile_kind(self: &RustPodConfiguration) -> SeccompProfileKind;
     #[swift_bridge(swift_name = "seccompProfile")]
     fn seccomp_profile(self: &RustPodConfiguration) -> &RustLinuxSeccomp;
 
@@ -944,8 +945,8 @@ pub(crate) mod ffi {
     fn hosts(self: &RustPodContainerConfiguration) -> &RustHosts;
     #[swift_bridge(swift_name = "hasSeccompProfile")]
     fn has_seccomp_profile(self: &RustPodContainerConfiguration) -> bool;
-    #[swift_bridge(swift_name = "seccompMode")]
-    fn seccomp_mode(self: &RustPodContainerConfiguration) -> SeccompMode;
+    #[swift_bridge(swift_name = "seccompProfileKind")]
+    fn seccomp_profile_kind(self: &RustPodContainerConfiguration) -> SeccompProfileKind;
     #[swift_bridge(swift_name = "seccompProfile")]
     fn seccomp_profile(self: &RustPodContainerConfiguration) -> &RustLinuxSeccomp;
     #[swift_bridge(swift_name = "useInit")]
@@ -993,13 +994,13 @@ pub(crate) mod ffi {
     fn entry_values(self: &CzResult) -> CzResult;
     fn boolean(self: &CzResult) -> bool;
     fn int32(self: &CzResult) -> i32;
-    fn integer(self: &CzResult) -> i64;
-    fn number(self: &CzResult) -> u64;
+    fn int64(self: &CzResult) -> i64;
+    fn uint64(self: &CzResult) -> u64;
     // A `UInt128`, in two halves.
-    #[swift_bridge(swift_name = "wideHigh")]
-    fn wide_high(self: &CzResult) -> u64;
-    #[swift_bridge(swift_name = "wideLow")]
-    fn wide_low(self: &CzResult) -> u64;
+    #[swift_bridge(swift_name = "uint128High")]
+    fn uint128_high(self: &CzResult) -> u64;
+    #[swift_bridge(swift_name = "uint128Low")]
+    fn uint128_low(self: &CzResult) -> u64;
     fn text(self: &CzResult) -> String;
     fn strings(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "hasBytes")]
@@ -3236,7 +3237,7 @@ pub(crate) mod ffi {
       options: RustCreateOptions,
       progress: RustProgressHandler,
       seed: RustLinuxContainerConfiguration,
-      configuration: RustConfigure,
+      configuration: RustConfigureContainer,
       completion: RustCompletion,
     ) -> CzTask;
     fn create(
@@ -3246,7 +3247,7 @@ pub(crate) mod ffi {
       options: RustCreateOptions,
       progress: RustProgressHandler,
       seed: RustLinuxContainerConfiguration,
-      configuration: RustConfigure,
+      configuration: RustConfigureContainer,
       completion: RustCompletion,
     ) -> CzTask;
     #[swift_bridge(swift_name = "createWithRootfs")]
@@ -3257,7 +3258,7 @@ pub(crate) mod ffi {
       rootfs: RustMount,
       options: RustRootfsCreateOptions,
       seed: RustLinuxContainerConfiguration,
-      configuration: RustConfigure,
+      configuration: RustConfigureContainer,
       completion: RustCompletion,
     ) -> CzTask;
     #[swift_bridge(swift_name = "createWithRootfsAndWritableLayerSize")]
@@ -3271,7 +3272,7 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "vmCpus")] vm_cpus: u32,
       #[swift_bridge(label = "vmMemoryInBytes")] vm_memory_in_bytes: u64,
       seed: RustLinuxContainerConfiguration,
-      configuration: RustConfigure,
+      configuration: RustConfigureContainer,
       completion: RustCompletion,
     ) -> CzTask;
     #[swift_bridge(swift_name = "containerManager")]
@@ -3512,8 +3513,9 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "noNetwork")]
     fn cz_no_network() -> CzNetwork;
 
-    // The getters' results hold an address, or `Absent` for `nil`. The
-    // `create` methods' hold a `CzVmnetInterface` or `Absent`.
+    // `subnet` and `prefixV6` hold a CIDR block, and the gateways an address.
+    // `prefixV6` and `ipv6Gateway` hold `Absent` for `nil`. The `create`
+    // methods' results hold a `CzVmnetInterface` or `Absent`.
     type CzVmnetNetwork;
     #[swift_bridge(swift_name = "vmnetNetwork")]
     fn vmnet_network(self: &CzResult) -> CzVmnetNetwork;
@@ -3616,7 +3618,7 @@ pub(crate) mod ffi {
     fn rootfs(self: &CzLinuxContainer) -> CzResult;
     #[swift_bridge(swift_name = "writableLayer")]
     fn writable_layer(self: &CzLinuxContainer) -> CzResult;
-    fn config(self: &CzLinuxContainer, seed: RustLinuxContainerConfiguration, receive: RustConfigure);
+    fn config(self: &CzLinuxContainer, seed: RustLinuxContainerConfiguration, receive: RustConfigureContainer);
     #[swift_bridge(swift_name = "vmCpus")]
     fn vm_cpus(self: &CzLinuxContainer) -> u32;
     #[swift_bridge(swift_name = "vmMemoryInBytes")]

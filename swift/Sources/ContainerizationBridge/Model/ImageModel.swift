@@ -43,7 +43,7 @@ extension Index {
     self.init(
       schemaVersion: index.schemaVersion(),
       mediaType: index.mediaType().toString(),
-      manifests: (0..<index.manifestsLen()).map { Descriptor(index.manifestsAt($0)) },
+      manifests: list(index.manifestsLen()) { Descriptor(index.manifestsAt($0)) },
       annotations: index.hasAnnotations()
         ? dictionary(index.annotationsLen(), index.annotationKeyAt, index.annotationValueAt) : nil,
       subject: index.hasSubject() ? Descriptor(index.subject()) : nil,

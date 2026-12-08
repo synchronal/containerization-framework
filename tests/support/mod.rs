@@ -8,6 +8,7 @@
 
 #![allow(dead_code)]
 
+pub mod archive;
 pub mod container;
 pub mod lock;
 pub mod network;

@@ -48,7 +48,7 @@ impl Description {
 
 /// Names a platform in an error's action without asking Swift for its
 /// description.
-fn named(platform: &containerization_oci::image::Platform) -> String {
+fn platform_name(platform: &containerization_oci::image::Platform) -> String {
   format!("{}/{}", platform.os, platform.architecture)
 }
 
@@ -113,7 +113,11 @@ impl Image {
   ) -> Result<containerization_oci::image::Manifest, Error> {
     platform::awaiting(
       |completion| self.handle.manifest(for_platform.clone(), completion),
-      format!("read the manifest of {} for {}", self.reference(), named(for_platform)),
+      format!(
+        "read the manifest of {} for {}",
+        self.reference(),
+        platform_name(for_platform)
+      ),
     )
     .map(|result| result.manifest())
     .await
@@ -127,7 +131,11 @@ impl Image {
   ) -> Result<containerization_oci::image::Descriptor, Error> {
     platform::awaiting(
       |completion| self.handle.descriptor_for(for_platform.clone(), completion),
-      format!("find the manifest of {} for {}", self.reference(), named(for_platform)),
+      format!(
+        "find the manifest of {} for {}",
+        self.reference(),
+        platform_name(for_platform)
+      ),
     )
     .map(|result| result.descriptor())
     .await
@@ -140,7 +148,11 @@ impl Image {
   ) -> Result<containerization_oci::image::Image, Error> {
     platform::awaiting(
       |completion| self.handle.config(for_platform.clone(), completion),
-      format!("read the config of {} for {}", self.reference(), named(for_platform)),
+      format!(
+        "read the config of {} for {}",
+        self.reference(),
+        platform_name(for_platform)
+      ),
     )
     .map(|result| result.oci_image())
     .await

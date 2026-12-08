@@ -61,7 +61,7 @@ impl Prefix {
   }
 
   fn mask32(&self, result: ffi::CzResult) -> Result<u32, Error> {
-    platform::get(result, format!("read the mask of /{}", self.length)).map(|result| result.number() as u32)
+    platform::get(result, format!("read the mask of /{}", self.length)).map(|result| result.uint64() as u32)
   }
 
   fn mask128(&self, result: ffi::CzResult) -> Result<u128, Error> {

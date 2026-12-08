@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Document that `Terminal::enable_echo`, like Swift's, turns echo off.
+- When `BootLog::FileHandle`'s descriptor can't be duplicated, the error is
+  now a Swift `POSIXError` with its errno, usually `EBADF`, rather than an
+  `Error::Failed` that called the descriptor malformed.
+
 ## v0.17.0
 
 - Update Containerization to 0.59.0. Use the matching init image,
@@ -101,8 +106,8 @@
   implement `futures_core::Stream`, matching Swift's async sequences. Each
   stream keeps at most one Swift `next` call in flight, so dropping a pending
   `StreamExt::next` future doesn't lose an item. `blocking_iter()` returns a
-  blocking `Iterator`. Dropping a `VsockListener` closes any connection that
-  Swift accepted but the caller never received.
+  blocking `Iterator`. Dropping a `VsockListener` closes the connection that a
+  pending `next` call already received.
 
 ### Breaking changes
 
@@ -184,8 +189,8 @@
   closing either closes both. `ContainerManager` still doesn't implement
   `Clone`, because a Swift copy keeps its own record of the network's
   allocations while sharing the allocators.
-- Document every `Default` option of every struct; use and document every
-  defaulted Swift argument.
+- Every struct's `Default` documents each of its values, and every defaulted
+  Swift argument can be passed and is documented.
 - Update Containerization to 0.54.0. Use the matching init image,
   `ghcr.io/apple/containerization/vminit:0.54.0`, which `versions::INIT_IMAGE`
   now pins.
@@ -575,7 +580,7 @@ matches Swift's, such as `image::image_store::PullOptions`.
 - `LocalContentStore::ingest` no longer intermittently crashes after its
   closure returns.
 
-### Breaking
+### Breaking changes
 
 - The types that were at the root of `containerization` and
   `containerization_oci` have moved into the new groups, along with the
@@ -650,7 +655,7 @@ matches Swift's, such as `image::image_store::PullOptions`.
 - New supporting types: `Platform`, `Descriptor`, `image::Description` and
   `JournalConfig`.
 
-### Breaking
+### Breaking changes
 
 The types this crate built on top of Containerization have been removed. Use
 the Containerization types they were built from.
@@ -695,27 +700,29 @@ the Containerization types they were built from.
 ## v0.2.1
 
 - Off macOS, errors name what was attempted (`cannot boot session-one:
-  Containerization.framework is macOS only`) rather than a generic action
+  Containerization.framework is macOS only`) rather than a generic action.
 - Lend FFI accessors instead of returning owned clones.
 
 ## v0.2.0
 
-- Update Containerization to 0.47.0
-- Update configuration to match Containerization's types, names, and
-  defaults in `model`. New: hostname, sysctls, full DNS, `/etc/hosts`, masked
-  and read-only paths, init process, nested virtualization, boot log, OCI
-  runtime, seccomp; block and `tmpfs` mounts; multiple interfaces with IPv6,
-  MAC and MTU; process user as uid/gid/umask/groups
+- Update Containerization to 0.47.0.
+- The configuration in `model` matches Containerization's types, names and
+  defaults. It adds a hostname, sysctls, full DNS settings, `/etc/hosts`
+  entries, masked and read-only paths, an init process, nested
+  virtualization, a boot log, an OCI runtime and seccomp. Mounts can be block
+  devices or `tmpfs`, a container can have several interfaces with IPv6, MAC
+  addresses and MTUs, and a process's user is set as a uid, gid, umask and
+  groups.
 - The caller chooses where the kernel and unpacked init image live, and which
   init image to boot. The pins (`KERNEL_URL`, `KERNEL_IN_ARCHIVE`,
   `KERNEL_VERSION`, `INITFS_REFERENCE`, `INITFS_VERSION`) are public on every
-  platform
-- The model crosses to Swift as swift-bridge opaque types, not JSON
+  platform.
+- The model crosses to Swift as swift-bridge opaque types, not JSON.
 
-### Breaking
+### Breaking changes
 
 Container and process settings now use Containerization's types and defaults,
-so code that boots containers or runs processes need updating.
+so code that boots containers or runs processes needs updating.
 
 #### Changes with no compile errors
 
@@ -800,7 +807,7 @@ add yours with `push`, don't replace the list. A read-only share that was
 `Mount { readonly: true, source, target }` is now
 `Mount::share(source, target, &["ro"])`.
 
-### Running a process
+#### Running a process
 
 `ExecRequest` is gone. `Session::exec` takes the container's name, a process
 id, the same `LinuxProcessConfiguration` used for a container's first process,

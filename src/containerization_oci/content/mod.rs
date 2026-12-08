@@ -69,7 +69,7 @@ impl Content {
 
   /// `Content.size()`.
   pub fn size(&self) -> Result<u64, Error> {
-    platform::get(self.handle.size(), format!("size {}", self.path().display())).map(|result| result.number())
+    platform::get(self.handle.size(), format!("size {}", self.path().display())).map(|result| result.uint64())
   }
 
   /// `Content.data()`.

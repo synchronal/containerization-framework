@@ -65,97 +65,97 @@ impl ffi::CzResult {
 
   /// The `EXT4.Error` a result holds.
   pub(crate) fn ext4_error(&self) -> ext4::Error {
-    type Case = ffi::EXT4ErrorKind;
+    type Kind = ffi::EXT4ErrorKind;
     let payload = self.ext4_error_payload();
-    let number = || payload.at(0).number() as u32;
+    let number = || payload.at(0).uint64() as u32;
 
     match self.ext4_error_kind() {
-      Case::NotFound => ext4::Error::NotFound(payload.at(0).text()),
-      Case::CouldNotReadSuperBlock => ext4::Error::CouldNotReadSuperBlock(
+      Kind::NotFound => ext4::Error::NotFound(payload.at(0).text()),
+      Kind::CouldNotReadSuperBlock => ext4::Error::CouldNotReadSuperBlock(
         payload.at(0).text(),
-        payload.at(1).number(),
-        payload.at(2).integer() as isize,
+        payload.at(1).uint64(),
+        payload.at(2).int64() as isize,
       ),
-      Case::InvalidSuperBlock => ext4::Error::InvalidSuperBlock,
-      Case::DeepExtentsUnimplemented => ext4::Error::DeepExtentsUnimplemented,
-      Case::InvalidExtents => ext4::Error::InvalidExtents,
-      Case::InvalidXattrEntry => ext4::Error::InvalidXattrEntry,
-      Case::CouldNotReadBlock => ext4::Error::CouldNotReadBlock(number()),
-      Case::InvalidPathEncoding => ext4::Error::InvalidPathEncoding(payload.at(0).text()),
-      Case::CouldNotReadInode => ext4::Error::CouldNotReadInode(number()),
-      Case::CouldNotReadGroup => ext4::Error::CouldNotReadGroup(number()),
+      Kind::InvalidSuperBlock => ext4::Error::InvalidSuperBlock,
+      Kind::DeepExtentsUnimplemented => ext4::Error::DeepExtentsUnimplemented,
+      Kind::InvalidExtents => ext4::Error::InvalidExtents,
+      Kind::InvalidXattrEntry => ext4::Error::InvalidXattrEntry,
+      Kind::CouldNotReadBlock => ext4::Error::CouldNotReadBlock(number()),
+      Kind::InvalidPathEncoding => ext4::Error::InvalidPathEncoding(payload.at(0).text()),
+      Kind::CouldNotReadInode => ext4::Error::CouldNotReadInode(number()),
+      Kind::CouldNotReadGroup => ext4::Error::CouldNotReadGroup(number()),
     }
   }
 
   /// The `EXT4.PathIOError` a result holds.
   pub(crate) fn path_io_error(&self) -> ext4::PathIOError {
-    type Case = ffi::PathIOErrorKind;
+    type Kind = ffi::PathIOErrorKind;
     let path = self.path_io_error_path();
 
     match self.path_io_error_kind() {
-      Case::NotFound => ext4::PathIOError::NotFound(path),
-      Case::NotAFile => ext4::PathIOError::NotAFile(path),
-      Case::IsDirectory => ext4::PathIOError::IsDirectory(path),
-      Case::NotADirectory => ext4::PathIOError::NotADirectory(path),
-      Case::SymlinkLoop => ext4::PathIOError::SymlinkLoop(path),
-      Case::InvalidPath => ext4::PathIOError::InvalidPath(path),
+      Kind::NotFound => ext4::PathIOError::NotFound(path),
+      Kind::NotAFile => ext4::PathIOError::NotAFile(path),
+      Kind::IsDirectory => ext4::PathIOError::IsDirectory(path),
+      Kind::NotADirectory => ext4::PathIOError::NotADirectory(path),
+      Kind::SymlinkLoop => ext4::PathIOError::SymlinkLoop(path),
+      Kind::InvalidPath => ext4::PathIOError::InvalidPath(path),
     }
   }
 
   /// The `EXT4.Formatter.Error` a result holds.
   pub(crate) fn formatter_error(&self) -> formatter::Error {
-    type Case = ffi::FormatterErrorKind;
+    type Kind = ffi::FormatterErrorKind;
     let payload = self.formatter_error_payload();
     let path = || PathBuf::from(payload.at(0).text());
-    let size = || payload.at(0).number();
+    let size = || payload.at(0).uint64();
 
     match self.formatter_error_kind() {
-      Case::NotDirectory => formatter::Error::NotDirectory(path()),
-      Case::NotFile => formatter::Error::NotFile(path()),
-      Case::NotFound => formatter::Error::NotFound(path()),
-      Case::AlreadyExists => formatter::Error::AlreadyExists(path()),
-      Case::UnsupportedFiletype => formatter::Error::UnsupportedFiletype,
-      Case::MaximumLinksExceeded => formatter::Error::MaximumLinksExceeded(path()),
-      Case::FileTooBig => formatter::Error::FileTooBig(size()),
-      Case::InvalidLink => formatter::Error::InvalidLink(path()),
-      Case::InvalidName => formatter::Error::InvalidName(payload.at(0).text()),
-      Case::NoSpaceForTrailingDEntry => formatter::Error::NoSpaceForTrailingDEntry,
-      Case::InsufficientSpaceForGroupDescriptorBlocks => formatter::Error::InsufficientSpaceForGroupDescriptorBlocks,
-      Case::CannotCreateHardlinksToDirTarget => formatter::Error::CannotCreateHardlinksToDirTarget(path()),
-      Case::CannotTruncateFile => formatter::Error::CannotTruncateFile(path()),
-      Case::CannotCreateSparseFile => formatter::Error::CannotCreateSparseFile(path()),
-      Case::CannotResizeFS => formatter::Error::CannotResizeFS(size()),
-      Case::InternalInconsistency => formatter::Error::InternalInconsistency(payload.at(0).text()),
-      Case::InvalidBlockSize => formatter::Error::InvalidBlockSize(size() as u32),
-      Case::JournalTooSmall => formatter::Error::JournalTooSmall(size()),
-      Case::JournalTooLarge => formatter::Error::JournalTooLarge(size()),
+      Kind::NotDirectory => formatter::Error::NotDirectory(path()),
+      Kind::NotFile => formatter::Error::NotFile(path()),
+      Kind::NotFound => formatter::Error::NotFound(path()),
+      Kind::AlreadyExists => formatter::Error::AlreadyExists(path()),
+      Kind::UnsupportedFiletype => formatter::Error::UnsupportedFiletype,
+      Kind::MaximumLinksExceeded => formatter::Error::MaximumLinksExceeded(path()),
+      Kind::FileTooBig => formatter::Error::FileTooBig(size()),
+      Kind::InvalidLink => formatter::Error::InvalidLink(path()),
+      Kind::InvalidName => formatter::Error::InvalidName(payload.at(0).text()),
+      Kind::NoSpaceForTrailingDEntry => formatter::Error::NoSpaceForTrailingDEntry,
+      Kind::InsufficientSpaceForGroupDescriptorBlocks => formatter::Error::InsufficientSpaceForGroupDescriptorBlocks,
+      Kind::CannotCreateHardlinksToDirTarget => formatter::Error::CannotCreateHardlinksToDirTarget(path()),
+      Kind::CannotTruncateFile => formatter::Error::CannotTruncateFile(path()),
+      Kind::CannotCreateSparseFile => formatter::Error::CannotCreateSparseFile(path()),
+      Kind::CannotResizeFS => formatter::Error::CannotResizeFS(size()),
+      Kind::InternalInconsistency => formatter::Error::InternalInconsistency(payload.at(0).text()),
+      Kind::InvalidBlockSize => formatter::Error::InvalidBlockSize(size() as u32),
+      Kind::JournalTooSmall => formatter::Error::JournalTooSmall(size()),
+      Kind::JournalTooLarge => formatter::Error::JournalTooLarge(size()),
     }
   }
 
   /// The `EXT4.FileXattrsState.Error` a result holds.
   pub(crate) fn file_xattrs_state_error(&self) -> file_xattrs_state::Error {
-    type Case = ffi::FileXattrsStateErrorKind;
+    type Kind = ffi::FileXattrsStateErrorKind;
     let payload = self.file_xattrs_state_error_payload();
 
     match self.file_xattrs_state_error_kind() {
-      Case::InsufficientSpace => file_xattrs_state::Error::InsufficientSpace(payload.at(0).integer() as isize),
-      Case::MalformedXattrBuffer => file_xattrs_state::Error::MalformedXattrBuffer,
-      Case::ConvertAsciiString => file_xattrs_state::Error::ConvertAsciiString(payload.at(0).text()),
-      Case::NonAsciiXattrName => file_xattrs_state::Error::NonAsciiXattrName,
-      Case::MissingXAttrHeader => file_xattrs_state::Error::MissingXAttrHeader,
-      Case::InvalidXAttr => file_xattrs_state::Error::InvalidXAttr(payload.at(0).text()),
+      Kind::InsufficientSpace => file_xattrs_state::Error::InsufficientSpace(payload.at(0).int64() as isize),
+      Kind::MalformedXattrBuffer => file_xattrs_state::Error::MalformedXattrBuffer,
+      Kind::ConvertAsciiString => file_xattrs_state::Error::ConvertAsciiString(payload.at(0).text()),
+      Kind::NonAsciiXattrName => file_xattrs_state::Error::NonAsciiXattrName,
+      Kind::MissingXAttrHeader => file_xattrs_state::Error::MissingXAttrHeader,
+      Kind::InvalidXAttr => file_xattrs_state::Error::InvalidXAttr(payload.at(0).text()),
     }
   }
 
   /// The `UnpackError` a result holds.
   pub(crate) fn unpack_error(&self) -> containerization_ext4::UnpackError {
-    type Case = ffi::UnpackErrorKind;
+    type Kind = ffi::UnpackErrorKind;
     let payload = self.unpack_error_payload();
 
     match self.unpack_error_kind() {
-      Case::InvalidName => containerization_ext4::UnpackError::InvalidName(payload.at(0).text()),
-      Case::CircularLinks => containerization_ext4::UnpackError::CircularLinks,
-      Case::PathTraversal => containerization_ext4::UnpackError::PathTraversal(payload.at(0).text()),
+      Kind::InvalidName => containerization_ext4::UnpackError::InvalidName(payload.at(0).text()),
+      Kind::CircularLinks => containerization_ext4::UnpackError::CircularLinks,
+      Kind::PathTraversal => containerization_ext4::UnpackError::PathTraversal(payload.at(0).text()),
     }
   }
 }

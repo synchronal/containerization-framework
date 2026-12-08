@@ -175,8 +175,6 @@ fn runs_a_process_as_configured() {
   );
 }
 
-/// What the closure sees comes back over a channel: it runs on Swift's thread,
-/// where a failed assertion couldn't unwind.
 #[test]
 fn hands_the_closure_what_the_manager_seeded() {
   let (send, seen) = std::sync::mpsc::channel();

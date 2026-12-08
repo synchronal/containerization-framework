@@ -126,7 +126,9 @@ impl Terminal {
     platform::get(self.handle.setraw(), "put a terminal in raw mode").map(drop)
   }
 
-  /// `Terminal.enableEcho()`, which shows typed characters on the terminal.
+  /// `Terminal.enableEcho()`. Swift documents it as showing typed characters,
+  /// but it turns off echo, canonical mode and `ICRNL`, so the terminal
+  /// neither echoes nor edits lines.
   pub fn enable_echo(&self) -> Result<(), error::Error> {
     platform::get(self.handle.enable_echo(), "enable a terminal's echo").map(drop)
   }

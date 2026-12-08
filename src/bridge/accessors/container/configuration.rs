@@ -202,30 +202,32 @@ impl linux_container::Configuration {
 
 /// `profile` holds the `LinuxSeccomp` of a `Profile`, or `Absent`.
 pub(super) fn seccomp_profile(
-  mode: ffi::SeccompMode,
+  kind: ffi::SeccompProfileKind,
   profile: ffi::CzResult,
 ) -> linux_container::configuration::SeccompProfile {
-  match mode {
-    ffi::SeccompMode::Unconfined => linux_container::configuration::SeccompProfile::Unconfined,
-    ffi::SeccompMode::Default => linux_container::configuration::SeccompProfile::Default,
-    ffi::SeccompMode::Profile => linux_container::configuration::SeccompProfile::Profile(profile.seccomp()),
+  match kind {
+    ffi::SeccompProfileKind::Unconfined => linux_container::configuration::SeccompProfile::Unconfined,
+    ffi::SeccompProfileKind::Default => linux_container::configuration::SeccompProfile::Default,
+    ffi::SeccompProfileKind::Profile => linux_container::configuration::SeccompProfile::Profile(profile.seccomp()),
   }
 }
 
-pub(super) fn seccomp_mode(profile: &linux_container::configuration::SeccompProfile) -> ffi::SeccompMode {
+pub(super) fn seccomp_profile_kind(
+  profile: &linux_container::configuration::SeccompProfile,
+) -> ffi::SeccompProfileKind {
   match profile {
-    linux_container::configuration::SeccompProfile::Unconfined => ffi::SeccompMode::Unconfined,
-    linux_container::configuration::SeccompProfile::Default => ffi::SeccompMode::Default,
-    linux_container::configuration::SeccompProfile::Profile(_) => ffi::SeccompMode::Profile,
+    linux_container::configuration::SeccompProfile::Unconfined => ffi::SeccompProfileKind::Unconfined,
+    linux_container::configuration::SeccompProfile::Default => ffi::SeccompProfileKind::Default,
+    linux_container::configuration::SeccompProfile::Profile(_) => ffi::SeccompProfileKind::Profile,
   }
 }
 
-/// The `LinuxSeccomp` a custom profile holds, which Swift reads to rebuild
-/// the profile after [`seccomp_mode`] names it.
-pub(super) fn custom_seccomp(profile: &linux_container::configuration::SeccompProfile) -> &runtime::LinuxSeccomp {
+/// The `LinuxSeccomp` that a `Profile` holds, which Swift reads to rebuild
+/// the profile after [`seccomp_profile_kind`] names its case.
+pub(super) fn linux_seccomp(profile: &linux_container::configuration::SeccompProfile) -> &runtime::LinuxSeccomp {
   match profile {
     linux_container::configuration::SeccompProfile::Profile(profile) => profile,
-    _ => unreachable!("Swift asks for the profile only when the mode is `Profile`"),
+    _ => unreachable!("Swift asks for the profile only when the case is `Profile`"),
   }
 }
 
@@ -262,7 +264,10 @@ mod tests {
     assert!(!configuration.has_hosts());
     assert!(!configuration.has_boot_log());
     assert_eq!(configuration.process().stdin(), None);
-    assert!(matches!(configuration.seccomp_mode(), ffi::SeccompMode::Unconfined));
+    assert!(matches!(
+      configuration.seccomp_profile_kind(),
+      ffi::SeccompProfileKind::Unconfined
+    ));
   }
 
   #[test]
@@ -317,7 +322,10 @@ mod tests {
       ..Default::default()
     };
 
-    assert!(matches!(configuration.seccomp_mode(), ffi::SeccompMode::Profile));
+    assert!(matches!(
+      configuration.seccomp_profile_kind(),
+      ffi::SeccompProfileKind::Profile
+    ));
     assert_eq!(configuration.seccomp_profile(), &profile);
 
     let mount = container::Mount::block("ext4", "/images/data.ext4", "/data", &[], &[]);

@@ -24,7 +24,7 @@ impl ffi::CzResult {
       ffi::RegistryClientErrorKind::InvalidStatus => registry_client::Error::InvalidStatus {
         url: payload.at(0).text(),
         status: registry_client::HTTPResponseStatus {
-          code: payload.at(1).number() as usize,
+          code: payload.at(1).uint64() as usize,
           reason_phrase: payload.at(2).text(),
         },
         reason: payload.at(3).optional(|reason| reason.text()),

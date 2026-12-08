@@ -3,7 +3,7 @@
 
 use containerization_framework as cfw;
 
-/// `.1` is the gateway, `.255` the broadcast.
+/// The gateway is `.1`, and the broadcast address is `.255`.
 pub const GATEWAY: &str = "192.168.64.1";
 const PREFIX: u32 = 24;
 const FIRST_HOST: u32 = 2;

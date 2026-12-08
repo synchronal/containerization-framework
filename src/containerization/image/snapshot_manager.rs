@@ -160,7 +160,7 @@ impl SnapshotManager {
     }
 
     platform::awaiting(|completion| self.handle.delete(images, completion), "delete snapshots")
-      .map(|result| (result.strings(), result.number()))
+      .map(|result| (result.strings(), result.uint64()))
       .await
   }
 }

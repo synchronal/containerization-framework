@@ -165,16 +165,34 @@ fn writes_to_a_pty() {
   assert_eq!(&line, b"hello\n");
 }
 
+/// The echo and canonical-mode flags of the terminal on `descriptor`.
+fn echo_and_canonical(descriptor: i32) -> libc::tcflag_t {
+  let mut attributes = std::mem::MaybeUninit::<libc::termios>::uninit();
+  // SAFETY: `tcgetattr` fills the struct when it returns 0.
+  let returned = unsafe { libc::tcgetattr(descriptor, attributes.as_mut_ptr()) };
+  assert_eq!(returned, 0, "{}", std::io::Error::last_os_error());
+
+  unsafe { attributes.assume_init() }.c_lflag & (libc::ECHO | libc::ICANON)
+}
+
 #[test]
 fn changes_and_resets_a_ptys_modes() {
   let (parent, child) = cfw::containerization_os::Terminal::create(None).expect("a pty");
   let terminal = cfw::containerization_os::Terminal::new(child.handle(), true).expect("a terminal on the child");
+  let modes = || echo_and_canonical(child.handle());
 
+  assert_eq!(modes(), libc::ECHO | libc::ICANON, "a new pty echoes and edits lines");
   terminal.setraw().expect("raw mode");
-  terminal.disable_echo().expect("echo off");
-  terminal.enable_echo().expect("echo on");
+  assert_eq!(modes(), 0, "raw mode neither echoes nor edits lines");
   terminal.reset().expect("a reset to the initial state");
+  assert_eq!(modes(), libc::ECHO | libc::ICANON);
+  terminal.disable_echo().expect("echo off");
+  assert_eq!(modes(), libc::ICANON, "only echo is off");
+  terminal.reset().expect("a reset to the initial state");
+  terminal.enable_echo().expect("Swift's enableEcho");
+  assert_eq!(modes(), 0, "Swift's enableEcho turns echo and line editing off");
   terminal.try_reset();
+  assert_eq!(modes(), libc::ECHO | libc::ICANON);
   assert_eq!(terminal.handle(), child.handle());
   assert_eq!(terminal.clone().handle(), child.handle());
 

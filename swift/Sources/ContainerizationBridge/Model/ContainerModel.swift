@@ -159,19 +159,19 @@ extension LinuxContainer.Configuration {
     virtualization = configuration.virtualization()
     bootLog = configuration.hasBootLog() ? try BootLog.from(configuration.bootLog()) : nil
     ociRuntimePath = configuration.ociRuntimePath()?.toString()
-    seccompProfile = lentSeccompProfile(configuration.seccompMode(), configuration.seccompProfile)
+    seccompProfile = lentSeccompProfile(configuration.seccompProfileKind(), configuration.seccompProfile)
     useInit = configuration.useInit()
     unified = dictionary(configuration.unifiedLen(), configuration.unifiedKeyAt, configuration.unifiedValueAt)
   }
 }
 
-/// A seccomp profile Rust lends as its mode, and the custom profile when the
-/// mode is `Profile`.
+/// A seccomp profile Rust lends as its case, and the `LinuxSeccomp` when the
+/// case is `Profile`.
 func lentSeccompProfile(
-  _ mode: SeccompMode,
+  _ kind: SeccompProfileKind,
   _ profile: () -> RustLinuxSeccompRef
 ) -> LinuxContainer.Configuration.SeccompProfile {
-  switch mode {
+  switch kind {
   case .Unconfined: .unconfined
   case .Default: .default
   case .Profile: .profile(LinuxSeccomp(profile()))
@@ -219,7 +219,7 @@ extension LinuxPod.Configuration {
     hosts = configuration.hasHosts() ? Hosts(configuration.hosts()) : nil
     volumes = try list(configuration.volumesLen()) { try LinuxPod.PodVolume(configuration.volumesAt($0)) }
     ociRuntimePath = configuration.ociRuntimePath()?.toString()
-    seccompProfile = lentSeccompProfile(configuration.seccompMode(), configuration.seccompProfile)
+    seccompProfile = lentSeccompProfile(configuration.seccompProfileKind(), configuration.seccompProfile)
   }
 }
 
@@ -240,7 +240,7 @@ extension LinuxPod.ContainerConfiguration {
     hosts = configuration.hasHosts() ? Hosts(configuration.hosts()) : nil
     seccompProfile =
       configuration.hasSeccompProfile()
-      ? lentSeccompProfile(configuration.seccompMode(), configuration.seccompProfile) : nil
+      ? lentSeccompProfile(configuration.seccompProfileKind(), configuration.seccompProfile) : nil
     useInit = configuration.useInit()
     unified = dictionary(configuration.unifiedLen(), configuration.unifiedKeyAt, configuration.unifiedValueAt)
   }
@@ -291,7 +291,7 @@ protocol FilledSandbox {
   func clearBootLog()
   func setBootLogFile<S: IntoRustString>(_ path: S, _ append: Bool)
   func setBootLogFileHandle(_ descriptor: Int32)
-  func setSeccompProfile(_ mode: SeccompMode, _ profile: CzResult)
+  func setSeccompProfile(_ kind: SeccompProfileKind, _ profile: CzResult)
 }
 
 extension RustLinuxContainerConfigurationRefMut: FilledSandbox {}

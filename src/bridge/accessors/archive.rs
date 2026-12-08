@@ -9,37 +9,37 @@ impl ffi::CzResult {
   /// The `ArchiveError` a result holds.
   pub(crate) fn archive_error(&self) -> containerization_archive::ArchiveError {
     type ArchiveError = containerization_archive::ArchiveError;
-    type Case = ffi::ArchiveErrorKind;
+    type Kind = ffi::ArchiveErrorKind;
     let payload = self.archive_error_payload();
     let code = || payload.at(0).int32();
     let text = |index| payload.at(index).text();
 
     match self.archive_error_kind() {
-      Case::UnableToCreateArchive => ArchiveError::UnableToCreateArchive,
-      Case::NoUnderlyingArchive => ArchiveError::NoUnderlyingArchive,
-      Case::NoArchiveInCallback => ArchiveError::NoArchiveInCallback,
-      Case::NoDelegateConfigured => ArchiveError::NoDelegateConfigured,
-      Case::DelegateFreedBeforeCallback => ArchiveError::DelegateFreedBeforeCallback,
-      Case::UnableToSetFormat => {
+      Kind::UnableToCreateArchive => ArchiveError::UnableToCreateArchive,
+      Kind::NoUnderlyingArchive => ArchiveError::NoUnderlyingArchive,
+      Kind::NoArchiveInCallback => ArchiveError::NoArchiveInCallback,
+      Kind::NoDelegateConfigured => ArchiveError::NoDelegateConfigured,
+      Kind::DelegateFreedBeforeCallback => ArchiveError::DelegateFreedBeforeCallback,
+      Kind::UnableToSetFormat => {
         ArchiveError::UnableToSetFormat(code(), containerization_archive::Format::from_swift(&text(1)))
       }
-      Case::UnableToAddFilter => {
+      Kind::UnableToAddFilter => {
         ArchiveError::UnableToAddFilter(code(), containerization_archive::Filter::from_swift(&text(1)))
       }
-      Case::UnableToWriteEntryHeader => ArchiveError::UnableToWriteEntryHeader(code()),
-      Case::UnableToWriteData => ArchiveError::UnableToWriteData(payload.at(0).integer()),
-      Case::UnableToCloseArchive => ArchiveError::UnableToCloseArchive(code()),
-      Case::UnableToOpenArchive => ArchiveError::UnableToOpenArchive(code()),
-      Case::UnableToSetOption => ArchiveError::UnableToSetOption(code()),
-      Case::FailedToSetLocale => ArchiveError::FailedToSetLocale {
+      Kind::UnableToWriteEntryHeader => ArchiveError::UnableToWriteEntryHeader(code()),
+      Kind::UnableToWriteData => ArchiveError::UnableToWriteData(payload.at(0).int64()),
+      Kind::UnableToCloseArchive => ArchiveError::UnableToCloseArchive(code()),
+      Kind::UnableToOpenArchive => ArchiveError::UnableToOpenArchive(code()),
+      Kind::UnableToSetOption => ArchiveError::UnableToSetOption(code()),
+      Kind::FailedToSetLocale => ArchiveError::FailedToSetLocale {
         locales: payload.at(0).strings(),
       },
-      Case::FailedToGetProperty => ArchiveError::FailedToGetProperty(text(0), text(1)),
-      Case::FailedToDetectFilter => ArchiveError::FailedToDetectFilter,
-      Case::FailedToDetectFormat => ArchiveError::FailedToDetectFormat,
-      Case::FailedToExtractArchive => ArchiveError::FailedToExtractArchive(text(0)),
-      Case::FailedToCreateArchive => ArchiveError::FailedToCreateArchive(text(0)),
-      Case::InvalidBaseAddressArchiveWrite => ArchiveError::InvalidBaseAddressArchiveWrite,
+      Kind::FailedToGetProperty => ArchiveError::FailedToGetProperty(text(0), text(1)),
+      Kind::FailedToDetectFilter => ArchiveError::FailedToDetectFilter,
+      Kind::FailedToDetectFormat => ArchiveError::FailedToDetectFormat,
+      Kind::FailedToExtractArchive => ArchiveError::FailedToExtractArchive(text(0)),
+      Kind::FailedToCreateArchive => ArchiveError::FailedToCreateArchive(text(0)),
+      Kind::InvalidBaseAddressArchiveWrite => ArchiveError::InvalidBaseAddressArchiveWrite,
     }
   }
 

@@ -1,8 +1,8 @@
 //! The releases this crate is built to run with.
 //!
-//! Containerization doesn't download a kernel or an init image itself, and
-//! its Swift API names neither. A caller downloads both, and these constants
-//! say which releases to download.
+//! Containerization's Swift API names neither a kernel nor an init image. It
+//! pulls an init image from the reference a caller gives it, but never
+//! fetches a kernel. These constants say which releases to use.
 
 /// The init image Apple publishes for the Containerization release this
 /// crate builds against, which `swift/Package.swift` pins.
@@ -16,8 +16,6 @@ pub const INIT_IMAGE: &str = concat!(
 
 /// The archive of Kata Containers' static build for arm64, whose kernel
 /// Containerization's Makefile uses.
-///
-/// No one publishes a kernel as an image, so Containerization borrows Kata's.
 pub const KERNEL_ARCHIVE_URL: &str =
   "https://github.com/kata-containers/kata-containers/releases/download/3.17.0/kata-static-3.17.0-arm64.tar.xz";
 

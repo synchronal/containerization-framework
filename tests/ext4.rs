@@ -237,29 +237,15 @@ fn format(at: &Path) {
   formatter.close().expect("the filesystem should close");
 }
 
-/// A gzipped tar of a directory holding two files, one in a subdirectory, and
-/// a symlink to the first.
+/// A [`support::archive::tree`], archived as a gzipped tar.
 fn archive(directory: &Path) -> std::path::PathBuf {
-  let root = directory.join("root");
-  let archive = directory.join("root.tar.gz");
-  std::fs::create_dir_all(root.join("sub")).expect("the archived directory");
-  std::fs::write(root.join("a.txt"), b"alpha").expect("a file");
-  std::fs::write(root.join("sub").join("b.txt"), b"bravo").expect("a file in the subdirectory");
-  std::os::unix::fs::symlink("a.txt", root.join("link")).expect("a symlink");
-
-  let mut writer = cfw::containerization_archive::ArchiveWriter::with_file(
+  support::archive::archive_tree(
+    directory,
+    "root.tar.gz",
     cfw::containerization_archive::Format::PaxRestricted,
     cfw::containerization_archive::Filter::Gzip,
     Default::default(),
-    &archive,
   )
-  .expect("a writer");
-  writer
-    .archive_directory(&root)
-    .expect("the directory should archive");
-  writer.finish_encoding().expect("the archive should finish");
-
-  archive
 }
 
 /// What `archive` holds, read back from a filesystem it was unpacked into.

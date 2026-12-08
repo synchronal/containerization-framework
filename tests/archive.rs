@@ -2,43 +2,13 @@
 
 //! `ArchiveWriter`, `ArchiveReader` and `WriteEntry`.
 
+mod support;
+
 use containerization_framework as cfw;
 use std::collections::BTreeMap;
 use std::io::Read;
-use std::path::Path;
 use std::time::Duration;
 use std::time::SystemTime;
-
-/// A directory at `root` holding two files, one in a subdirectory, and a
-/// symlink to the first.
-fn tree(root: &Path) {
-  std::fs::create_dir_all(root.join("sub")).expect("the archived directory");
-  std::fs::write(root.join("a.txt"), b"alpha").expect("a file");
-  std::fs::write(root.join("sub").join("b.txt"), b"bravo").expect("a file in the subdirectory");
-  std::os::unix::fs::symlink("a.txt", root.join("link")).expect("a symlink");
-}
-
-/// A [`tree`] in `directory`, archived into the file `name` beside it.
-fn archive_tree(
-  directory: &Path,
-  name: &str,
-  format: cfw::containerization_archive::Format,
-  filter: cfw::containerization_archive::Filter,
-  options: cfw::containerization_archive::archive_writer::ArchiveWriterOptions,
-) -> std::path::PathBuf {
-  let root = directory.join("root");
-  let archive = directory.join(name);
-  tree(&root);
-
-  let mut writer =
-    cfw::containerization_archive::ArchiveWriter::with_file(format, filter, options, &archive).expect("a writer");
-  writer
-    .archive_directory(&root)
-    .expect("the directory should archive");
-  writer.finish_encoding().expect("the archive should finish");
-
-  archive
-}
 
 /// Each regular file's path and data, read with the reader's iterator.
 fn files(reader: &cfw::containerization_archive::ArchiveReader) -> BTreeMap<String, Vec<u8>> {
@@ -63,7 +33,7 @@ fn entry(
 #[test]
 fn archives_a_directory_and_reads_it_back() {
   let directory = tempfile::tempdir().expect("a temporary directory");
-  let archive = archive_tree(
+  let archive = support::archive::archive_tree(
     directory.path(),
     "root.tar.gz",
     cfw::containerization_archive::Format::Pax,
@@ -112,7 +82,7 @@ fn archives_paths_under_a_base() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let root = directory.path().join("root");
   let archive = directory.path().join("some.tar");
-  tree(&root);
+  support::archive::tree(&root);
 
   let mut writer = cfw::containerization_archive::ArchiveWriter::with_file(
     cfw::containerization_archive::Format::Pax,
@@ -270,7 +240,7 @@ fn reads_and_writes_an_entrys_properties() {
 #[test]
 fn streams_each_entrys_data() {
   let directory = tempfile::tempdir().expect("a temporary directory");
-  let archive = archive_tree(
+  let archive = support::archive::archive_tree(
     directory.path(),
     "root.tar",
     cfw::containerization_archive::Format::Pax,
@@ -359,7 +329,7 @@ fn reads_from_a_file_handle_it_owns() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let root = directory.path().join("root");
   let archive = directory.path().join("root.tar");
-  tree(&root);
+  support::archive::tree(&root);
   let file = std::fs::File::create(&archive).expect("the archive's file");
   let mut writer =
     cfw::containerization_archive::ArchiveWriter::new(&cfw::containerization_archive::ArchiveWriterConfiguration::new(
@@ -389,7 +359,7 @@ fn reads_from_a_file_handle_it_owns() {
 #[test]
 fn reads_a_bundled_zip() {
   let directory = tempfile::tempdir().expect("a temporary directory");
-  let archive = archive_tree(
+  let archive = support::archive::archive_tree(
     directory.path(),
     "root.zip",
     cfw::containerization_archive::Format::Zip,

@@ -146,7 +146,7 @@ func containerManager(vmm: CzVirtualMachineManager, network: CzNetwork, snapshot
 /// The manager's configuration closure, as `configuring` makes it.
 private func configuredContainer(
   _ seed: RustLinuxContainerConfiguration,
-  by configuration: RustConfigure
+  by configuration: RustConfigureContainer
 ) -> @Sendable (inout LinuxContainer.Configuration) throws -> Void {
   configuring(
     seed,
@@ -171,7 +171,7 @@ private struct Creation: Sendable {
     _ options: RustCreateOptions,
     _ progress: RustProgressHandler,
     _ seed: RustLinuxContainerConfiguration,
-    _ configuration: RustConfigure
+    _ configuration: RustConfigureContainer
   ) {
     rootfsSizeInBytes = options.rootfsSizeInBytes()
     writableLayerSizeInBytes = options.writableLayerSizeInBytes()
@@ -210,7 +210,7 @@ final class CzContainerManager: @unchecked Sendable {
     options: RustCreateOptions,
     progress: RustProgressHandler,
     seed: RustLinuxContainerConfiguration,
-    configuration: RustConfigure,
+    configuration: RustConfigureContainer,
     completion: RustCompletion
   ) -> CzTask {
     let id = id.toString()
@@ -245,7 +245,7 @@ final class CzContainerManager: @unchecked Sendable {
     options: RustCreateOptions,
     progress: RustProgressHandler,
     seed: RustLinuxContainerConfiguration,
-    configuration: RustConfigure,
+    configuration: RustConfigureContainer,
     completion: RustCompletion
   ) -> CzTask {
     let id = id.toString()
@@ -277,7 +277,7 @@ final class CzContainerManager: @unchecked Sendable {
     rootfs: RustMount,
     options: RustRootfsCreateOptions,
     seed: RustLinuxContainerConfiguration,
-    configuration: RustConfigure,
+    configuration: RustConfigureContainer,
     completion: RustCompletion
   ) -> CzTask {
     let id = id.toString()
@@ -314,7 +314,7 @@ final class CzContainerManager: @unchecked Sendable {
     vmCpus: UInt32,
     vmMemoryInBytes: UInt64,
     seed: RustLinuxContainerConfiguration,
-    configuration: RustConfigure,
+    configuration: RustConfigureContainer,
     completion: RustCompletion
   ) -> CzTask {
     let id = id.toString()

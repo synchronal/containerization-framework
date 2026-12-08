@@ -336,7 +336,7 @@ final class CzArchiveWriter: @unchecked Sendable {
 
     return CzResult {
       if let data {
-        try data.withUnsafeBytes { try writer.writeEntry(entry: entry.entry, data: $0) }
+        try writer.writeEntry(entry: entry.entry, data: data)
       } else {
         try writer.writeEntry(entry: entry.entry, data: nil)
       }

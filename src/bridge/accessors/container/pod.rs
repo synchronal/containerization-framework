@@ -179,17 +179,13 @@ impl linux_pod::ContainerConfiguration {
   }
 
   /// Swift calls this only when [`Self::has_seccomp_profile`] is true.
-  pub(crate) fn seccomp_mode(&self) -> ffi::SeccompMode {
-    configuration::seccomp_mode(self.own_seccomp_profile())
+  pub(crate) fn seccomp_profile_kind(&self) -> ffi::SeccompProfileKind {
+    configuration::seccomp_profile_kind(present(&self.seccomp_profile))
   }
 
-  /// Swift calls this only when [`Self::seccomp_mode`] is `Profile`.
+  /// Swift calls this only when [`Self::seccomp_profile_kind`] is `Profile`.
   pub(crate) fn seccomp_profile(&self) -> &runtime::LinuxSeccomp {
-    configuration::custom_seccomp(self.own_seccomp_profile())
-  }
-
-  fn own_seccomp_profile(&self) -> &containerization::container::linux_container::configuration::SeccompProfile {
-    present(&self.seccomp_profile)
+    configuration::linux_seccomp(present(&self.seccomp_profile))
   }
 
   getters! {

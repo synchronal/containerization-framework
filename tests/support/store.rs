@@ -14,8 +14,9 @@ use std::path::PathBuf;
 /// containers into it.
 const STORE_IN_HOME: &str = ".cache/containerization-framework-tests";
 
-/// Registry-qualified: nothing expands a short reference. Alpine, because
-/// every container unpacks it, and what these tests run needs only busybox.
+/// The reference is registry-qualified because nothing expands a short one.
+/// The image is Alpine because every container unpacks it, and these tests
+/// need only busybox.
 pub const IMAGE: &str = "docker.io/library/alpine:3";
 
 /// The init image matching the Containerization release in
@@ -37,14 +38,10 @@ pub fn image_store() -> cfw::containerization::image::ImageStore {
   cfw::containerization::image::ImageStore::new(&root()).expect("the image store should open")
 }
 
-/// Where `ImageStore(path:)` keeps its `LocalContentStore`.
-pub fn content_store_path() -> PathBuf {
-  root().join("content")
-}
-
 /// The suite's content store, which [`image_store`] keeps its blobs in.
+/// `ImageStore(path:)` keeps it in the store's `content` directory.
 pub fn content_store() -> cfw::containerization_oci::content::LocalContentStore {
-  cfw::containerization_oci::content::LocalContentStore::new(&content_store_path())
+  cfw::containerization_oci::content::LocalContentStore::new(&root().join("content"))
     .expect("the suite's content store should open")
 }
 

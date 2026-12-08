@@ -90,8 +90,8 @@ pub mod configuration {
   }
 }
 
-/// The defaulted arguments of `LinuxContainer`'s initializers, after the VM
-/// manager. [`Default`] uses Swift's defaults: no writable layer, and
+/// The defaulted arguments `writableLayer` and `vm` of `LinuxContainer`'s
+/// initializers. [`Default`] uses Swift's defaults: no writable layer, and
 /// `VMResources.default`. Swift's `logger` is swift-log's, and is left at
 /// `nil`.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

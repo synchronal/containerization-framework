@@ -1,6 +1,7 @@
-//! Getters and setters for the values images, content and unpacking take: the
-//! OCI `Platform`, `Descriptor`, `Index` and `ImageConfig`,
-//! `Image.Description` and `EXT4Unpacker`.
+//! Getters for the values images, content and unpacking take: the OCI
+//! `Platform`, `Descriptor`, `Index` and `ImageConfig`, `Image.Description`
+//! and `EXT4Unpacker`. It also holds the `CzResult` readers for the image
+//! values Swift returns.
 
 use crate::bridge::ffi;
 use crate::containerization;

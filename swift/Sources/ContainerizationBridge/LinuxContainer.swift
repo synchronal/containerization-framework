@@ -25,7 +25,7 @@ final class CzLinuxContainer: Sendable {
     CzResult.holding(container.writableLayer)
   }
 
-  func config(seed: RustLinuxContainerConfiguration, receive: RustConfigure) {
+  func config(seed: RustLinuxContainerConfiguration, receive: RustConfigureContainer) {
     fill(seed, from: container.config)
     // `receive` is from Rust's `platform::filled`, which only keeps the value
     // and so never fails.

@@ -4,10 +4,11 @@ Rust bindings for Apple's [Containerization] framework, which runs each
 Linux container in its own lightweight VM.
 
 The Rust API mirrors Containerization's Swift API as closely as it can.
-Modules and types are named after Swift methods and data structures (in
-snake case to match Rust norms). Nested Swift type, such as
-`LinuxContainer.Configuration`, are in modules named after their parents,
-for example `containerization::container::linux_container::Configuration`.
+Modules, types and methods are named after their Swift counterparts, with
+modules and methods in snake case to match Rust norms. Nested Swift types,
+such as `LinuxContainer.Configuration`, are in modules named after their
+parents, for example
+`containerization::container::linux_container::Configuration`.
 
 ```rust,no_run
 use containerization_framework as cfw;
@@ -134,7 +135,7 @@ both traits makes `.next()` ambiguous when `StreamExt` is in scope.
   with this crate.
 
 This crate compiles on other platforms, but every call that would reach Swift
-insted returns `Error::Unavailable`. Values built purely in Rust, such as
+instead returns `Error::Unavailable`. Values built purely in Rust, such as
 `IPv4Address::new` or `Descriptor::new`, work as usual across platforms.
 
 ## Codesigning

@@ -67,7 +67,7 @@ impl LocalContentStore {
       |completion| self.handle.delete_digests(digests, completion),
       "delete content",
     )
-    .map(|result| (result.strings(), result.number()))
+    .map(|result| (result.strings(), result.uint64()))
     .await
   }
 
@@ -80,7 +80,7 @@ impl LocalContentStore {
       |completion| self.handle.delete_keeping(keeping, completion),
       "delete content",
     )
-    .map(|result| (result.strings(), result.number()))
+    .map(|result| (result.strings(), result.uint64()))
     .await
   }
 
@@ -145,7 +145,7 @@ impl LocalContentStore {
       |completion| self.handle.total_allocated_size(completion),
       "size the content store",
     )
-    .map(|result| result.number())
+    .map(|result| result.uint64())
     .await
   }
 }

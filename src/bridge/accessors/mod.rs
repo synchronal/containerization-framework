@@ -11,8 +11,8 @@
 //! `SwiftError`, through the reader for its type in its module's file.
 //!
 //! Each getter lends what the value holds, so Swift's copy is the only one.
-//! Swift calls each by the `swift_name` it has in `bridge::ffi`, which is the
-//! Rust name in camel case.
+//! Swift calls each by the `swift_name` it has in its bridge module's `ffi`,
+//! which is the Rust name in camel case.
 //!
 //! A shape swift-bridge can't return becomes a set of getters. An optional
 //! nested value is read through `has_x` and `x`, and a list through `x_len`

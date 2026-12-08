@@ -465,7 +465,7 @@ impl ImageStore {
       |completion| self.handle.clean_up_orphaned_blobs(completion),
       "clean up orphaned blobs",
     )
-    .map(|result| (result.strings(), result.number()))
+    .map(|result| (result.strings(), result.uint64()))
     .await
   }
 
@@ -475,7 +475,7 @@ impl ImageStore {
       |completion| self.handle.calculate_orphaned_blobs_size(completion),
       "size orphaned blobs",
     )
-    .map(|result| result.number())
+    .map(|result| result.uint64())
     .await
   }
 }
