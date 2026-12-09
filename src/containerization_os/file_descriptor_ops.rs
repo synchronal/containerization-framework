@@ -166,12 +166,7 @@ pub fn open_directory(fd: BorrowedFd<'_>, name: &OsStr) -> Result<OwnedFd, error
 /// default of 0o755.
 pub fn make_directory(fd: BorrowedFd<'_>, name: &OsStr, permissions: Option<u16>) -> Result<(), error::Error> {
   platform::get(
-    ffi::cz_file_descriptor_ops_make_directory(
-      fd.as_raw_fd(),
-      component(name)?,
-      permissions.is_some(),
-      permissions.unwrap_or_default(),
-    ),
+    ffi::cz_file_descriptor_ops_make_directory(fd.as_raw_fd(), component(name)?, permissions),
     format!("make the directory {}", name.display()),
   )
   .map(drop)
@@ -245,12 +240,7 @@ pub fn open_file_relative_path(
 /// default of 0o644.
 pub fn create_file(fd: BorrowedFd<'_>, name: &OsStr, permissions: Option<u16>) -> Result<OwnedFd, error::Error> {
   platform::owned_fd(
-    ffi::cz_file_descriptor_ops_create_file(
-      fd.as_raw_fd(),
-      component(name)?,
-      permissions.is_some(),
-      permissions.unwrap_or_default(),
-    ),
+    ffi::cz_file_descriptor_ops_create_file(fd.as_raw_fd(), component(name)?, permissions),
     format!("create the file {}", name.display()),
   )
 }
@@ -326,8 +316,7 @@ pub fn mkdir(
       ffi::cz_file_descriptor_ops_mkdir(
         fd.as_raw_fd(),
         path,
-        options.permissions.is_some(),
-        options.permissions.unwrap_or_default(),
+        options.permissions,
         options.make_intermediates,
         completion,
       )

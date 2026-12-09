@@ -3,7 +3,7 @@
 //
 // Rust passes each descriptor as its number and keeps it, so Swift wraps it
 // without closing it. A descriptor Swift opens crosses back as an `Int32`,
-// which Rust owns. A `FilePermissions?` crosses as a flag and its raw value.
+// which Rust owns. A `FilePermissions?` crosses as its raw value.
 //===----------------------------------------------------------------------===//
 
 import ContainerizationOS
@@ -17,12 +17,12 @@ func fileDescriptorOpsOpenDirectory(fd: Int32, name: RustStr) -> CzResult {
   CzResult { try FileDescriptorOps.openDirectory(FileDescriptor(rawValue: fd), try component(name)).rawValue }
 }
 
-func fileDescriptorOpsMakeDirectory(fd: Int32, name: RustStr, hasPermissions: Bool, permissions: UInt16) -> CzResult {
+func fileDescriptorOpsMakeDirectory(fd: Int32, name: RustStr, permissions: UInt16?) -> CzResult {
   CzResult {
     try FileDescriptorOps.makeDirectory(
       FileDescriptor(rawValue: fd),
       try component(name),
-      permissions: lentPermissions(hasPermissions, permissions)
+      permissions: permissions.map(FilePermissions.init(rawValue:))
     )
   }
 }
@@ -73,12 +73,12 @@ func fileDescriptorOpsOpenFileRelativePath(fd: Int32, relativePath: RustStr, sym
   }
 }
 
-func fileDescriptorOpsCreateFile(fd: Int32, name: RustStr, hasPermissions: Bool, permissions: UInt16) -> CzResult {
+func fileDescriptorOpsCreateFile(fd: Int32, name: RustStr, permissions: UInt16?) -> CzResult {
   CzResult {
     try FileDescriptorOps.createFile(
       FileDescriptor(rawValue: fd),
       try component(name),
-      permissions: lentPermissions(hasPermissions, permissions)
+      permissions: permissions.map(FilePermissions.init(rawValue:))
     ).rawValue
   }
 }
@@ -118,8 +118,7 @@ func fileDescriptorOpsGetCanonicalPath(fd: Int32) -> CzResult {
 func fileDescriptorOpsMkdir(
   fd: Int32,
   relativePath: RustStr,
-  hasPermissions: Bool,
-  permissions: UInt16,
+  permissions: UInt16?,
   makeIntermediates: Bool,
   completion: RustWithDescriptor
 ) -> CzResult {
@@ -129,7 +128,7 @@ func fileDescriptorOpsMkdir(
     try FileDescriptorOps.mkdir(
       FileDescriptor(rawValue: fd),
       relativePath,
-      permissions: lentPermissions(hasPermissions, permissions),
+      permissions: permissions.map(FilePermissions.init(rawValue:)),
       makeIntermediates: makeIntermediates
     ) { directory in
       if completion.call(directory.rawValue) {
@@ -151,11 +150,6 @@ private func component(_ name: RustStr) throws -> FilePath.Component {
     throw BridgeError.malformed("path component", name)
   }
   return component
-}
-
-/// The `FilePermissions?` Rust passed as a flag and a raw value.
-private func lentPermissions(_ hasPermissions: Bool, _ permissions: UInt16) -> FilePermissions? {
-  hasPermissions ? FilePermissions(rawValue: permissions) : nil
 }
 
 extension FileDescriptorOps.EntryType {

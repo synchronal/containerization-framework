@@ -2448,19 +2448,14 @@ pub(crate) mod ffi {
     //
     // `FileDescriptorOps`. Each takes the caller's descriptor as its number,
     // and Swift doesn't close it. A descriptor Swift opens crosses back as an
-    // `Int32` the caller owns. A `FilePermissions?` crosses as a flag and a
-    // value. An `EntryType?` or `FileStatus?` result is held, or `Absent`.
+    // `Int32` the caller owns. A `FilePermissions?` crosses as its raw value.
+    // An `EntryType?` or `FileStatus?` result is held, or `Absent`.
     #[swift_bridge(swift_name = "fileDescriptorOpsEntryType")]
     fn cz_file_descriptor_ops_entry_type(fd: i32, name: &str) -> CzResult;
     #[swift_bridge(swift_name = "fileDescriptorOpsOpenDirectory")]
     fn cz_file_descriptor_ops_open_directory(fd: i32, name: &str) -> CzResult;
     #[swift_bridge(swift_name = "fileDescriptorOpsMakeDirectory")]
-    fn cz_file_descriptor_ops_make_directory(
-      fd: i32,
-      name: &str,
-      #[swift_bridge(label = "hasPermissions")] has_permissions: bool,
-      permissions: u16,
-    ) -> CzResult;
+    fn cz_file_descriptor_ops_make_directory(fd: i32, name: &str, permissions: Option<u16>) -> CzResult;
     #[swift_bridge(swift_name = "fileDescriptorOpsUnlink")]
     fn cz_file_descriptor_ops_unlink(fd: i32, name: &str) -> CzResult;
     #[swift_bridge(swift_name = "fileDescriptorOpsStatusOf")]
@@ -2482,12 +2477,7 @@ pub(crate) mod ffi {
       symlinks: FileDescriptorOpsSymlinkPolicy,
     ) -> CzResult;
     #[swift_bridge(swift_name = "fileDescriptorOpsCreateFile")]
-    fn cz_file_descriptor_ops_create_file(
-      fd: i32,
-      name: &str,
-      #[swift_bridge(label = "hasPermissions")] has_permissions: bool,
-      permissions: u16,
-    ) -> CzResult;
+    fn cz_file_descriptor_ops_create_file(fd: i32, name: &str, permissions: Option<u16>) -> CzResult;
     #[swift_bridge(swift_name = "fileDescriptorOpsMakeSymlink")]
     fn cz_file_descriptor_ops_make_symlink(fd: i32, name: &str, target: &str) -> CzResult;
     #[swift_bridge(swift_name = "fileDescriptorOpsReadSymlink")]
@@ -2502,8 +2492,7 @@ pub(crate) mod ffi {
     fn cz_file_descriptor_ops_mkdir(
       fd: i32,
       #[swift_bridge(label = "relativePath")] relative_path: &str,
-      #[swift_bridge(label = "hasPermissions")] has_permissions: bool,
-      permissions: u16,
+      permissions: Option<u16>,
       #[swift_bridge(label = "makeIntermediates")] make_intermediates: bool,
       completion: RustWithDescriptor,
     ) -> CzResult;
