@@ -2540,9 +2540,8 @@ pub(crate) mod ffi {
     fn cz_volume_subpath_is_subpath_mount(options: Vec<String>) -> CzResult;
     #[swift_bridge(swift_name = "volumeSubpathExtract")]
     fn cz_volume_subpath_extract(options: Vec<String>) -> CzResult;
-    // For a unit test: `VolumeSubpath.toMountOption(_:)`.
     #[swift_bridge(swift_name = "volumeSubpathToMountOption")]
-    fn cz_volume_subpath_to_mount_option(subpath: &str) -> String;
+    fn cz_volume_subpath_to_mount_option(subpath: &str) -> CzResult;
     #[swift_bridge(swift_name = "volumeSubpathExtractedSubpath")]
     fn volume_subpath_extracted_subpath(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "volumeSubpathExtractedOptions")]

@@ -18,9 +18,10 @@ func volumeSubpathExtract(options: RustVec<RustString>) -> CzResult {
   return CzResult { try VolumeSubpath.extract(from: options) }
 }
 
-/// For a unit test: `VolumeSubpath.toMountOption(_:)`.
-func volumeSubpathToMountOption(subpath: RustStr) -> String {
-  VolumeSubpath.toMountOption(subpath.toString())
+func volumeSubpathToMountOption(subpath: RustStr) -> CzResult {
+  let subpath = subpath.toString()
+
+  return CzResult { VolumeSubpath.toMountOption(subpath) }
 }
 
 extension CzResult {

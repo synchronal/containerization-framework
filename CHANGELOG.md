@@ -14,6 +14,8 @@
 - `FileTimestamps`' `*_lo` and `*_hi` methods ask Swift rather than
   reimplementing it, so they return a `Result`, which is
   `Error::Unavailable` off macOS.
+- `volume_subpath::to_mount_option` asks Swift rather than reimplementing it,
+  so it returns a `Result`, which is `Error::Unavailable` off macOS.
 
 ## v0.17.0
 

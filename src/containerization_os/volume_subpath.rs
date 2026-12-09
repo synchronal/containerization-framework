@@ -13,11 +13,6 @@ use crate::platform::ffi;
 use std::fmt;
 use std::io;
 
-/// The prefix of the mount option that carries a subpath. The `x-` prefix
-/// follows `mount(8)`, where such options describe a mount without changing
-/// how it mounts.
-const OPTION_PREFIX: &str = "x-containerization.subpath=";
-
 /// `VolumeSubpath.Error`. Its [`fmt::Display`] is Swift's `description`,
 /// except that [`Error::Resolve`] describes its `errno` as [`io::Error`]
 /// does.
@@ -52,8 +47,12 @@ impl std::error::Error for Error {}
 
 /// `VolumeSubpath.toMountOption(_:)`, the mount option that carries
 /// `subpath` to the guest.
-pub fn to_mount_option(subpath: &str) -> String {
-  format!("{OPTION_PREFIX}{subpath}")
+pub fn to_mount_option(subpath: &str) -> Result<String, crate::error::Error> {
+  platform::get(
+    ffi::cz_volume_subpath_to_mount_option(subpath),
+    "make a subpath mount option",
+  )
+  .map(|result| result.text())
 }
 
 /// `VolumeSubpath.isSubpathMount(options:)`: whether `options` carry a
@@ -105,6 +104,9 @@ mod tests {
 
   #[test]
   fn carries_a_subpath_as_a_mount_option() {
-    assert_eq!(to_mount_option("data/cache"), "x-containerization.subpath=data/cache");
+    assert_eq!(
+      to_mount_option("data/cache").expect("an option"),
+      "x-containerization.subpath=data/cache"
+    );
   }
 }

@@ -18,7 +18,7 @@ fn thrown(error: cfw::Error) -> cfw::containerization_os::volume_subpath::Error 
 
 #[test]
 fn tells_a_subpath_mount_by_its_options() {
-  let option = cfw::containerization_os::volume_subpath::to_mount_option("data");
+  let option = cfw::containerization_os::volume_subpath::to_mount_option("data").expect("an option");
   let is_subpath_mount = cfw::containerization_os::volume_subpath::is_subpath_mount;
 
   assert!(!is_subpath_mount(&["bind", "ro"]).expect("plain options"));
@@ -35,7 +35,7 @@ fn tells_a_subpath_mount_by_its_options() {
 
 #[test]
 fn takes_the_subpath_from_the_options() {
-  let option = cfw::containerization_os::volume_subpath::to_mount_option("data/cache");
+  let option = cfw::containerization_os::volume_subpath::to_mount_option("data/cache").expect("an option");
 
   assert_eq!(
     cfw::containerization_os::volume_subpath::extract(&["bind", &option, "ro"]).expect("a subpath"),
@@ -46,7 +46,7 @@ fn takes_the_subpath_from_the_options() {
 #[test]
 fn fails_without_exactly_one_subpath() {
   let extract = cfw::containerization_os::volume_subpath::extract;
-  let option = cfw::containerization_os::volume_subpath::to_mount_option("data");
+  let option = cfw::containerization_os::volume_subpath::to_mount_option("data").expect("an option");
 
   assert_eq!(
     thrown(extract(&["bind", "ro"]).expect_err("no subpath")),

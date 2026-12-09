@@ -307,16 +307,8 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_subpath_mount_option() {
-    assert_eq!(
-      ffi::cz_volume_subpath_to_mount_option("data/cache"),
-      containerization_os::volume_subpath::to_mount_option("data/cache")
-    );
-  }
-
-  #[test]
   fn volume_subpath_error_display_matches_swift() {
-    let option = containerization_os::volume_subpath::to_mount_option("data");
+    let option = containerization_os::volume_subpath::to_mount_option("data").expect("an option");
     let thrown = [
       ffi::cz_volume_subpath_extract(vec!["bind".into()]),
       ffi::cz_volume_subpath_extract(vec![option.clone(), option.clone()]),
