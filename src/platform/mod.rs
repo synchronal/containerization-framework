@@ -458,7 +458,7 @@ impl Enumerate {
 
   /// Runs the closure on one entry, and says whether it threw.
   #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-  pub(crate) fn call(&self, path: String, entry_type: ffi::FdOpsEntryType, parent: i32) -> bool {
+  pub(crate) fn call(&self, path: String, entry_type: ffi::FileDescriptorOpsEntryType, parent: i32) -> bool {
     let mut body = self.body.lock().unwrap_or_else(PoisonError::into_inner);
 
     // SAFETY: Swift keeps the descriptor open until the call returns.

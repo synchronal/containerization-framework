@@ -238,7 +238,7 @@ pub(crate) mod ffi {
   }
 
   // `FileDescriptorOps.EntryType`.
-  enum FdOpsEntryType {
+  enum FileDescriptorOpsEntryType {
     Regular,
     Directory,
     Symlink,
@@ -246,13 +246,13 @@ pub(crate) mod ffi {
   }
 
   // `FileDescriptorOps.SymlinkPolicy`.
-  enum FdOpsSymlinkPolicy {
+  enum FileDescriptorOpsSymlinkPolicy {
     Refuse,
     FollowBeneath,
   }
 
   // `FileDescriptorOps.Error`, less what its cases carry.
-  enum FdOpsErrorKind {
+  enum FileDescriptorOpsErrorKind {
     InvalidRelativePath,
     InvalidPathComponent,
     CannotFollowSymlink,
@@ -2460,56 +2460,56 @@ pub(crate) mod ffi {
     // and Swift doesn't close it. A descriptor Swift opens crosses back as an
     // `Int32` the caller owns. A `FilePermissions?` crosses as a flag and a
     // value. An `EntryType?` or `FileStatus?` result is held, or `Absent`.
-    #[swift_bridge(swift_name = "fdOpsEntryType")]
-    fn cz_fd_ops_entry_type(fd: i32, name: &str) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsOpenDirectory")]
-    fn cz_fd_ops_open_directory(fd: i32, name: &str) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsMakeDirectory")]
-    fn cz_fd_ops_make_directory(
+    #[swift_bridge(swift_name = "fileDescriptorOpsEntryType")]
+    fn cz_file_descriptor_ops_entry_type(fd: i32, name: &str) -> CzResult;
+    #[swift_bridge(swift_name = "fileDescriptorOpsOpenDirectory")]
+    fn cz_file_descriptor_ops_open_directory(fd: i32, name: &str) -> CzResult;
+    #[swift_bridge(swift_name = "fileDescriptorOpsMakeDirectory")]
+    fn cz_file_descriptor_ops_make_directory(
       fd: i32,
       name: &str,
       #[swift_bridge(label = "hasPermissions")] has_permissions: bool,
       permissions: u16,
     ) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsUnlink")]
-    fn cz_fd_ops_unlink(fd: i32, name: &str) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsStatusOf")]
-    fn cz_fd_ops_status_of(fd: i32) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsStatus")]
-    fn cz_fd_ops_status(fd: i32, name: &str) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsStatusRelativePath")]
-    fn cz_fd_ops_status_relative_path(
+    #[swift_bridge(swift_name = "fileDescriptorOpsUnlink")]
+    fn cz_file_descriptor_ops_unlink(fd: i32, name: &str) -> CzResult;
+    #[swift_bridge(swift_name = "fileDescriptorOpsStatusOf")]
+    fn cz_file_descriptor_ops_status_of(fd: i32) -> CzResult;
+    #[swift_bridge(swift_name = "fileDescriptorOpsStatus")]
+    fn cz_file_descriptor_ops_status(fd: i32, name: &str) -> CzResult;
+    #[swift_bridge(swift_name = "fileDescriptorOpsStatusRelativePath")]
+    fn cz_file_descriptor_ops_status_relative_path(
       fd: i32,
       #[swift_bridge(label = "relativePath")] relative_path: &str,
-      symlinks: FdOpsSymlinkPolicy,
+      symlinks: FileDescriptorOpsSymlinkPolicy,
     ) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsOpenFile")]
-    fn cz_fd_ops_open_file(fd: i32, name: &str) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsOpenFileRelativePath")]
-    fn cz_fd_ops_open_file_relative_path(
+    #[swift_bridge(swift_name = "fileDescriptorOpsOpenFile")]
+    fn cz_file_descriptor_ops_open_file(fd: i32, name: &str) -> CzResult;
+    #[swift_bridge(swift_name = "fileDescriptorOpsOpenFileRelativePath")]
+    fn cz_file_descriptor_ops_open_file_relative_path(
       fd: i32,
       #[swift_bridge(label = "relativePath")] relative_path: &str,
-      symlinks: FdOpsSymlinkPolicy,
+      symlinks: FileDescriptorOpsSymlinkPolicy,
     ) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsCreateFile")]
-    fn cz_fd_ops_create_file(
+    #[swift_bridge(swift_name = "fileDescriptorOpsCreateFile")]
+    fn cz_file_descriptor_ops_create_file(
       fd: i32,
       name: &str,
       #[swift_bridge(label = "hasPermissions")] has_permissions: bool,
       permissions: u16,
     ) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsMakeSymlink")]
-    fn cz_fd_ops_make_symlink(fd: i32, name: &str, target: &str) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsReadSymlink")]
-    fn cz_fd_ops_read_symlink(fd: i32, name: &str) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsUnlinkRecursive")]
-    fn cz_fd_ops_unlink_recursive(fd: i32, filename: &str) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsEnumerate")]
-    fn cz_fd_ops_enumerate(fd: i32, body: RustEnumerate) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsGetCanonicalPath")]
-    fn cz_fd_ops_get_canonical_path(fd: i32) -> CzResult;
-    #[swift_bridge(swift_name = "fdOpsMkdir")]
-    fn cz_fd_ops_mkdir(
+    #[swift_bridge(swift_name = "fileDescriptorOpsMakeSymlink")]
+    fn cz_file_descriptor_ops_make_symlink(fd: i32, name: &str, target: &str) -> CzResult;
+    #[swift_bridge(swift_name = "fileDescriptorOpsReadSymlink")]
+    fn cz_file_descriptor_ops_read_symlink(fd: i32, name: &str) -> CzResult;
+    #[swift_bridge(swift_name = "fileDescriptorOpsUnlinkRecursive")]
+    fn cz_file_descriptor_ops_unlink_recursive(fd: i32, filename: &str) -> CzResult;
+    #[swift_bridge(swift_name = "fileDescriptorOpsEnumerate")]
+    fn cz_file_descriptor_ops_enumerate(fd: i32, body: RustEnumerate) -> CzResult;
+    #[swift_bridge(swift_name = "fileDescriptorOpsGetCanonicalPath")]
+    fn cz_file_descriptor_ops_get_canonical_path(fd: i32) -> CzResult;
+    #[swift_bridge(swift_name = "fileDescriptorOpsMkdir")]
+    fn cz_file_descriptor_ops_mkdir(
       fd: i32,
       #[swift_bridge(label = "relativePath")] relative_path: &str,
       #[swift_bridge(label = "hasPermissions")] has_permissions: bool,
@@ -2518,13 +2518,13 @@ pub(crate) mod ffi {
       completion: RustWithDescriptor,
     ) -> CzResult;
     // For a unit test: `FileDescriptorOps.maximumSymlinksFollowed`.
-    #[swift_bridge(swift_name = "fdOpsMaximumSymlinksFollowed")]
-    fn cz_fd_ops_maximum_symlinks_followed() -> usize;
+    #[swift_bridge(swift_name = "fileDescriptorOpsMaximumSymlinksFollowed")]
+    fn cz_file_descriptor_ops_maximum_symlinks_followed() -> usize;
     // A held `EntryType`, and a held `FileStatus`'s fields.
     #[swift_bridge(swift_name = "entryType")]
-    fn entry_type(self: &CzResult) -> FdOpsEntryType;
+    fn entry_type(self: &CzResult) -> FileDescriptorOpsEntryType;
     #[swift_bridge(swift_name = "statusType")]
-    fn status_type(self: &CzResult) -> FdOpsEntryType;
+    fn status_type(self: &CzResult) -> FileDescriptorOpsEntryType;
     #[swift_bridge(swift_name = "statusPermissions")]
     fn status_permissions(self: &CzResult) -> u16;
     #[swift_bridge(swift_name = "statusSize")]
@@ -2538,14 +2538,14 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "statusModificationNanoseconds")]
     fn status_modification_nanoseconds(self: &CzResult) -> i64;
     // A `FileDescriptorOps.Error`'s kind, and what its case carries.
-    #[swift_bridge(swift_name = "fdOpsErrorKind")]
-    fn fd_ops_error_kind(self: &CzResult) -> FdOpsErrorKind;
-    #[swift_bridge(swift_name = "fdOpsErrorEntryType")]
-    fn fd_ops_error_entry_type(self: &CzResult) -> FdOpsEntryType;
-    #[swift_bridge(swift_name = "fdOpsErrorOperation")]
-    fn fd_ops_error_operation(self: &CzResult) -> String;
-    #[swift_bridge(swift_name = "fdOpsErrorNumber")]
-    fn fd_ops_error_number(self: &CzResult) -> i32;
+    #[swift_bridge(swift_name = "fileDescriptorOpsErrorKind")]
+    fn file_descriptor_ops_error_kind(self: &CzResult) -> FileDescriptorOpsErrorKind;
+    #[swift_bridge(swift_name = "fileDescriptorOpsErrorEntryType")]
+    fn file_descriptor_ops_error_entry_type(self: &CzResult) -> FileDescriptorOpsEntryType;
+    #[swift_bridge(swift_name = "fileDescriptorOpsErrorOperation")]
+    fn file_descriptor_ops_error_operation(self: &CzResult) -> String;
+    #[swift_bridge(swift_name = "fileDescriptorOpsErrorNumber")]
+    fn file_descriptor_ops_error_number(self: &CzResult) -> i32;
   }
 
   extern "Swift" {

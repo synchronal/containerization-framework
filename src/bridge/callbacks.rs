@@ -14,7 +14,7 @@ use crate::platform::OnMetadata as RustOnMetadata;
 use crate::platform::Progress as RustProgressHandler;
 use crate::platform::WithDescriptor as RustWithDescriptor;
 
-use super::ffi::FdOpsEntryType;
+use super::ffi::FileDescriptorOpsEntryType;
 use super::ffi::ProgressEventKind;
 
 #[swift_bridge::bridge]
@@ -22,7 +22,7 @@ mod ffi {
   #[swift_bridge(already_declared)]
   enum ProgressEventKind {}
   #[swift_bridge(already_declared)]
-  enum FdOpsEntryType {}
+  enum FileDescriptorOpsEntryType {}
 
   extern "Rust" {
     #[swift_bridge(already_declared)]
@@ -76,7 +76,7 @@ mod ffi {
     // `FileDescriptorOps.enumerate`'s body, which Swift calls once for each
     // entry with its path, its type and the directory that holds it.
     type RustEnumerate;
-    fn call(self: &RustEnumerate, path: String, entry_type: FdOpsEntryType, parent: i32) -> bool;
+    fn call(self: &RustEnumerate, path: String, entry_type: FileDescriptorOpsEntryType, parent: i32) -> bool;
 
     // `LocalContentStore.ingest(_:)`'s body, which Swift calls once, off its
     // cooperative pool, with the ingest directory.

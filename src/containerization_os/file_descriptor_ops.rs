@@ -95,7 +95,7 @@ impl fmt::Display for EntryType {
 
 same_variants!(
   EntryType,
-  ffi::FdOpsEntryType {
+  ffi::FileDescriptorOpsEntryType {
     Regular,
     Directory,
     Symlink,
@@ -128,7 +128,10 @@ pub enum SymlinkPolicy {
   FollowBeneath,
 }
 
-same_variants!(SymlinkPolicy, ffi::FdOpsSymlinkPolicy { Refuse, FollowBeneath });
+same_variants!(
+  SymlinkPolicy,
+  ffi::FileDescriptorOpsSymlinkPolicy { Refuse, FollowBeneath }
+);
 
 /// The defaulted arguments of
 /// `FileDescriptorOps.mkdir(_:_:permissions:makeIntermediates:completion:)`.
@@ -145,16 +148,16 @@ pub struct MkdirOptions {
 /// `FileDescriptorOps.entryType(_:_:)`.
 pub fn entry_type(fd: BorrowedFd<'_>, name: &OsStr) -> Result<Option<EntryType>, error::Error> {
   platform::get(
-    ffi::cz_fd_ops_entry_type(fd.as_raw_fd(), component(name)?),
+    ffi::cz_file_descriptor_ops_entry_type(fd.as_raw_fd(), component(name)?),
     format!("read the type of {}", name.display()),
   )
-  .map(|result| result.optional_fd_ops_entry_type())
+  .map(|result| result.optional_file_descriptor_ops_entry_type())
 }
 
 /// `FileDescriptorOps.openDirectory(_:_:)`.
 pub fn open_directory(fd: BorrowedFd<'_>, name: &OsStr) -> Result<OwnedFd, error::Error> {
   platform::owned_fd(
-    ffi::cz_fd_ops_open_directory(fd.as_raw_fd(), component(name)?),
+    ffi::cz_file_descriptor_ops_open_directory(fd.as_raw_fd(), component(name)?),
     format!("open the directory {}", name.display()),
   )
 }
@@ -163,7 +166,7 @@ pub fn open_directory(fd: BorrowedFd<'_>, name: &OsStr) -> Result<OwnedFd, error
 /// default of 0o755.
 pub fn make_directory(fd: BorrowedFd<'_>, name: &OsStr, permissions: Option<u16>) -> Result<(), error::Error> {
   platform::get(
-    ffi::cz_fd_ops_make_directory(
+    ffi::cz_file_descriptor_ops_make_directory(
       fd.as_raw_fd(),
       component(name)?,
       permissions.is_some(),
@@ -177,7 +180,7 @@ pub fn make_directory(fd: BorrowedFd<'_>, name: &OsStr, permissions: Option<u16>
 /// `FileDescriptorOps.unlink(_:_:)`.
 pub fn unlink(fd: BorrowedFd<'_>, name: &OsStr) -> Result<(), error::Error> {
   platform::get(
-    ffi::cz_fd_ops_unlink(fd.as_raw_fd(), component(name)?),
+    ffi::cz_file_descriptor_ops_unlink(fd.as_raw_fd(), component(name)?),
     format!("unlink {}", name.display()),
   )
   .map(drop)
@@ -186,19 +189,19 @@ pub fn unlink(fd: BorrowedFd<'_>, name: &OsStr) -> Result<(), error::Error> {
 /// `FileDescriptorOps.status(of:)`.
 pub fn status_of(fd: BorrowedFd<'_>) -> Result<FileStatus, error::Error> {
   platform::get(
-    ffi::cz_fd_ops_status_of(fd.as_raw_fd()),
+    ffi::cz_file_descriptor_ops_status_of(fd.as_raw_fd()),
     "read the status of a descriptor",
   )
-  .map(|result| result.fd_ops_file_status())
+  .map(|result| result.file_descriptor_ops_file_status())
 }
 
 /// `FileDescriptorOps.status(_:_:)`.
 pub fn status(fd: BorrowedFd<'_>, name: &OsStr) -> Result<Option<FileStatus>, error::Error> {
   platform::get(
-    ffi::cz_fd_ops_status(fd.as_raw_fd(), component(name)?),
+    ffi::cz_file_descriptor_ops_status(fd.as_raw_fd(), component(name)?),
     format!("read the status of {}", name.display()),
   )
-  .map(|result| result.optional_fd_ops_file_status())
+  .map(|result| result.optional_file_descriptor_ops_file_status())
 }
 
 /// `FileDescriptorOps.status(_:relativePath:symlinks:)`.
@@ -208,16 +211,16 @@ pub fn status_relative_path(
   symlinks: SymlinkPolicy,
 ) -> Result<Option<FileStatus>, error::Error> {
   platform::get(
-    ffi::cz_fd_ops_status_relative_path(fd.as_raw_fd(), platform::path(relative_path)?, symlinks.into()),
+    ffi::cz_file_descriptor_ops_status_relative_path(fd.as_raw_fd(), platform::path(relative_path)?, symlinks.into()),
     format!("read the status of {}", relative_path.display()),
   )
-  .map(|result| result.optional_fd_ops_file_status())
+  .map(|result| result.optional_file_descriptor_ops_file_status())
 }
 
 /// `FileDescriptorOps.openFile(_:_:)`.
 pub fn open_file(fd: BorrowedFd<'_>, name: &OsStr) -> Result<OwnedFd, error::Error> {
   platform::owned_fd(
-    ffi::cz_fd_ops_open_file(fd.as_raw_fd(), component(name)?),
+    ffi::cz_file_descriptor_ops_open_file(fd.as_raw_fd(), component(name)?),
     format!("open the file {}", name.display()),
   )
 }
@@ -229,7 +232,11 @@ pub fn open_file_relative_path(
   symlinks: SymlinkPolicy,
 ) -> Result<OwnedFd, error::Error> {
   platform::owned_fd(
-    ffi::cz_fd_ops_open_file_relative_path(fd.as_raw_fd(), platform::path(relative_path)?, symlinks.into()),
+    ffi::cz_file_descriptor_ops_open_file_relative_path(
+      fd.as_raw_fd(),
+      platform::path(relative_path)?,
+      symlinks.into(),
+    ),
     format!("open the file {}", relative_path.display()),
   )
 }
@@ -238,7 +245,7 @@ pub fn open_file_relative_path(
 /// default of 0o644.
 pub fn create_file(fd: BorrowedFd<'_>, name: &OsStr, permissions: Option<u16>) -> Result<OwnedFd, error::Error> {
   platform::owned_fd(
-    ffi::cz_fd_ops_create_file(
+    ffi::cz_file_descriptor_ops_create_file(
       fd.as_raw_fd(),
       component(name)?,
       permissions.is_some(),
@@ -251,7 +258,7 @@ pub fn create_file(fd: BorrowedFd<'_>, name: &OsStr, permissions: Option<u16>) -
 /// `FileDescriptorOps.makeSymlink(_:_:target:)`.
 pub fn make_symlink(fd: BorrowedFd<'_>, name: &OsStr, target: &str) -> Result<(), error::Error> {
   platform::get(
-    ffi::cz_fd_ops_make_symlink(fd.as_raw_fd(), component(name)?, target),
+    ffi::cz_file_descriptor_ops_make_symlink(fd.as_raw_fd(), component(name)?, target),
     format!("make the symlink {}", name.display()),
   )
   .map(drop)
@@ -260,7 +267,7 @@ pub fn make_symlink(fd: BorrowedFd<'_>, name: &OsStr, target: &str) -> Result<()
 /// `FileDescriptorOps.readSymlink(_:_:)`.
 pub fn read_symlink(fd: BorrowedFd<'_>, name: &OsStr) -> Result<String, error::Error> {
   platform::get(
-    ffi::cz_fd_ops_read_symlink(fd.as_raw_fd(), component(name)?),
+    ffi::cz_file_descriptor_ops_read_symlink(fd.as_raw_fd(), component(name)?),
     format!("read the symlink {}", name.display()),
   )
   .map(|result| result.text())
@@ -269,7 +276,7 @@ pub fn read_symlink(fd: BorrowedFd<'_>, name: &OsStr) -> Result<String, error::E
 /// `FileDescriptorOps.unlinkRecursive(_:filename:)`.
 pub fn unlink_recursive(fd: BorrowedFd<'_>, filename: &OsStr) -> Result<(), error::Error> {
   platform::get(
-    ffi::cz_fd_ops_unlink_recursive(fd.as_raw_fd(), component(filename)?),
+    ffi::cz_file_descriptor_ops_unlink_recursive(fd.as_raw_fd(), component(filename)?),
     format!("remove {}", filename.display()),
   )
   .map(drop)
@@ -286,7 +293,7 @@ pub fn enumerate(
 ) -> Result<(), error::Error> {
   platform::enumerating(
     body,
-    |body| ffi::cz_fd_ops_enumerate(fd.as_raw_fd(), body),
+    |body| ffi::cz_file_descriptor_ops_enumerate(fd.as_raw_fd(), body),
     "enumerate a directory",
   )
   .map(drop)
@@ -295,7 +302,7 @@ pub fn enumerate(
 /// `FileDescriptorOps.getCanonicalPath(_:)`.
 pub fn get_canonical_path(fd: BorrowedFd<'_>) -> Result<PathBuf, error::Error> {
   platform::get(
-    ffi::cz_fd_ops_get_canonical_path(fd.as_raw_fd()),
+    ffi::cz_file_descriptor_ops_get_canonical_path(fd.as_raw_fd()),
     "read the canonical path of a descriptor",
   )
   .map(|result| PathBuf::from(result.text()))
@@ -316,7 +323,7 @@ pub fn mkdir(
   platform::with_descriptor(
     completion,
     |completion| {
-      ffi::cz_fd_ops_mkdir(
+      ffi::cz_file_descriptor_ops_mkdir(
         fd.as_raw_fd(),
         path,
         options.permissions.is_some(),

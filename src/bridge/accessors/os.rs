@@ -141,12 +141,12 @@ impl ffi::CzResult {
   }
 
   /// The `EntryType?` a result holds.
-  pub(crate) fn optional_fd_ops_entry_type(&self) -> Option<file_descriptor_ops::EntryType> {
+  pub(crate) fn optional_file_descriptor_ops_entry_type(&self) -> Option<file_descriptor_ops::EntryType> {
     self.optional(|entry_type| entry_type.entry_type().into())
   }
 
   /// The `FileStatus` a result holds.
-  pub(crate) fn fd_ops_file_status(&self) -> file_descriptor_ops::FileStatus {
+  pub(crate) fn file_descriptor_ops_file_status(&self) -> file_descriptor_ops::FileStatus {
     file_descriptor_ops::FileStatus {
       r#type: self.status_type().into(),
       permissions: self.status_permissions(),
@@ -159,22 +159,25 @@ impl ffi::CzResult {
   }
 
   /// The `FileStatus?` a result holds.
-  pub(crate) fn optional_fd_ops_file_status(&self) -> Option<file_descriptor_ops::FileStatus> {
-    self.optional(Self::fd_ops_file_status)
+  pub(crate) fn optional_file_descriptor_ops_file_status(&self) -> Option<file_descriptor_ops::FileStatus> {
+    self.optional(Self::file_descriptor_ops_file_status)
   }
 
   /// The `FileDescriptorOps.Error` a result holds.
-  pub(crate) fn fd_ops_error(&self) -> file_descriptor_ops::Error {
-    match self.fd_ops_error_kind() {
-      ffi::FdOpsErrorKind::InvalidRelativePath => file_descriptor_ops::Error::InvalidRelativePath,
-      ffi::FdOpsErrorKind::InvalidPathComponent => file_descriptor_ops::Error::InvalidPathComponent,
-      ffi::FdOpsErrorKind::CannotFollowSymlink => file_descriptor_ops::Error::CannotFollowSymlink,
-      ffi::FdOpsErrorKind::NotFound => file_descriptor_ops::Error::NotFound,
-      ffi::FdOpsErrorKind::AlreadyExists => file_descriptor_ops::Error::AlreadyExists,
-      ffi::FdOpsErrorKind::Conflict => file_descriptor_ops::Error::Conflict(self.fd_ops_error_entry_type().into()),
-      ffi::FdOpsErrorKind::SystemError => {
-        file_descriptor_ops::Error::SystemError(self.fd_ops_error_operation(), self.fd_ops_error_number())
+  pub(crate) fn file_descriptor_ops_error(&self) -> file_descriptor_ops::Error {
+    match self.file_descriptor_ops_error_kind() {
+      ffi::FileDescriptorOpsErrorKind::InvalidRelativePath => file_descriptor_ops::Error::InvalidRelativePath,
+      ffi::FileDescriptorOpsErrorKind::InvalidPathComponent => file_descriptor_ops::Error::InvalidPathComponent,
+      ffi::FileDescriptorOpsErrorKind::CannotFollowSymlink => file_descriptor_ops::Error::CannotFollowSymlink,
+      ffi::FileDescriptorOpsErrorKind::NotFound => file_descriptor_ops::Error::NotFound,
+      ffi::FileDescriptorOpsErrorKind::AlreadyExists => file_descriptor_ops::Error::AlreadyExists,
+      ffi::FileDescriptorOpsErrorKind::Conflict => {
+        file_descriptor_ops::Error::Conflict(self.file_descriptor_ops_error_entry_type().into())
       }
+      ffi::FileDescriptorOpsErrorKind::SystemError => file_descriptor_ops::Error::SystemError(
+        self.file_descriptor_ops_error_operation(),
+        self.file_descriptor_ops_error_number(),
+      ),
     }
   }
 
@@ -298,7 +301,7 @@ mod tests {
   #[test]
   fn copies_swifts_symlink_limit() {
     assert_eq!(
-      ffi::cz_fd_ops_maximum_symlinks_followed(),
+      ffi::cz_file_descriptor_ops_maximum_symlinks_followed(),
       containerization_os::file_descriptor_ops::MAXIMUM_SYMLINKS_FOLLOWED
     );
   }

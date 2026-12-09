@@ -38,7 +38,7 @@ pub(crate) enum HostsEntryName {
 
 /// `FileDescriptorOps.EntryType`. Only Swift makes one.
 #[allow(dead_code)]
-pub(crate) enum FdOpsEntryType {
+pub(crate) enum FileDescriptorOpsEntryType {
   Regular,
   Directory,
   Symlink,
@@ -46,7 +46,7 @@ pub(crate) enum FdOpsEntryType {
 }
 
 /// `FileDescriptorOps.SymlinkPolicy`.
-pub(crate) enum FdOpsSymlinkPolicy {
+pub(crate) enum FileDescriptorOpsSymlinkPolicy {
   Refuse,
   FollowBeneath,
 }

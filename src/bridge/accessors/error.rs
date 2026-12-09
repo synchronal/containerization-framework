@@ -13,7 +13,7 @@ impl ffi::CzResult {
   pub(crate) fn swift_error(&self) -> SwiftError {
     match self.error_type() {
       ffi::ErrorType::Containerization => SwiftError::Containerization(self.containerization_error()),
-      ffi::ErrorType::FileDescriptorOps => SwiftError::FileDescriptorOps(self.fd_ops_error()),
+      ffi::ErrorType::FileDescriptorOps => SwiftError::FileDescriptorOps(self.file_descriptor_ops_error()),
       ffi::ErrorType::VolumeSubpath => SwiftError::VolumeSubpath(self.volume_subpath_error()),
       ffi::ErrorType::RegistryClient => SwiftError::RegistryClient(self.registry_client_error()),
       ffi::ErrorType::Archive => SwiftError::Archive(self.archive_error()),
