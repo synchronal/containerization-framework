@@ -11,6 +11,9 @@
 
 - `Bundle::config_path` and `Bundle::rootfs_path` return a `PathBuf` rather
   than a `Result`, since they can't fail.
+- `FileTimestamps`' `*_lo` and `*_hi` methods ask Swift rather than
+  reimplementing it, so they return a `Result`, which is
+  `Error::Unavailable` off macOS.
 
 ## v0.17.0
 

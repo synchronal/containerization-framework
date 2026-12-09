@@ -345,11 +345,22 @@ func ext4Layout() -> RustVec<UInt64> {
   return rustVec(layout.map { UInt64(bitPattern: Int64($0)) })
 }
 
-/// A `FileTimestamps`' `accessLo` and `accessHi`, for a date as seconds since
-/// 1970.
-func fileTimestampsAccess(seconds: Double) -> RustVec<UInt32> {
-  let timestamps = FileTimestamps(access: Date(timeIntervalSince1970: seconds), modification: nil, creation: nil)
-  return rustVec([timestamps.accessLo, timestamps.accessHi])
+func fileTimestampsFields(access: Double, modification: Double, creation: Double, now: Double) -> CzResult {
+  var timestamps = FileTimestamps(
+    access: Date(timeIntervalSince1970: access),
+    modification: Date(timeIntervalSince1970: modification),
+    creation: Date(timeIntervalSince1970: creation)
+  )
+  timestamps.now = Date(timeIntervalSince1970: now)
+
+  return .holding(
+    [
+      timestamps.accessLo, timestamps.accessHi,
+      timestamps.modificationLo, timestamps.modificationHi,
+      timestamps.creationLo, timestamps.creationHi,
+      timestamps.nowLo, timestamps.nowHi,
+    ] as [Any]
+  )
 }
 
 // Each error's case, and a list of what the case carries. A number crosses as

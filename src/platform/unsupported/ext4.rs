@@ -21,6 +21,7 @@ taken!(
   inode -> ext4::Inode,
   compressed_name_id -> u8,
   compressed_name_str -> String,
+  file_timestamps_fields -> [u32; 8],
 );
 
 handles!(CzExt4Reader, CzExt4Formatter);
@@ -35,6 +36,7 @@ failing!(
   cz_ext4_extended_attribute_decompress_name(isize, &str),
   cz_ext4_formatter_new(&str, ext4::formatter::FormatterOptions),
   cz_ext4_formatter_scan_archive_headers(&str, &str, &str),
+  cz_file_timestamps_fields(f64, f64, f64, f64),
 );
 
 pub(crate) fn cz_ext4_unpack(

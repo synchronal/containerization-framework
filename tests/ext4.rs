@@ -193,6 +193,32 @@ fn unpacks_an_archive_into_a_filesystem() {
   assert_unpacked(&at);
 }
 
+#[test]
+fn splits_timestamps_into_ext4_fields() {
+  let date = |milliseconds| std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_millis(milliseconds);
+  let timestamps = cfw::containerization_ext4::FileTimestamps {
+    access: date(1_500),
+    modification: date(2_250),
+    creation: date((1 << 32) * 1_000),
+    now: date(7_000),
+  };
+  let fields = [
+    timestamps.access_lo(),
+    timestamps.access_hi(),
+    timestamps.modification_lo(),
+    timestamps.modification_hi(),
+    timestamps.creation_lo(),
+    timestamps.creation_hi(),
+    timestamps.now_lo(),
+    timestamps.now_hi(),
+  ]
+  .map(|field| field.expect("a field"));
+
+  // The high field holds the nanoseconds above two bits counting how often
+  // the seconds wrapped.
+  assert_eq!(fields, [1, 500_000_000 << 2, 2, 250_000_000 << 2, 0, 1, 7, 0]);
+}
+
 fn mode(flag: cfw::containerization_ext4::ext4::FileModeFlag, perm: u16) -> u16 {
   cfw::containerization_ext4::ext4::Inode::mode(flag, perm)
 }

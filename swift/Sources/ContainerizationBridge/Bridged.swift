@@ -138,6 +138,8 @@ public final class CzResult: @unchecked Sendable {
 
   func int32() -> Int32 { taken() }
 
+  func uint32() -> UInt32 { taken() }
+
   func int64() -> Int64 { taken() }
 
   /// A `UInt64`, or the bytes freed from a delete's unlabeled

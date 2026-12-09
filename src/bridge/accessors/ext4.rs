@@ -1,6 +1,7 @@
 //! Getters Swift reads ContainerizationEXT4's options through, and readers for
 //! what it returns and throws.
 
+use crate::bridge::accessors;
 use crate::bridge::ffi;
 use crate::containerization_ext4;
 use crate::containerization_ext4::ext4;
@@ -58,6 +59,12 @@ pub(super) fn journal_mode(journal: Option<journal_config::JournalConfig>) -> ff
 }
 
 impl ffi::CzResult {
+  /// The eight fields of a `FileTimestamps`, as `cz_file_timestamps_fields`
+  /// lists them.
+  pub(crate) fn file_timestamps_fields(&self) -> [u32; 8] {
+    accessors::fixed(self.list(Self::uint32), "a `FileTimestamps`' fields")
+  }
+
   /// The `Inode` a result holds, alone or with its number.
   pub(crate) fn inode(&self) -> ext4::Inode {
     platform::from_bytes(&self.inode_bytes())
@@ -163,12 +170,9 @@ impl ffi::CzResult {
 #[cfg(test)]
 mod tests {
   use crate::bridge::ffi;
-  use crate::containerization_ext4::FileTimestamps;
   use crate::containerization_ext4::ext4;
   use std::mem::offset_of;
   use std::mem::size_of;
-  use std::time::Duration;
-  use std::time::SystemTime;
 
   #[test]
   fn copies_swifts_file_mode_flags() {
@@ -221,31 +225,5 @@ mod tests {
       ]
       .map(|bytes| bytes as u64)
     );
-  }
-
-  #[test]
-  fn reads_timestamps_as_swift_does() {
-    let dates = [
-      SystemTime::UNIX_EPOCH,
-      SystemTime::UNIX_EPOCH + Duration::from_millis(1_700_000_000_250),
-      SystemTime::UNIX_EPOCH + Duration::from_secs(0x1_2345_6789),
-      SystemTime::UNIX_EPOCH - Duration::from_millis(86_400_500),
-      SystemTime::UNIX_EPOCH + Duration::from_millis(100),
-      SystemTime::UNIX_EPOCH - Duration::from_millis(86_400_100),
-      SystemTime::UNIX_EPOCH - Duration::from_secs(0x1_0000_0000),
-      SystemTime::UNIX_EPOCH + Duration::from_secs(0x4_0000_0000),
-      SystemTime::UNIX_EPOCH - Duration::from_secs(62_135_769_600),
-      SystemTime::UNIX_EPOCH - Duration::from_secs(62_135_769_599),
-    ];
-
-    for date in dates {
-      let fs = FileTimestamps::fs(date);
-
-      assert_eq!(
-        ffi::cz_file_timestamps_access(crate::platform::seconds(date)),
-        [fs as u32, (fs >> 32) as u32],
-        "{date:?}"
-      );
-    }
   }
 }

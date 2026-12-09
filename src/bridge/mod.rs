@@ -994,6 +994,7 @@ pub(crate) mod ffi {
     fn entry_values(self: &CzResult) -> CzResult;
     fn boolean(self: &CzResult) -> bool;
     fn int32(self: &CzResult) -> i32;
+    fn uint32(self: &CzResult) -> u32;
     fn int64(self: &CzResult) -> i64;
     fn uint64(self: &CzResult) -> u64;
     // A `UInt128`, in two halves.
@@ -1981,8 +1982,7 @@ pub(crate) mod ffi {
     // For unit tests: each `FileModeFlag` as `Inode.Mode(flag, 0)`, in the
     // order of Rust's `ALL`; `ExtendedAttribute.prefixMap`, sorted by key;
     // `SuperBlockMagic`; the sizes of `SuperBlock` and `Inode` and the
-    // offsets of their last fields; and a `FileTimestamps`' `accessLo` and
-    // `accessHi` for a date.
+    // offsets of their last fields.
     #[swift_bridge(swift_name = "ext4FileModeFlags")]
     fn cz_ext4_file_mode_flags() -> Vec<u16>;
     #[swift_bridge(swift_name = "ext4PrefixMapKeys")]
@@ -1993,8 +1993,12 @@ pub(crate) mod ffi {
     fn cz_ext4_super_block_magic() -> u16;
     #[swift_bridge(swift_name = "ext4Layout")]
     fn cz_ext4_layout() -> Vec<u64>;
-    #[swift_bridge(swift_name = "fileTimestampsAccess")]
-    fn cz_file_timestamps_access(seconds: f64) -> Vec<u32>;
+
+    // A `FileTimestamps`, its dates as seconds since 1970. The result lists
+    // `accessLo`, `accessHi`, `modificationLo`, `modificationHi`,
+    // `creationLo`, `creationHi`, `nowLo` and `nowHi`.
+    #[swift_bridge(swift_name = "fileTimestampsFields")]
+    fn cz_file_timestamps_fields(access: f64, modification: f64, creation: f64, now: f64) -> CzResult;
 
     // `EXT4Unpacker.unpack(_:for:at:progress:)`, with the image as a
     // `duplicate()`.
