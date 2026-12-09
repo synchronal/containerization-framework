@@ -2,15 +2,22 @@ use super::Spec;
 use crate::error::Error;
 use crate::platform;
 use crate::platform::ffi;
+use std::fmt;
+use std::hash::Hash;
+use std::hash::Hasher;
 use std::path::Path;
 use std::path::PathBuf;
 
-/// `Bundle`, an OCI bundle on disk. Every method but [`Bundle::path`] asks
-/// Swift.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+/// `Bundle`, an OCI bundle on disk. Swift's only stored property is its path,
+/// so [`PartialEq`] and [`Hash`] compare paths.
 pub struct Bundle {
+  handle: ffi::CzBundle,
   path: PathBuf,
 }
+
+// Swift's `Bundle` is `Sendable`.
+unsafe impl Send for Bundle {}
+unsafe impl Sync for Bundle {}
 
 impl Bundle {
   /// `Bundle.create(path:spec:)`, which writes `spec` as `config.json`.
@@ -39,9 +46,13 @@ impl Bundle {
   }
 
   fn at(result: ffi::CzResult, action: String) -> Result<Self, Error> {
-    platform::get(result, action).map(|result| Self {
-      path: PathBuf::from(result.text()),
-    })
+    platform::get(result, action).map(|result| Self::new(result.bundle()))
+  }
+
+  fn new(handle: ffi::CzBundle) -> Self {
+    let path = PathBuf::from(handle.path());
+
+    Self { handle, path }
   }
 
   /// `Bundle.path`.
@@ -50,27 +61,19 @@ impl Bundle {
   }
 
   /// `Bundle.configPath`.
-  pub fn config_path(&self) -> Result<PathBuf, Error> {
-    platform::get(
-      ffi::cz_bundle_config_path(platform::path(&self.path)?),
-      "find a bundle's config",
-    )
-    .map(|result| PathBuf::from(result.text()))
+  pub fn config_path(&self) -> PathBuf {
+    PathBuf::from(self.handle.config_path())
   }
 
   /// `Bundle.rootfsPath`.
-  pub fn rootfs_path(&self) -> Result<PathBuf, Error> {
-    platform::get(
-      ffi::cz_bundle_rootfs_path(platform::path(&self.path)?),
-      "find a bundle's rootfs",
-    )
-    .map(|result| PathBuf::from(result.text()))
+  pub fn rootfs_path(&self) -> PathBuf {
+    PathBuf::from(self.handle.rootfs_path())
   }
 
   /// `Bundle.delete()`.
   pub fn delete(&self) -> Result<(), Error> {
     platform::get(
-      ffi::cz_bundle_delete(platform::path(&self.path)?),
+      self.handle.delete(),
       format!("delete the bundle at {}", self.path.display()),
     )
     .map(drop)
@@ -79,9 +82,42 @@ impl Bundle {
   /// `Bundle.loadConfig()`.
   pub fn load_config(&self) -> Result<Spec, Error> {
     platform::get(
-      ffi::cz_bundle_load_config(platform::path(&self.path)?),
+      self.handle.load_config(),
       format!("load the config of the bundle at {}", self.path.display()),
     )
     .map(|result| result.spec())
+  }
+}
+
+/// Swift's `Bundle` is a struct, so a copy is the same bundle.
+impl Clone for Bundle {
+  fn clone(&self) -> Self {
+    Self {
+      handle: self.handle.duplicate(),
+      path: self.path.clone(),
+    }
+  }
+}
+
+impl fmt::Debug for Bundle {
+  fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    formatter
+      .debug_struct("Bundle")
+      .field("path", &self.path)
+      .finish()
+  }
+}
+
+impl PartialEq for Bundle {
+  fn eq(&self, other: &Self) -> bool {
+    self.path == other.path
+  }
+}
+
+impl Eq for Bundle {}
+
+impl Hash for Bundle {
+  fn hash<H: Hasher>(&self, state: &mut H) {
+    self.path.hash(state);
   }
 }

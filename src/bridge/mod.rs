@@ -1565,22 +1565,24 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "systemPlatformOCIPlatform")]
     fn cz_system_platform_oci_platform(platform: RustSystemPlatform) -> CzResult;
 
-    // `Bundle`, as its path. Each result holds a path, except `loadConfig`'s,
-    // which holds a `Spec`.
+    // `Bundle`. `delete` holds nothing, and `loadConfig` a `Spec`.
+    type CzBundle;
     #[swift_bridge(swift_name = "createBundle")]
     fn cz_bundle_create(path: &str, spec: RustSpec) -> CzResult;
     #[swift_bridge(swift_name = "createBundleFromData")]
     fn cz_bundle_create_from_data(path: &str, spec: Vec<u8>) -> CzResult;
     #[swift_bridge(swift_name = "loadBundle")]
     fn cz_bundle_load(path: &str) -> CzResult;
-    #[swift_bridge(swift_name = "bundleConfigPath")]
-    fn cz_bundle_config_path(path: &str) -> CzResult;
-    #[swift_bridge(swift_name = "bundleRootfsPath")]
-    fn cz_bundle_rootfs_path(path: &str) -> CzResult;
-    #[swift_bridge(swift_name = "deleteBundle")]
-    fn cz_bundle_delete(path: &str) -> CzResult;
-    #[swift_bridge(swift_name = "bundleLoadConfig")]
-    fn cz_bundle_load_config(path: &str) -> CzResult;
+    fn bundle(self: &CzResult) -> CzBundle;
+    fn duplicate(self: &CzBundle) -> CzBundle;
+    fn path(self: &CzBundle) -> String;
+    #[swift_bridge(swift_name = "configPath")]
+    fn config_path(self: &CzBundle) -> String;
+    #[swift_bridge(swift_name = "rootfsPath")]
+    fn rootfs_path(self: &CzBundle) -> String;
+    fn delete(self: &CzBundle) -> CzResult;
+    #[swift_bridge(swift_name = "loadConfig")]
+    fn load_config(self: &CzBundle) -> CzResult;
 
     // For unit tests: an enum's raw values in the order of Rust's `ALL`,
     // `seccompFdName`, and what a type's initializer makes with no arguments.

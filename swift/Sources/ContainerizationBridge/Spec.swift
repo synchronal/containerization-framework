@@ -1,9 +1,6 @@
 //===----------------------------------------------------------------------===//
 // ContainerizationOCI's runtime spec: the seccomp profiles, `Bundle`, and the
 // conversions Containerization's types make to it.
-//
-// A `Bundle` crosses as its path. Its only stored property is that URL, and
-// its initializer from one is private.
 //===----------------------------------------------------------------------===//
 
 import Containerization
@@ -74,15 +71,35 @@ func systemPlatformOCIPlatform(platform: RustSystemPlatform) -> CzResult {
 
 // MARK: Bundle
 
-extension ContainerizationOCI.Bundle {
-  /// The bundle at `path`, unchecked, as Swift's private `init(path:)` would
-  /// make it.
-  init(bridged path: RustStr) {
-    self = unsafeBitCast(URL(filePath: path.toString()), to: ContainerizationOCI.Bundle.self)
+final class CzBundle: Sendable {
+  let bundle: ContainerizationOCI.Bundle
+
+  init(_ bundle: ContainerizationOCI.Bundle) {
+    self.bundle = bundle
   }
 
-  var bridgedPath: String {
-    path.path(percentEncoded: false)
+  func duplicate() -> CzBundle {
+    CzBundle(bundle)
+  }
+
+  func path() -> String {
+    bundle.path.path(percentEncoded: false)
+  }
+
+  func configPath() -> String {
+    bundle.configPath.path(percentEncoded: false)
+  }
+
+  func rootfsPath() -> String {
+    bundle.rootfsPath.path(percentEncoded: false)
+  }
+
+  func delete() -> CzResult {
+    CzResult { try self.bundle.delete() }
+  }
+
+  func loadConfig() -> CzResult {
+    CzResult { try self.bundle.loadConfig() }
   }
 }
 
@@ -90,44 +107,24 @@ func createBundle(path: RustStr, spec: RustSpec) -> CzResult {
   let path = URL(filePath: path.toString())
   let spec = Spec(spec)
 
-  return CzResult { try ContainerizationOCI.Bundle.create(path: path, spec: spec).bridgedPath }
+  return CzResult { CzBundle(try ContainerizationOCI.Bundle.create(path: path, spec: spec)) }
 }
 
 func createBundleFromData(path: RustStr, spec: RustVec<UInt8>) -> CzResult {
   let path = URL(filePath: path.toString())
   let spec = Data(spec)
 
-  return CzResult { try ContainerizationOCI.Bundle.create(path: path, spec: spec).bridgedPath }
+  return CzResult { CzBundle(try ContainerizationOCI.Bundle.create(path: path, spec: spec)) }
 }
 
 func loadBundle(path: RustStr) -> CzResult {
   let path = URL(filePath: path.toString())
 
-  return CzResult { try ContainerizationOCI.Bundle.load(path: path).bridgedPath }
+  return CzResult { CzBundle(try ContainerizationOCI.Bundle.load(path: path)) }
 }
 
-func bundleConfigPath(path: RustStr) -> CzResult {
-  let bundle = ContainerizationOCI.Bundle(bridged: path)
-
-  return CzResult { bundle.configPath.path(percentEncoded: false) }
-}
-
-func bundleRootfsPath(path: RustStr) -> CzResult {
-  let bundle = ContainerizationOCI.Bundle(bridged: path)
-
-  return CzResult { bundle.rootfsPath.path(percentEncoded: false) }
-}
-
-func deleteBundle(path: RustStr) -> CzResult {
-  let bundle = ContainerizationOCI.Bundle(bridged: path)
-
-  return CzResult { try bundle.delete() }
-}
-
-func bundleLoadConfig(path: RustStr) -> CzResult {
-  let bundle = ContainerizationOCI.Bundle(bridged: path)
-
-  return CzResult { try bundle.loadConfig() }
+extension CzResult {
+  func bundle() -> CzBundle { taken() }
 }
 
 // MARK: For unit tests

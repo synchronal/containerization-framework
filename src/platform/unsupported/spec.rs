@@ -5,6 +5,7 @@ use super::CzResult;
 use crate::containerization::process;
 use crate::containerization::vm;
 use crate::containerization_oci;
+use std::convert::Infallible;
 
 failing!(
   cz_process_from_image_config(containerization_oci::image::ImageConfig),
@@ -21,8 +22,17 @@ failing!(
   cz_bundle_create(&str, containerization_oci::runtime::Spec),
   cz_bundle_create_from_data(&str, Vec<u8>),
   cz_bundle_load(&str),
-  cz_bundle_config_path(&str),
-  cz_bundle_rootfs_path(&str),
-  cz_bundle_delete(&str),
-  cz_bundle_load_config(&str),
 );
+
+taken!(bundle -> CzBundle);
+
+handles!(CzBundle);
+
+uninhabited!(CzBundle {
+  fn duplicate() -> CzBundle;
+  fn path() -> String;
+  fn config_path() -> String;
+  fn rootfs_path() -> String;
+  fn delete() -> CzResult;
+  fn load_config() -> CzResult;
+});

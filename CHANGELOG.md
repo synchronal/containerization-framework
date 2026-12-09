@@ -7,6 +7,11 @@
   now a Swift `POSIXError` with its errno, usually `EBADF`, rather than an
   `Error::Failed` that called the descriptor malformed.
 
+### Breaking changes
+
+- `Bundle::config_path` and `Bundle::rootfs_path` return a `PathBuf` rather
+  than a `Result`, since they can't fail.
+
 ## v0.17.0
 
 - Update Containerization to 0.59.0. Use the matching init image,

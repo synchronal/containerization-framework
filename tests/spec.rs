@@ -183,8 +183,8 @@ fn round_trips_a_spec_through_a_bundle() {
 
   let bundle = oci::runtime::Bundle::create(&path, &spec).expect("a bundle");
   assert_eq!(bundle.path(), path);
-  assert_eq!(bundle.config_path().expect("a path"), path.join("config.json"));
-  assert_eq!(bundle.rootfs_path().expect("a path"), path.join("rootfs"));
+  assert_eq!(bundle.config_path(), path.join("config.json"));
+  assert_eq!(bundle.rootfs_path(), path.join("rootfs"));
   assert!(path.join("rootfs").is_dir());
 
   assert_eq!(bundle.load_config().expect("the spec"), spec);
@@ -214,10 +214,7 @@ fn writes_a_bundles_config_as_given() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let bundle = oci::runtime::Bundle::create_from_data(directory.path(), b"not a spec").expect("a bundle");
 
-  assert_eq!(
-    std::fs::read(bundle.config_path().expect("a path")).expect("the config"),
-    b"not a spec"
-  );
+  assert_eq!(std::fs::read(bundle.config_path()).expect("the config"), b"not a spec");
   assert!(bundle.load_config().is_err());
 }
 
