@@ -123,16 +123,12 @@ final class CzWriteEntry: @unchecked Sendable {
     CzWriteEntry(entry)
   }
 
-  func hasSize() -> Bool {
-    entry.size != nil
+  func size() -> Int64? {
+    entry.size
   }
 
-  func size() -> Int64 {
-    entry.size ?? 0
-  }
-
-  func setSize(isSet: Bool, size: Int64) {
-    entry.size = isSet ? size : nil
+  func setSize(size: Int64?) {
+    entry.size = size
   }
 
   func permissions() -> UInt16 {
@@ -143,28 +139,20 @@ final class CzWriteEntry: @unchecked Sendable {
     entry.permissions = permissions
   }
 
-  func hasOwner() -> Bool {
-    entry.owner != nil
+  func owner() -> UInt32? {
+    entry.owner
   }
 
-  func owner() -> UInt32 {
-    entry.owner ?? 0
+  func setOwner(owner: UInt32?) {
+    entry.owner = owner
   }
 
-  func setOwner(isSet: Bool, owner: UInt32) {
-    entry.owner = isSet ? owner : nil
+  func group() -> UInt32? {
+    entry.group
   }
 
-  func hasGroup() -> Bool {
-    entry.group != nil
-  }
-
-  func group() -> UInt32 {
-    entry.group ?? 0
-  }
-
-  func setGroup(isSet: Bool, group: UInt32) {
-    entry.group = isSet ? group : nil
+  func setGroup(group: UInt32?) {
+    entry.group = group
   }
 
   func hardlink() -> String? {
@@ -197,40 +185,28 @@ final class CzWriteEntry: @unchecked Sendable {
 
   // Dates, as seconds since 1970.
 
-  func hasContentAccessDate() -> Bool {
-    entry.contentAccessDate != nil
+  func contentAccessDate() -> Double? {
+    entry.contentAccessDate?.timeIntervalSince1970
   }
 
-  func contentAccessDate() -> Double {
-    entry.contentAccessDate?.timeIntervalSince1970 ?? 0
+  func setContentAccessDate(seconds: Double?) {
+    entry.contentAccessDate = seconds.map(Date.init(timeIntervalSince1970:))
   }
 
-  func setContentAccessDate(isSet: Bool, seconds: Double) {
-    entry.contentAccessDate = isSet ? Date(timeIntervalSince1970: seconds) : nil
+  func creationDate() -> Double? {
+    entry.creationDate?.timeIntervalSince1970
   }
 
-  func hasCreationDate() -> Bool {
-    entry.creationDate != nil
+  func setCreationDate(seconds: Double?) {
+    entry.creationDate = seconds.map(Date.init(timeIntervalSince1970:))
   }
 
-  func creationDate() -> Double {
-    entry.creationDate?.timeIntervalSince1970 ?? 0
+  func modificationDate() -> Double? {
+    entry.modificationDate?.timeIntervalSince1970
   }
 
-  func setCreationDate(isSet: Bool, seconds: Double) {
-    entry.creationDate = isSet ? Date(timeIntervalSince1970: seconds) : nil
-  }
-
-  func hasModificationDate() -> Bool {
-    entry.modificationDate != nil
-  }
-
-  func modificationDate() -> Double {
-    entry.modificationDate?.timeIntervalSince1970 ?? 0
-  }
-
-  func setModificationDate(isSet: Bool, seconds: Double) {
-    entry.modificationDate = isSet ? Date(timeIntervalSince1970: seconds) : nil
+  func setModificationDate(seconds: Double?) {
+    entry.modificationDate = seconds.map(Date.init(timeIntervalSince1970:))
   }
 
   func path() -> String? {

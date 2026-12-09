@@ -2089,24 +2089,18 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "newWriteEntry")]
     fn cz_write_entry_new() -> CzResult;
     fn duplicate(self: &CzWriteEntry) -> CzWriteEntry;
-    #[swift_bridge(swift_name = "hasSize")]
-    fn has_size(self: &CzWriteEntry) -> bool;
-    fn size(self: &CzWriteEntry) -> i64;
+    fn size(self: &CzWriteEntry) -> Option<i64>;
     #[swift_bridge(swift_name = "setSize")]
-    fn set_size(self: &CzWriteEntry, #[swift_bridge(label = "isSet")] is_set: bool, size: i64);
+    fn set_size(self: &CzWriteEntry, size: Option<i64>);
     fn permissions(self: &CzWriteEntry) -> u16;
     #[swift_bridge(swift_name = "setPermissions")]
     fn set_permissions(self: &CzWriteEntry, permissions: u16);
-    #[swift_bridge(swift_name = "hasOwner")]
-    fn has_owner(self: &CzWriteEntry) -> bool;
-    fn owner(self: &CzWriteEntry) -> u32;
+    fn owner(self: &CzWriteEntry) -> Option<u32>;
     #[swift_bridge(swift_name = "setOwner")]
-    fn set_owner(self: &CzWriteEntry, #[swift_bridge(label = "isSet")] is_set: bool, owner: u32);
-    #[swift_bridge(swift_name = "hasGroup")]
-    fn has_group(self: &CzWriteEntry) -> bool;
-    fn group(self: &CzWriteEntry) -> u32;
+    fn set_owner(self: &CzWriteEntry, owner: Option<u32>);
+    fn group(self: &CzWriteEntry) -> Option<u32>;
     #[swift_bridge(swift_name = "setGroup")]
-    fn set_group(self: &CzWriteEntry, #[swift_bridge(label = "isSet")] is_set: bool, group: u32);
+    fn set_group(self: &CzWriteEntry, group: Option<u32>);
     fn hardlink(self: &CzWriteEntry) -> Option<String>;
     #[swift_bridge(swift_name = "setHardlink")]
     fn set_hardlink(self: &CzWriteEntry, hardlink: Option<String>);
@@ -2120,24 +2114,18 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "setFileType")]
     fn set_file_type(self: &CzWriteEntry, #[swift_bridge(label = "fileType")] file_type: &str);
     // Dates cross as seconds since 1970.
-    #[swift_bridge(swift_name = "hasContentAccessDate")]
-    fn has_content_access_date(self: &CzWriteEntry) -> bool;
     #[swift_bridge(swift_name = "contentAccessDate")]
-    fn content_access_date(self: &CzWriteEntry) -> f64;
+    fn content_access_date(self: &CzWriteEntry) -> Option<f64>;
     #[swift_bridge(swift_name = "setContentAccessDate")]
-    fn set_content_access_date(self: &CzWriteEntry, #[swift_bridge(label = "isSet")] is_set: bool, seconds: f64);
-    #[swift_bridge(swift_name = "hasCreationDate")]
-    fn has_creation_date(self: &CzWriteEntry) -> bool;
+    fn set_content_access_date(self: &CzWriteEntry, seconds: Option<f64>);
     #[swift_bridge(swift_name = "creationDate")]
-    fn creation_date(self: &CzWriteEntry) -> f64;
+    fn creation_date(self: &CzWriteEntry) -> Option<f64>;
     #[swift_bridge(swift_name = "setCreationDate")]
-    fn set_creation_date(self: &CzWriteEntry, #[swift_bridge(label = "isSet")] is_set: bool, seconds: f64);
-    #[swift_bridge(swift_name = "hasModificationDate")]
-    fn has_modification_date(self: &CzWriteEntry) -> bool;
+    fn set_creation_date(self: &CzWriteEntry, seconds: Option<f64>);
     #[swift_bridge(swift_name = "modificationDate")]
-    fn modification_date(self: &CzWriteEntry) -> f64;
+    fn modification_date(self: &CzWriteEntry) -> Option<f64>;
     #[swift_bridge(swift_name = "setModificationDate")]
-    fn set_modification_date(self: &CzWriteEntry, #[swift_bridge(label = "isSet")] is_set: bool, seconds: f64);
+    fn set_modification_date(self: &CzWriteEntry, seconds: Option<f64>);
     fn path(self: &CzWriteEntry) -> Option<String>;
     #[swift_bridge(swift_name = "setPath")]
     fn set_path(self: &CzWriteEntry, path: Option<String>);

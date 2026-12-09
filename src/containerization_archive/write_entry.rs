@@ -67,14 +67,12 @@ impl<'a> WriteEntry<'a> {
 
   /// `WriteEntry.size`, the entry's size in bytes.
   pub fn size(&self) -> Option<i64> {
-    self.handle.has_size().then(|| self.handle.size())
+    self.handle.size()
   }
 
   /// Sets `WriteEntry.size`.
   pub fn set_size(&mut self, size: Option<i64>) {
-    self
-      .handle
-      .set_size(size.is_some(), size.unwrap_or_default());
+    self.handle.set_size(size);
   }
 
   /// `WriteEntry.permissions`, the entry's mode.
@@ -91,30 +89,26 @@ impl<'a> WriteEntry<'a> {
   /// stored id doesn't fit in a `u32`, by being negative or above
   /// `u32::MAX`, and [`Self::set_owner`] never stores such an id.
   pub fn owner(&self) -> Option<u32> {
-    self.handle.has_owner().then(|| self.handle.owner())
+    self.handle.owner()
   }
 
   /// Sets `WriteEntry.owner`. Swift stores `None` as 0, so after setting
   /// `None`, [`Self::owner`] returns `Some(0)`.
   pub fn set_owner(&mut self, owner: Option<u32>) {
-    self
-      .handle
-      .set_owner(owner.is_some(), owner.unwrap_or_default());
+    self.handle.set_owner(owner);
   }
 
   /// `WriteEntry.group`, the entry's group id. It is `None` only when the
   /// stored id doesn't fit in a `u32`, by being negative or above
   /// `u32::MAX`, and [`Self::set_group`] never stores such an id.
   pub fn group(&self) -> Option<u32> {
-    self.handle.has_group().then(|| self.handle.group())
+    self.handle.group()
   }
 
   /// Sets `WriteEntry.group`. Swift stores `None` as 0, so after setting
   /// `None`, [`Self::group`] returns `Some(0)`.
   pub fn set_group(&mut self, group: Option<u32>) {
-    self
-      .handle
-      .set_group(group.is_some(), group.unwrap_or_default());
+    self.handle.set_group(group);
   }
 
   /// `WriteEntry.hardlink`, the path of the file the entry is a hard link
@@ -160,8 +154,8 @@ impl<'a> WriteEntry<'a> {
   pub fn content_access_date(&self) -> Result<Option<SystemTime>, Error> {
     self
       .handle
-      .has_content_access_date()
-      .then(|| platform::system_time(self.handle.content_access_date()))
+      .content_access_date()
+      .map(platform::system_time)
       .transpose()
   }
 
@@ -169,23 +163,21 @@ impl<'a> WriteEntry<'a> {
   pub fn set_content_access_date(&mut self, date: Option<SystemTime>) {
     self
       .handle
-      .set_content_access_date(date.is_some(), date.map(platform::seconds).unwrap_or_default());
+      .set_content_access_date(date.map(platform::seconds));
   }
 
   /// `WriteEntry.creationDate`. It fails for a date `SystemTime` can't hold.
   pub fn creation_date(&self) -> Result<Option<SystemTime>, Error> {
     self
       .handle
-      .has_creation_date()
-      .then(|| platform::system_time(self.handle.creation_date()))
+      .creation_date()
+      .map(platform::system_time)
       .transpose()
   }
 
   /// Sets `WriteEntry.creationDate`.
   pub fn set_creation_date(&mut self, date: Option<SystemTime>) {
-    self
-      .handle
-      .set_creation_date(date.is_some(), date.map(platform::seconds).unwrap_or_default());
+    self.handle.set_creation_date(date.map(platform::seconds));
   }
 
   /// `WriteEntry.modificationDate`. It fails for a date `SystemTime` can't
@@ -193,8 +185,8 @@ impl<'a> WriteEntry<'a> {
   pub fn modification_date(&self) -> Result<Option<SystemTime>, Error> {
     self
       .handle
-      .has_modification_date()
-      .then(|| platform::system_time(self.handle.modification_date()))
+      .modification_date()
+      .map(platform::system_time)
       .transpose()
   }
 
@@ -202,7 +194,7 @@ impl<'a> WriteEntry<'a> {
   pub fn set_modification_date(&mut self, date: Option<SystemTime>) {
     self
       .handle
-      .set_modification_date(date.is_some(), date.map(platform::seconds).unwrap_or_default());
+      .set_modification_date(date.map(platform::seconds));
   }
 
   /// `WriteEntry.path`, the entry's path in the archive.

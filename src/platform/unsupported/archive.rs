@@ -54,17 +54,14 @@ failing!(
 
 uninhabited!(CzWriteEntry {
   fn duplicate() -> CzWriteEntry;
-  fn has_size() -> bool;
-  fn size() -> i64;
-  fn set_size(bool, i64);
+  fn size() -> Option<i64>;
+  fn set_size(Option<i64>);
   fn permissions() -> u16;
   fn set_permissions(u16);
-  fn has_owner() -> bool;
-  fn owner() -> u32;
-  fn set_owner(bool, u32);
-  fn has_group() -> bool;
-  fn group() -> u32;
-  fn set_group(bool, u32);
+  fn owner() -> Option<u32>;
+  fn set_owner(Option<u32>);
+  fn group() -> Option<u32>;
+  fn set_group(Option<u32>);
   fn hardlink() -> Option<String>;
   fn set_hardlink(Option<String>);
   fn hardlink_utf8() -> Option<String>;
@@ -72,15 +69,12 @@ uninhabited!(CzWriteEntry {
   fn strmode() -> Option<String>;
   fn file_type() -> String;
   fn set_file_type(&str);
-  fn has_content_access_date() -> bool;
-  fn content_access_date() -> f64;
-  fn set_content_access_date(bool, f64);
-  fn has_creation_date() -> bool;
-  fn creation_date() -> f64;
-  fn set_creation_date(bool, f64);
-  fn has_modification_date() -> bool;
-  fn modification_date() -> f64;
-  fn set_modification_date(bool, f64);
+  fn content_access_date() -> Option<f64>;
+  fn set_content_access_date(Option<f64>);
+  fn creation_date() -> Option<f64>;
+  fn set_creation_date(Option<f64>);
+  fn modification_date() -> Option<f64>;
+  fn set_modification_date(Option<f64>);
   fn path() -> Option<String>;
   fn set_path(Option<String>);
   fn path_utf8() -> Option<String>;
