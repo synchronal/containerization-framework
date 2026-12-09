@@ -2,6 +2,10 @@
 //! `register(binaryPath:)` and `deregister()` are Linux only, and aren't
 //! bound.
 
+use crate::error::Error;
+use crate::platform;
+use crate::platform::ffi;
+
 /// `Binfmt.path`.
 pub const PATH: &str = "/proc/sys/fs/binfmt_misc";
 
@@ -52,12 +56,7 @@ impl Entry {
 
   /// `Binfmt.Entry.amd64()`: the entry for amd64 ELF binaries. Its magic and
   /// mask are escapes the kernel reads, not the bytes themselves.
-  pub fn amd64() -> Self {
-    Self::new(
-      "x86_64",
-      r"\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x3e\x00",
-      r"\xff\xff\xff\xff\xff\xfe\xfe\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff",
-      EntryOptions::default(),
-    )
+  pub fn amd64() -> Result<Self, Error> {
+    platform::get(ffi::cz_binfmt_entry_amd64(), "make the amd64 binfmt entry").map(|result| result.binfmt_entry())
   }
 }

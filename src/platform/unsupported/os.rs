@@ -15,6 +15,7 @@ taken!(
   file_info -> CzFileInfo,
   stat -> containerization_os::Stat,
   proc_net_snmp -> containerization_os::linux::ProcNetSnmp,
+  binfmt_entry -> containerization_os::linux::binfmt::Entry,
 );
 
 handles!(CzTerminal, CzFileInfo,);
@@ -34,6 +35,7 @@ failing!(
   cz_proc_net_snmp_new(&str, Option<String>, Option<String>),
   cz_proc_net_snmp_read(Option<i32>),
   cz_file_info(&str),
+  cz_binfmt_entry_amd64(),
 );
 
 uninhabited!(CzTerminal {

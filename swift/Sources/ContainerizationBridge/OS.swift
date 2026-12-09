@@ -318,11 +318,10 @@ func binfmtPath() -> String {
   Binfmt.path
 }
 
-/// For a unit test: `Binfmt.Entry.amd64()`'s fields, in Swift's order.
-func binfmtEntryAmd64() -> RustVec<RustString> {
+func binfmtEntryAmd64() -> CzResult {
   let entry = Binfmt.Entry.amd64()
 
-  return rustStrings([entry.name, entry.type, entry.offset, entry.magic, entry.mask, entry.flags])
+  return CzResult { [entry.name, entry.type, entry.offset, entry.magic, entry.mask, entry.flags] }
 }
 
 extension CzResult {

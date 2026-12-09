@@ -2418,12 +2418,12 @@ pub(crate) mod ffi {
     fn stat_unsigned(self: &CzResult) -> Vec<u64>;
     #[swift_bridge(swift_name = "statSigned")]
     fn stat_signed(self: &CzResult) -> Vec<i64>;
-    // For a unit test: `Binfmt.path`, and `Binfmt.Entry.amd64()`'s fields in
-    // Swift's order.
+    // For a unit test: `Binfmt.path`.
     #[swift_bridge(swift_name = "binfmtPath")]
     fn cz_binfmt_path() -> String;
+    // `Binfmt.Entry.amd64()`. The result holds its fields in Swift's order.
     #[swift_bridge(swift_name = "binfmtEntryAmd64")]
-    fn cz_binfmt_entry_amd64() -> Vec<String>;
+    fn cz_binfmt_entry_amd64() -> CzResult;
     // A `KeychainQuery.Error`'s case and a result holding a list of what the
     // case carries, a `File.Error`'s errno, and a `CapabilityParsingError`'s
     // case and value.

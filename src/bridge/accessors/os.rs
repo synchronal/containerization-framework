@@ -25,6 +25,20 @@ impl binfmt::Entry {
 }
 
 impl ffi::CzResult {
+  /// The `Binfmt.Entry` a result holds as its fields.
+  pub(crate) fn binfmt_entry(&self) -> binfmt::Entry {
+    let [name, r#type, offset, magic, mask, flags] = accessors::fixed(self.strings(), "a `Binfmt.Entry`'s fields");
+
+    binfmt::Entry {
+      name,
+      r#type,
+      offset,
+      magic,
+      mask,
+      flags,
+    }
+  }
+
   /// The `Stat` a result holds.
   pub(crate) fn stat(&self) -> containerization_os::Stat {
     let [dev, ino, mode, nlink, uid, gid, rdev] = accessors::fixed(self.stat_unsigned(), "a `Stat`'s unsigned fields");
@@ -281,21 +295,19 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_binfmt_values() {
-    let amd64 = containerization_os::linux::binfmt::Entry::amd64();
-
+  fn copies_swifts_binfmt_path() {
     assert_eq!(ffi::cz_binfmt_path(), containerization_os::linux::binfmt::PATH);
+  }
+
+  #[test]
+  fn reads_swifts_amd64_binfmt_entry() {
+    let amd64 = containerization_os::linux::binfmt::Entry::amd64().expect("an entry");
+
     assert_eq!(
-      ffi::cz_binfmt_entry_amd64(),
-      [
-        amd64.name,
-        amd64.r#type,
-        amd64.offset,
-        amd64.magic,
-        amd64.mask,
-        amd64.flags,
-      ]
+      (amd64.name.as_str(), amd64.r#type.as_str(), amd64.flags.as_str()),
+      ("x86_64", "M", "CF")
     );
+    assert!(amd64.magic.starts_with(r"\x7fELF"), "{}", amd64.magic);
   }
 
   #[test]

@@ -16,6 +16,8 @@
   `Error::Unavailable` off macOS.
 - `volume_subpath::to_mount_option` asks Swift rather than reimplementing it,
   so it returns a `Result`, which is `Error::Unavailable` off macOS.
+- `binfmt::Entry::amd64` asks Swift rather than reimplementing it, so it
+  returns a `Result`, which is `Error::Unavailable` off macOS.
 
 ## v0.17.0
 
