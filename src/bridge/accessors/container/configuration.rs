@@ -277,10 +277,14 @@ mod tests {
     assert_eq!(process.arguments_len(), 2);
     assert_eq!(process.arguments_at(1), "hello");
 
-    let mount = container::Mount {
-      runtime_options: mount::RuntimeOptions::Virtiofs(vec!["cache=auto".into()]),
-      ..container::Mount::share("/Users/user/workspace", "/workspace", &["ro"], &[])
-    };
+    let mount = container::Mount::share(
+      "/Users/user/workspace",
+      "/workspace",
+      mount::MountOptions {
+        options: &["ro"],
+        runtime_options: &["cache=auto"],
+      },
+    );
 
     assert_eq!(mount.options_len(), 1);
     assert_eq!(mount.options_at(0), "ro");
@@ -328,7 +332,7 @@ mod tests {
     ));
     assert_eq!(configuration.seccomp_profile(), &profile);
 
-    let mount = container::Mount::block("ext4", "/images/data.ext4", "/data", &[], &[]);
+    let mount = container::Mount::block("ext4", "/images/data.ext4", "/data", Default::default());
     assert!(matches!(
       mount.runtime_options_kind(),
       ffi::RuntimeOptionsKind::Virtioblk
@@ -356,8 +360,9 @@ mod tests {
     configuration
       .process_mut()
       .set_arguments(vec!["/bin/true".into()]);
-    let socket = container::UnixSocketConfiguration::new(Path::new("/host.sock"), Path::new("/guest.sock"))
-      .expect("a socket configuration");
+    let socket =
+      container::UnixSocketConfiguration::new(Path::new("/host.sock"), Path::new("/guest.sock"), Default::default())
+        .expect("a socket configuration");
     configuration.clear_sockets();
     configuration.push_socket(socket.handle.duplicate());
 

@@ -34,8 +34,7 @@ fn boots_a_virtual_machine_of_its_own() {
       vec![cfw::containerization::container::Mount::share(
         shared.path().display().to_string(),
         "/mnt/shared",
-        &[],
-        &[],
+        Default::default(),
       )],
     )]
     .into(),
@@ -91,7 +90,7 @@ fn boots_a_virtual_machine_of_its_own() {
     "a finished listener has no connections"
   );
 
-  let block = cfw::containerization::container::Mount::block("ext4", "/nonexistent.ext4", "/data", &[], &[]);
+  let block = cfw::containerization::container::Mount::block("ext4", "/nonexistent.ext4", "/data", Default::default());
   assert!(
     instance.hotplug(block, "hotplugged").block_on().is_err(),
     "a VM without a hotplug provider can't hotplug"
@@ -401,6 +400,7 @@ fn stops_a_socket_relay_by_the_configuration_that_started_it() {
   let socket = cfw::containerization::container::UnixSocketConfiguration::new(
     &host.path().join("relayed.sock"),
     Path::new("/tmp/cfw-relay/relayed.sock"),
+    Default::default(),
   )
   .expect("a socket configuration");
   assert_eq!(
@@ -497,7 +497,7 @@ fn pauses_and_resumes_a_container_on_its_own_manager() {
 #[test]
 fn makes_a_container_from_a_configuration() {
   let vmm = support::store::vmm();
-  let rootfs = cfw::containerization::container::Mount::block("ext4", "/rootfs.ext4", "/", &[], &[]);
+  let rootfs = cfw::containerization::container::Mount::block("ext4", "/rootfs.ext4", "/", Default::default());
   let configuration = cfw::containerization::container::linux_container::Configuration {
     hostname: Some("configured".to_string()),
     ..Default::default()
@@ -525,7 +525,7 @@ fn makes_a_container_from_a_configuration() {
     "a container has no VM before it's created"
   );
 
-  let not_a_block = cfw::containerization::container::Mount::any("tmpfs", "tmpfs", "/", &[], &[]);
+  let not_a_block = cfw::containerization::container::Mount::any("tmpfs", "tmpfs", "/", Default::default());
   assert!(
     cfw::containerization::container::LinuxContainer::new(
       "cfw-test-vmm-not-a-block",

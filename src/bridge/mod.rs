@@ -3555,7 +3555,12 @@ pub(crate) mod ffi {
     // `CModeT`.
     type CzUnixSocketConfiguration;
     #[swift_bridge(swift_name = "unixSocketConfiguration")]
-    fn cz_unix_socket_configuration_new(source: &str, destination: &str) -> CzResult;
+    fn cz_unix_socket_configuration_new(
+      source: &str,
+      destination: &str,
+      permissions: Option<u16>,
+      direction: SocketDirection,
+    ) -> CzResult;
     #[swift_bridge(swift_name = "unixSocketConfiguration")]
     fn unix_socket_configuration(self: &CzResult) -> CzUnixSocketConfiguration;
     fn duplicate(self: &CzUnixSocketConfiguration) -> CzUnixSocketConfiguration;

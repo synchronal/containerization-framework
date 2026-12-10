@@ -8,7 +8,7 @@ taken!(unix_socket_configuration -> CzUnixSocketConfiguration);
 
 handles!(CzUnixSocketConfiguration);
 
-failing!(cz_unix_socket_configuration_new(&str, &str));
+failing!(cz_unix_socket_configuration_new(&str, &str, Option<u16>, SocketDirection));
 
 uninhabited!(CzUnixSocketConfiguration {
   fn duplicate() -> CzUnixSocketConfiguration;

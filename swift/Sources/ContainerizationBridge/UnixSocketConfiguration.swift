@@ -60,23 +60,39 @@ public final class CzUnixSocketConfiguration: @unchecked Sendable {
   }
 
   func setDirection(direction: SocketDirection) {
-    configuration.direction =
-      switch direction {
-      case .Into: .into
-      case .OutOf: .outOf
-      }
+    configuration.direction = direction.direction
   }
 }
 
-/// `UnixSocketConfiguration(source:destination:)`, with its other arguments at
-/// their defaults. It can't fail, but returns a result so that Rust's
-/// stand-in elsewhere can.
-func unixSocketConfiguration(source: RustStr, destination: RustStr) -> CzResult {
+extension SocketDirection {
+  fileprivate var direction: UnixSocketConfiguration.Direction {
+    switch self {
+    case .Into: .into
+    case .OutOf: .outOf
+    }
+  }
+}
+
+/// `UnixSocketConfiguration(source:destination:permissions:direction:)`. It
+/// can't fail, but returns a result so that Rust's stand-in elsewhere can.
+func unixSocketConfiguration(
+  source: RustStr,
+  destination: RustStr,
+  permissions: UInt16?,
+  direction: SocketDirection
+) -> CzResult {
   let source = URL(filePath: source.toString())
   let destination = URL(filePath: destination.toString())
 
   return CzResult {
-    CzUnixSocketConfiguration(UnixSocketConfiguration(source: source, destination: destination))
+    CzUnixSocketConfiguration(
+      UnixSocketConfiguration(
+        source: source,
+        destination: destination,
+        permissions: permissions.map(FilePermissions.init(rawValue:)),
+        direction: direction.direction
+      )
+    )
   }
 }
 

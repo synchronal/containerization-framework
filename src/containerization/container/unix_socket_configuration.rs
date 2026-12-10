@@ -1,4 +1,5 @@
-//! `UnixSocketConfiguration`, and its nested `UnixSocketConfiguration.Direction`.
+//! `UnixSocketConfiguration`, its nested `UnixSocketConfiguration.Direction`,
+//! and the [`UnixSocketConfigurationOptions`] its init takes.
 
 use crate::error::Error;
 use crate::platform;
@@ -17,6 +18,26 @@ pub enum Direction {
 
 same_variants!(Direction, ffi::SocketDirection { Into, OutOf });
 
+/// The defaulted arguments of
+/// `UnixSocketConfiguration(source:destination:permissions:direction:)`.
+/// [`Default`] uses Swift's defaults: no permissions, and
+/// [`Direction::Into`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct UnixSocketConfigurationOptions {
+  /// A mode's raw value.
+  pub permissions: Option<u16>,
+  pub direction: Direction,
+}
+
+impl Default for UnixSocketConfigurationOptions {
+  fn default() -> Self {
+    Self {
+      permissions: None,
+      direction: Direction::Into,
+    }
+  }
+}
+
 /// `UnixSocketConfiguration`.
 ///
 /// It holds the Swift value, because Swift gives each configuration a
@@ -31,13 +52,12 @@ unsafe impl Send for UnixSocketConfiguration {}
 unsafe impl Sync for UnixSocketConfiguration {}
 
 impl UnixSocketConfiguration {
-  /// `UnixSocketConfiguration(source:destination:)`, with the other arguments
-  /// left at their defaults.
-  pub fn new(source: &Path, destination: &Path) -> Result<Self, Error> {
+  /// `UnixSocketConfiguration(source:destination:permissions:direction:)`.
+  pub fn new(source: &Path, destination: &Path, options: UnixSocketConfigurationOptions) -> Result<Self, Error> {
     let source = platform::path(source)?;
     let destination = platform::path(destination)?;
     let result = platform::get(
-      ffi::cz_unix_socket_configuration_new(source, destination),
+      ffi::cz_unix_socket_configuration_new(source, destination, options.permissions, options.direction.into()),
       format!("configure a socket relay from {source} to {destination}"),
     )?;
 

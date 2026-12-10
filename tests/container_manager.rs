@@ -217,7 +217,7 @@ fn creates_a_container_on_a_served_snapshot_beneath_a_writable_layer() {
   let socket = std::path::PathBuf::from(format!("/tmp/cfw-nbd-manager-{}.sock", std::process::id()));
   let server =
     cfw::containerization_test_support::NBDServer::new(&snapshot, &socket).expect("the snapshot should be served");
-  let rootfs = cfw::containerization::container::Mount::block("ext4", server.url(), "/", &[], &[]);
+  let rootfs = cfw::containerization::container::Mount::block("ext4", server.url(), "/", Default::default());
 
   let booted = Container::boot_with_writable_layer("cfw-test-manager-served", rootfs, 64 * 1024 * 1024);
   let writable_layer = booted
@@ -267,7 +267,7 @@ fn removes_the_directory_of_a_container_it_failed_to_create() {
     .create_with_rootfs_and_writable_layer_size(
       name,
       &image,
-      cfw::containerization::container::Mount::block("ext4", "/nowhere/rootfs.ext4", "/", &[], &[]),
+      cfw::containerization::container::Mount::block("ext4", "/nowhere/rootfs.ext4", "/", Default::default()),
       16 * 1024 * 1024,
       Default::default(),
       move |_| {

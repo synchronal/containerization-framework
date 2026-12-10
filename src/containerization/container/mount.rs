@@ -1,4 +1,5 @@
-//! `Mount`, its nested `Mount.RuntimeOptions`, and the
+//! `Mount`, its nested `Mount.RuntimeOptions`, the [`MountOptions`]
+//! `Mount::share`, `Mount::block` and `Mount::any` take, and the
 //! [`SharedMountOptions`] `Mount::shared_mount` takes.
 
 use crate::cloud_hypervisor;
@@ -16,6 +17,14 @@ pub enum RuntimeOptions {
   /// whole volume, if there is one.
   Shared(Option<String>),
   Any(Vec<String>),
+}
+
+/// The defaulted arguments of `Mount.share`, `Mount.block` and `Mount.any`.
+/// [`Default`] uses Swift's defaults: no options and no runtime options.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MountOptions<'a> {
+  pub options: &'a [&'a str],
+  pub runtime_options: &'a [&'a str],
 }
 
 /// The defaulted arguments of
@@ -40,56 +49,46 @@ pub struct Mount {
 }
 
 impl Mount {
-  /// `Mount.share(source:destination:options:runtimeOptions:)`. Swift's
-  /// `options` and `runtimeOptions` default to `[]`.
-  pub fn share(
-    source: impl Into<String>,
-    destination: impl Into<String>,
-    options: &[&str],
-    runtime_options: &[&str],
-  ) -> Self {
+  /// `Mount.share(source:destination:options:runtimeOptions:)`.
+  pub fn share(source: impl Into<String>, destination: impl Into<String>, options: MountOptions<'_>) -> Self {
     Self {
       r#type: "virtiofs".to_string(),
       source: source.into(),
       destination: destination.into(),
-      options: strings(options),
-      runtime_options: RuntimeOptions::Virtiofs(strings(runtime_options)),
+      options: strings(options.options),
+      runtime_options: RuntimeOptions::Virtiofs(strings(options.runtime_options)),
     }
   }
 
   /// `Mount.block(format:source:destination:options:runtimeOptions:)`.
-  /// Swift's `options` and `runtimeOptions` default to `[]`.
   pub fn block(
     format: impl Into<String>,
     source: impl Into<String>,
     destination: impl Into<String>,
-    options: &[&str],
-    runtime_options: &[&str],
+    options: MountOptions<'_>,
   ) -> Self {
     Self {
       r#type: format.into(),
       source: source.into(),
       destination: destination.into(),
-      options: strings(options),
-      runtime_options: RuntimeOptions::Virtioblk(strings(runtime_options)),
+      options: strings(options.options),
+      runtime_options: RuntimeOptions::Virtioblk(strings(options.runtime_options)),
     }
   }
 
-  /// `Mount.any(type:source:destination:options:runtimeOptions:)`. Swift's
-  /// `options` and `runtimeOptions` default to `[]`.
+  /// `Mount.any(type:source:destination:options:runtimeOptions:)`.
   pub fn any(
     r#type: impl Into<String>,
     source: impl Into<String>,
     destination: impl Into<String>,
-    options: &[&str],
-    runtime_options: &[&str],
+    options: MountOptions<'_>,
   ) -> Self {
     Self {
       r#type: r#type.into(),
       source: source.into(),
       destination: destination.into(),
-      options: strings(options),
-      runtime_options: RuntimeOptions::Any(strings(runtime_options)),
+      options: strings(options.options),
+      runtime_options: RuntimeOptions::Any(strings(options.runtime_options)),
     }
   }
 
@@ -150,17 +149,33 @@ mod tests {
 
   #[test]
   fn builds_mounts_of_each_kind() {
-    let share = Mount::share("/Users/user/workspace", "/workspace", &["ro"], &[]);
+    let share = Mount::share(
+      "/Users/user/workspace",
+      "/workspace",
+      MountOptions {
+        options: &["ro"],
+        ..Default::default()
+      },
+    );
     assert_eq!(share.r#type, "virtiofs");
     assert_eq!(share.options, ["ro"]);
     assert_eq!(share.runtime_options, RuntimeOptions::Virtiofs(vec![]));
 
     assert_eq!(
-      Mount::block("ext4", "/images/data.ext4", "/data", &[], &["vda"]).runtime_options,
+      Mount::block(
+        "ext4",
+        "/images/data.ext4",
+        "/data",
+        MountOptions {
+          runtime_options: &["vda"],
+          ..Default::default()
+        }
+      )
+      .runtime_options,
       RuntimeOptions::Virtioblk(vec!["vda".into()])
     );
     assert_eq!(
-      Mount::any("tmpfs", "tmpfs", "/scratch", &[], &[]).runtime_options,
+      Mount::any("tmpfs", "tmpfs", "/scratch", Default::default()).runtime_options,
       RuntimeOptions::Any(vec![])
     );
   }

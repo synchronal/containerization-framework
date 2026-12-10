@@ -29,6 +29,12 @@
 - Merged `Signal::parse_from` into `Signal::parse`, which now takes an
   optional signal map. Use `Signal::parse(name, None)` to parse with Linux's
   signals, as before.
+- `Mount::share`, `Mount::block` and `Mount::any` take their options and
+  runtime options in a `MountOptions`. Pass `Default::default()` where you
+  passed `&[], &[]`.
+- `UnixSocketConfiguration::new` takes a `UnixSocketConfigurationOptions`,
+  so you can set the permissions and direction when you make one. Pass
+  `Default::default()` to keep the old behavior.
 
 ## v0.17.0
 

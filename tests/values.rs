@@ -47,7 +47,15 @@ fn copies_a_mounts_source() {
   let copy = directory.path().join("copy.img");
   std::fs::write(&source, b"blocks").expect("a file");
 
-  let mount = cfw::containerization::container::Mount::block("ext4", source.to_str().unwrap(), "/data", &["ro"], &[]);
+  let mount = cfw::containerization::container::Mount::block(
+    "ext4",
+    source.to_str().unwrap(),
+    "/data",
+    cfw::containerization::container::mount::MountOptions {
+      options: &["ro"],
+      ..Default::default()
+    },
+  );
   let cloned = mount.clone_to(copy.to_str().unwrap()).expect("a copy");
 
   assert_eq!(std::fs::read(&copy).expect("the copy"), b"blocks");
@@ -88,7 +96,7 @@ fn keeps_a_shared_mounts_subpath_through_swift() {
 
 #[test]
 fn says_which_mount_it_could_not_copy() {
-  let mount = cfw::containerization::container::Mount::block("ext4", "/nowhere/disk.img", "/data", &[], &[]);
+  let mount = cfw::containerization::container::Mount::block("ext4", "/nowhere/disk.img", "/data", Default::default());
 
   let error = mount
     .clone_to("/nowhere/copy.img")
@@ -106,13 +114,32 @@ fn hashes_a_mounts_source_through_symlinks() {
   std::os::unix::fs::symlink(&shared, &link).expect("a symlink");
 
   let hash = |path: &std::path::Path| {
-    cfw::containerization::container::Mount::share(path.to_str().unwrap(), "/shared", &[], &[])
+    cfw::containerization::container::Mount::share(path.to_str().unwrap(), "/shared", Default::default())
       .tag_hash()
       .expect("a hash")
   };
 
   assert_eq!(hash(&shared).len(), 36);
   assert_eq!(hash(&shared), hash(&link));
+}
+
+#[test]
+fn makes_a_socket_configuration_with_its_options() {
+  let socket = cfw::containerization::container::UnixSocketConfiguration::new(
+    std::path::Path::new("/guest.sock"),
+    std::path::Path::new("/host.sock"),
+    cfw::containerization::container::unix_socket_configuration::UnixSocketConfigurationOptions {
+      permissions: Some(0o600),
+      direction: cfw::containerization::container::unix_socket_configuration::Direction::OutOf,
+    },
+  )
+  .expect("a socket configuration");
+
+  assert_eq!(socket.permissions(), Some(0o600));
+  assert_eq!(
+    socket.direction(),
+    cfw::containerization::container::unix_socket_configuration::Direction::OutOf
+  );
 }
 
 #[test]
@@ -133,16 +160,24 @@ fn tells_block_mounts_from_others() {
     cfw::containerization::container::mount::RuntimeOptions::Shared(None)
   );
   assert!(!shared.is_block());
-  assert!(cfw::containerization::container::Mount::block("ext4", "/disk.img", "/data", &[], &[]).is_block());
+  assert!(cfw::containerization::container::Mount::block("ext4", "/disk.img", "/data", Default::default()).is_block());
 }
 
 #[test]
 fn describes_a_block_mount_as_a_cloud_hypervisor_disk() {
   let disk = |options: &[&str], runtime_options: &[&str]| {
-    cfw::containerization::container::Mount::block("ext4", "/disk.img", "/data", options, runtime_options)
-      .ch_disk_config("vda")
-      .expect("the disk config")
-      .expect("a block mount is a disk")
+    cfw::containerization::container::Mount::block(
+      "ext4",
+      "/disk.img",
+      "/data",
+      cfw::containerization::container::mount::MountOptions {
+        options,
+        runtime_options,
+      },
+    )
+    .ch_disk_config("vda")
+    .expect("the disk config")
+    .expect("a block mount is a disk")
   };
 
   assert_eq!(
@@ -162,7 +197,7 @@ fn describes_a_block_mount_as_a_cloud_hypervisor_disk() {
     "only the bare flag asks for direct I/O"
   );
   assert_eq!(
-    cfw::containerization::container::Mount::share("/shared", "/shared", &[], &[])
+    cfw::containerization::container::Mount::share("/shared", "/shared", Default::default())
       .ch_disk_config("vda")
       .expect("the disk config"),
     None,

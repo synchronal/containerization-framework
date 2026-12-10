@@ -111,7 +111,15 @@ pub fn initfs() -> cfw::containerization::container::Mount {
     std::fs::rename(&partial, &path).expect("the unpacked init block should be renamed into place");
   }
 
-  cfw::containerization::container::Mount::block("ext4", path.display().to_string(), "/", &["ro"], &[])
+  cfw::containerization::container::Mount::block(
+    "ext4",
+    path.display().to_string(),
+    "/",
+    cfw::containerization::container::mount::MountOptions {
+      options: &["ro"],
+      ..Default::default()
+    },
+  )
 }
 
 /// A manager booting [`kernel`] and [`initfs`].

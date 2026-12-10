@@ -7,6 +7,7 @@ use super::ContainerStatistics;
 use super::Mount;
 use super::StatCategory;
 use super::UnixSocketConfiguration;
+use super::mount;
 use crate::containerization::GIB;
 use crate::containerization::network;
 use crate::containerization::process;
@@ -467,24 +468,22 @@ impl LinuxContainer {
     let defaults = ["nosuid", "noexec", "nodev"];
 
     vec![
-      Mount::any("proc", "proc", "/proc", &[], &[]),
-      Mount::any("sysfs", "sysfs", "/sys", &defaults, &[]),
-      Mount::any("devtmpfs", "none", "/dev", &["nosuid", "mode=755"], &[]),
-      Mount::any("mqueue", "mqueue", "/dev/mqueue", &defaults, &[]),
-      Mount::any(
+      any_mount("proc", "proc", "/proc", &[]),
+      any_mount("sysfs", "sysfs", "/sys", &defaults),
+      any_mount("devtmpfs", "none", "/dev", &["nosuid", "mode=755"]),
+      any_mount("mqueue", "mqueue", "/dev/mqueue", &defaults),
+      any_mount(
         "tmpfs",
         "tmpfs",
         "/dev/shm",
         &["nosuid", "noexec", "nodev", "mode=1777", "size=65536k"],
-        &[],
       ),
-      Mount::any("cgroup2", "none", "/sys/fs/cgroup", &defaults, &[]),
-      Mount::any(
+      any_mount("cgroup2", "none", "/sys/fs/cgroup", &defaults),
+      any_mount(
         "devpts",
         "devpts",
         "/dev/pts",
         &["nosuid", "noexec", "newinstance", "gid=5", "mode=0620", "ptmxmode=0666"],
-        &[],
       ),
     ]
   }
@@ -517,27 +516,39 @@ impl LinuxContainer {
     let defaults = ["nosuid", "noexec", "nodev"];
 
     vec![
-      Mount::any("proc", "proc", "/proc", &[], &[]),
-      Mount::any("tmpfs", "tmpfs", "/dev", &["nosuid", "mode=755", "size=65536k"], &[]),
-      Mount::any(
+      any_mount("proc", "proc", "/proc", &[]),
+      any_mount("tmpfs", "tmpfs", "/dev", &["nosuid", "mode=755", "size=65536k"]),
+      any_mount(
         "devpts",
         "devpts",
         "/dev/pts",
         &["nosuid", "noexec", "newinstance", "gid=5", "mode=0620", "ptmxmode=0666"],
-        &[],
       ),
-      Mount::any("sysfs", "sysfs", "/sys", &defaults, &[]),
-      Mount::any("mqueue", "mqueue", "/dev/mqueue", &defaults, &[]),
-      Mount::any(
+      any_mount("sysfs", "sysfs", "/sys", &defaults),
+      any_mount("mqueue", "mqueue", "/dev/mqueue", &defaults),
+      any_mount(
         "tmpfs",
         "tmpfs",
         "/dev/shm",
         &["nosuid", "noexec", "nodev", "mode=1777", "size=65536k"],
-        &[],
       ),
-      Mount::any("cgroup2", "none", "/sys/fs/cgroup", &defaults, &[]),
+      any_mount("cgroup2", "none", "/sys/fs/cgroup", &defaults),
     ]
   }
+}
+
+/// `Mount.any(type:source:destination:options:)`, as the default mounts use
+/// it.
+fn any_mount(r#type: &str, source: &str, destination: &str, options: &[&str]) -> Mount {
+  Mount::any(
+    r#type,
+    source,
+    destination,
+    mount::MountOptions {
+      options,
+      ..Default::default()
+    },
+  )
 }
 
 /// Returns a `Mount?` as it crosses to Swift. The mount stands for `nil` when
@@ -545,7 +556,7 @@ impl LinuxContainer {
 fn writable_layer_crossing(writable_layer: Option<Mount>) -> (bool, Mount) {
   match writable_layer {
     Some(writable_layer) => (true, writable_layer),
-    None => (false, Mount::any("", "", "", &[], &[])),
+    None => (false, Mount::any("", "", "", Default::default())),
   }
 }
 

@@ -122,15 +122,19 @@ fn mounts_what_it_is_given() {
     mounts.push(cfw::containerization::container::Mount::share(
       &source,
       "/shared",
-      &["ro"],
-      &[],
+      cfw::containerization::container::mount::MountOptions {
+        options: &["ro"],
+        ..Default::default()
+      },
     ));
     mounts.push(cfw::containerization::container::Mount::any(
       "tmpfs",
       "tmpfs",
       "/scratch",
-      &["size=1m"],
-      &[],
+      cfw::containerization::container::mount::MountOptions {
+        options: &["size=1m"],
+        ..Default::default()
+      },
     ));
   });
 
@@ -383,7 +387,7 @@ fn carries_a_seccomp_profile_of_its_own() {
   // This container is never created, so its rootfs needn't exist.
   let carried = cfw::containerization::container::LinuxContainer::new(
     "cfw-test-config-seccomp-profile-carried",
-    cfw::containerization::container::Mount::block("ext4", "/rootfs.ext4", "/", &[], &[]),
+    cfw::containerization::container::Mount::block("ext4", "/rootfs.ext4", "/", Default::default()),
     &support::store::vmm(),
     cfw::containerization::container::linux_container::LinuxContainerOptions {
       vm: support::vm(),
