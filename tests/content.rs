@@ -53,7 +53,10 @@ fn reads_part_of_a_blob() {
     .expect("the image's index");
   let whole = content.data().expect("the index's bytes");
 
-  assert_eq!(content.data_range(1, 4).expect("a read"), Some(whole[1..5].to_vec()));
+  assert_eq!(
+    content.data_offset_length(1, 4).expect("a read"),
+    Some(whole[1..5].to_vec())
+  );
 }
 
 #[test]
@@ -65,7 +68,7 @@ fn refuses_a_length_swifts_int_cannot_hold() {
     .expect("the image's index");
 
   let error = content
-    .data_range(0, usize::MAX)
+    .data_offset_length(0, usize::MAX)
     .expect_err("a length above Int.max");
 
   assert!(error.to_string().contains("length"), "{error}");

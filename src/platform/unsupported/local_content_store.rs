@@ -37,5 +37,5 @@ uninhabited!(CzContent {
   fn digest() -> CzResult;
   fn size() -> CzResult;
   fn data() -> CzResult;
-  fn data_range(u64, usize) -> CzResult;
+  fn data_offset_length(u64, usize) -> CzResult;
 });

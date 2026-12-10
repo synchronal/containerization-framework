@@ -88,7 +88,7 @@ uninhabited!(CzWriteEntry {
 uninhabited!(CzArchiveWriter {
   fn new_entry() -> CzWriteEntry;
   fn open(&str) -> CzResult;
-  fn open_with_file_descriptor(i32) -> CzResult;
+  fn open_file_descriptor(i32) -> CzResult;
   fn finish_encoding() -> CzResult;
   fn make_transaction_writer() -> CzArchiveWriterTransaction;
   fn write_entry(CzWriteEntry, bool, Vec<u8>) -> CzResult;

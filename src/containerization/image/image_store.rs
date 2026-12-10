@@ -1,6 +1,6 @@
 //! `ImageStore`, and the options for its `pull`, `platforms`, `push`es,
 //! `getInitImage` and `load(from:as:...)`: [`PullOptions`],
-//! [`PlatformsOptions`], [`PushOptions`], [`PushAllOptions`],
+//! [`PlatformsOptions`], [`PushOptions`], [`PushReferencesOptions`],
 //! [`GetInitImageOptions`] and [`LoadAsOptions`].
 
 use super::Description;
@@ -85,7 +85,7 @@ impl fmt::Debug for PushOptions {
 /// `ImageStore.push(references:...)`'s defaulted arguments. [`Default`] uses
 /// Swift's defaults: three concurrent uploads, not insecure, and every other
 /// argument `nil`.
-pub struct PushAllOptions {
+pub struct PushReferencesOptions {
   pub platform: Option<containerization_oci::image::Platform>,
   pub insecure: bool,
   pub auth: Option<containerization_oci::client::Authentication>,
@@ -93,7 +93,7 @@ pub struct PushAllOptions {
   pub progress: Option<containerization_extras::ProgressHandler>,
 }
 
-impl Default for PushAllOptions {
+impl Default for PushReferencesOptions {
   fn default() -> Self {
     Self {
       platform: None,
@@ -106,10 +106,10 @@ impl Default for PushAllOptions {
 }
 
 /// Leaves out the progress handler, which is a closure.
-impl fmt::Debug for PushAllOptions {
+impl fmt::Debug for PushReferencesOptions {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
-      .debug_struct("PushAllOptions")
+      .debug_struct("PushReferencesOptions")
       .field("platform", &self.platform)
       .field("insecure", &self.insecure)
       .field("auth", &self.auth)
@@ -334,14 +334,14 @@ impl ImageStore {
   /// `ImageStore.push(references:platform:insecure:auth:maxConcurrentUploads:progress:)`.
   /// Rust has no overloading, and the suffix tells it apart from
   /// [`Self::push`].
-  pub async fn push_all(&self, references: &[&str], options: PushAllOptions) -> Result<(), Error> {
+  pub async fn push_references(&self, references: &[&str], options: PushReferencesOptions) -> Result<(), Error> {
     let (has_platform, platform) = containerization_oci::image::Platform::crossing(options.platform.as_ref());
     let auth = containerization_oci::client::Authentication::crossing(options.auth.as_ref())?;
 
     platform::progressing(options.progress, |progress| {
       platform::awaiting(
         |completion| {
-          self.handle.push_all(
+          self.handle.push_references(
             strings(references),
             has_platform,
             platform,

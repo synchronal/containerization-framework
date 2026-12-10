@@ -139,7 +139,7 @@ final class CzImageStore: Sendable {
     }
   }
 
-  func pushAll(
+  func pushReferences(
     references: RustVec<RustString>,
     hasPlatform: Bool,
     platform: RustPlatform,

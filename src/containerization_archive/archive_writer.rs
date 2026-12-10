@@ -84,9 +84,9 @@ impl ArchiveWriter {
 
   /// `ArchiveWriter.open(fileDescriptor:)`. The caller keeps `file_descriptor`
   /// open while the writer writes to it, and closes it afterwards.
-  pub fn open_with_file_descriptor(&self, file_descriptor: RawFd) -> Result<(), Error> {
+  pub fn open_file_descriptor(&self, file_descriptor: RawFd) -> Result<(), Error> {
     platform::get(
-      self.handle.open_with_file_descriptor(file_descriptor),
+      self.handle.open_file_descriptor(file_descriptor),
       format!("open file descriptor {file_descriptor} for an archive"),
     )
     .map(drop)

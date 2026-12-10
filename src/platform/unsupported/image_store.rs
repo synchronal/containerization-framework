@@ -75,7 +75,7 @@ uninhabited!(CzImageStore {
     platform::Progress,
     Completion,
   ) -> CzTask;
-  fn push_all(
+  fn push_references(
     Vec<String>,
     bool,
     containerization_oci::image::Platform,

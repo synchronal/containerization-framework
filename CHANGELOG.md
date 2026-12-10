@@ -18,6 +18,10 @@
   so it returns a `Result`, which is `Error::Unavailable` off macOS.
 - `binfmt::Entry::amd64` asks Swift rather than reimplementing it, so it
   returns a `Result`, which is `Error::Unavailable` off macOS.
+- Renamed `ImageStore::push_all` to `push_references` and `PushAllOptions` to
+  `PushReferencesOptions`, `Content::data_range` to `data_offset_length`, and
+  `ArchiveWriter::open_with_file_descriptor` to `open_file_descriptor`, after
+  the Swift argument labels that tell each overload apart.
 
 ## v0.17.0
 

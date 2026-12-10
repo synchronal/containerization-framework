@@ -78,9 +78,9 @@ impl Content {
   }
 
   /// `Content.data(offset:length:)`.
-  pub fn data_range(&self, offset: u64, length: usize) -> Result<Option<Vec<u8>>, Error> {
+  pub fn data_offset_length(&self, offset: u64, length: usize) -> Result<Option<Vec<u8>>, Error> {
     let result = platform::get(
-      self.handle.data_range(offset, length),
+      self.handle.data_offset_length(offset, length),
       format!("read {}", self.path().display()),
     )?;
 

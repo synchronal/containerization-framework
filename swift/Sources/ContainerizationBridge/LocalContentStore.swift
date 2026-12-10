@@ -143,7 +143,7 @@ final class CzContent: Sendable {
     CzResult { try content!.data() }
   }
 
-  func dataRange(offset: UInt64, length: UInt) -> CzResult {
+  func dataOffsetLength(offset: UInt64, length: UInt) -> CzResult {
     CzResult { try content!.data(offset: offset, length: try int(length, "length")) }
   }
 }

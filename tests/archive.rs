@@ -338,7 +338,7 @@ fn reads_from_a_file_handle_it_owns() {
     ))
     .expect("a writer");
   writer
-    .open_with_file_descriptor(std::os::fd::AsRawFd::as_raw_fd(&file))
+    .open_file_descriptor(std::os::fd::AsRawFd::as_raw_fd(&file))
     .expect("the descriptor should open");
   writer
     .archive_directory(&root)

@@ -295,7 +295,7 @@ final class CzArchiveWriter: @unchecked Sendable {
     return CzResult { try writer.open(file: file) }
   }
 
-  func openWithFileDescriptor(fileDescriptor: Int32) -> CzResult {
+  func openFileDescriptor(fileDescriptor: Int32) -> CzResult {
     CzResult { try writer.open(fileDescriptor: fileDescriptor) }
   }
 

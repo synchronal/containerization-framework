@@ -2174,8 +2174,8 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "newEntry")]
     fn new_entry(self: &CzArchiveWriter) -> CzWriteEntry;
     fn open(self: &CzArchiveWriter, file: &str) -> CzResult;
-    #[swift_bridge(swift_name = "openWithFileDescriptor")]
-    fn open_with_file_descriptor(
+    #[swift_bridge(swift_name = "openFileDescriptor")]
+    fn open_file_descriptor(
       self: &CzArchiveWriter,
       #[swift_bridge(label = "fileDescriptor")] file_descriptor: i32,
     ) -> CzResult;
@@ -2754,8 +2754,8 @@ pub(crate) mod ffi {
     fn digest(self: &CzContent) -> CzResult;
     fn size(self: &CzContent) -> CzResult;
     fn data(self: &CzContent) -> CzResult;
-    #[swift_bridge(swift_name = "dataRange")]
-    fn data_range(self: &CzContent, offset: u64, length: usize) -> CzResult;
+    #[swift_bridge(swift_name = "dataOffsetLength")]
+    fn data_offset_length(self: &CzContent, offset: u64, length: usize) -> CzResult;
   }
 
   extern "Swift" {
@@ -2959,8 +2959,8 @@ pub(crate) mod ffi {
       progress: RustProgressHandler,
       completion: RustCompletion,
     ) -> CzTask;
-    #[swift_bridge(swift_name = "pushAll")]
-    fn push_all(
+    #[swift_bridge(swift_name = "pushReferences")]
+    fn push_references(
       self: &CzImageStore,
       references: Vec<String>,
       #[swift_bridge(label = "hasPlatform")] has_platform: bool,

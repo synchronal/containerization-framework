@@ -179,7 +179,7 @@ fn says_which_image_it_could_not_push() {
 #[test]
 fn pushes_to_one_registry_at_a_time() {
   let error = support::store::image_store()
-    .push_all(
+    .push_references(
       &["a.example.test/image:latest", "b.example.test/image:latest"],
       Default::default(),
     )
