@@ -30,22 +30,15 @@ impl Signal {
     Self { raw_value }
   }
 
-  /// `Signal(_:)`, from a name such as `SIGKILL` or `kill`, or a number such
-  /// as `9`, looked up in `Signal.linux`.
-  pub fn parse(name: &str) -> Result<Self, Error> {
-    Self::parsed(ffi::cz_signal_parse(name), name)
-  }
-
-  /// `Signal(_:from:)`, looked up in `map` instead of Swift's default,
+  /// `Signal(_:from:)`, from a name such as `SIGKILL` or `kill`, or a number
+  /// such as `9`, looked up in `map`. `None` uses Swift's default,
   /// `Signal.linux`.
-  pub fn parse_from(name: &str, map: &BTreeMap<String, i32>) -> Result<Self, Error> {
-    Self::parsed(
-      ffi::cz_signal_parse_from(name, map.keys().cloned().collect(), map.values().copied().collect()),
-      name,
-    )
-  }
+  pub fn parse(name: &str, map: Option<&BTreeMap<String, i32>>) -> Result<Self, Error> {
+    let result = match map {
+      Some(map) => ffi::cz_signal_parse_from(name, map.keys().cloned().collect(), map.values().copied().collect()),
+      None => ffi::cz_signal_parse(name),
+    };
 
-  fn parsed(result: ffi::CzResult, name: &str) -> Result<Self, Error> {
     platform::get(result, format!("parse the signal {name}")).map(|result| Self::new(result.int32()))
   }
 

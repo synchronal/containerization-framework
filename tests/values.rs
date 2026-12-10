@@ -351,7 +351,7 @@ fn sets_a_processs_terminal() {
 
 #[test]
 fn parses_signals_as_swift_does() {
-  let parse = cfw::containerization::process::Signal::parse;
+  let parse = |name| cfw::containerization::process::Signal::parse(name, None);
 
   assert_eq!(
     parse("SIGTERM").expect("a name"),
@@ -388,10 +388,10 @@ fn parses_signals_from_a_map() {
   let darwin = cfw::containerization::process::Signal::platform().expect("the host's signals");
 
   assert_eq!(
-    cfw::containerization::process::Signal::parse_from("USR1", &darwin).expect("a name"),
+    cfw::containerization::process::Signal::parse("USR1", Some(&darwin)).expect("a name"),
     cfw::containerization::process::signal::darwin::USR1
   );
-  assert!(cfw::containerization::process::Signal::parse_from("USR1", &BTreeMap::new()).is_err());
+  assert!(cfw::containerization::process::Signal::parse("USR1", Some(&BTreeMap::new())).is_err());
 }
 
 #[test]

@@ -26,6 +26,9 @@
   `RegistryClientReferenceOptions` to `RegistryClientOptions`, matching
   `ContainerManager`'s `ContainerManagerOptions` for `new` and
   `WithVmmOptions` for `with_vmm`.
+- Merged `Signal::parse_from` into `Signal::parse`, which now takes an
+  optional signal map. Use `Signal::parse(name, None)` to parse with Linux's
+  signals, as before.
 
 ## v0.17.0
 
