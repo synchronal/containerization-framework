@@ -7,7 +7,6 @@ use super::ContainerStatistics;
 use super::Mount;
 use super::StatCategory;
 use super::UnixSocketConfiguration;
-use super::mount;
 use crate::containerization::GIB;
 use crate::containerization::network;
 use crate::containerization::process;
@@ -48,7 +47,8 @@ pub struct Configuration {
   pub unified: BTreeMap<String, String>,
 }
 
-/// `LinuxContainer.Configuration()`.
+/// `LinuxContainer.Configuration()`. Off macOS, where
+/// [`LinuxContainer::default_mounts`] is unavailable, `mounts` is empty.
 impl Default for Configuration {
   fn default() -> Self {
     Self {
@@ -59,7 +59,7 @@ impl Default for Configuration {
       sysctl: BTreeMap::new(),
       interfaces: Vec::new(),
       sockets: Vec::new(),
-      mounts: LinuxContainer::default_mounts(),
+      mounts: LinuxContainer::default_mounts().unwrap_or_default(),
       masked_paths: LinuxContainer::default_masked_paths(),
       readonly_paths: LinuxContainer::default_readonly_paths(),
       dns: None,
@@ -464,28 +464,8 @@ impl LinuxContainer {
   }
 
   /// `LinuxContainer.defaultMounts()`.
-  pub fn default_mounts() -> Vec<Mount> {
-    let defaults = ["nosuid", "noexec", "nodev"];
-
-    vec![
-      any_mount("proc", "proc", "/proc", &[]),
-      any_mount("sysfs", "sysfs", "/sys", &defaults),
-      any_mount("devtmpfs", "none", "/dev", &["nosuid", "mode=755"]),
-      any_mount("mqueue", "mqueue", "/dev/mqueue", &defaults),
-      any_mount(
-        "tmpfs",
-        "tmpfs",
-        "/dev/shm",
-        &["nosuid", "noexec", "nodev", "mode=1777", "size=65536k"],
-      ),
-      any_mount("cgroup2", "none", "/sys/fs/cgroup", &defaults),
-      any_mount(
-        "devpts",
-        "devpts",
-        "/dev/pts",
-        &["nosuid", "noexec", "newinstance", "gid=5", "mode=0620", "ptmxmode=0666"],
-      ),
-    ]
+  pub fn default_mounts() -> Result<Vec<Mount>, Error> {
+    platform::get(ffi::cz_linux_container_default_mounts(), "list the default mounts").map(|result| result.mounts())
   }
 
   /// `LinuxContainer.defaultMaskedPaths()`.
@@ -512,43 +492,13 @@ impl LinuxContainer {
 
   /// `LinuxContainer.defaultOCIMounts()`, the mounts that OCI runtimes expect,
   /// with `/dev` as a tmpfs.
-  pub fn default_oci_mounts() -> Vec<Mount> {
-    let defaults = ["nosuid", "noexec", "nodev"];
-
-    vec![
-      any_mount("proc", "proc", "/proc", &[]),
-      any_mount("tmpfs", "tmpfs", "/dev", &["nosuid", "mode=755", "size=65536k"]),
-      any_mount(
-        "devpts",
-        "devpts",
-        "/dev/pts",
-        &["nosuid", "noexec", "newinstance", "gid=5", "mode=0620", "ptmxmode=0666"],
-      ),
-      any_mount("sysfs", "sysfs", "/sys", &defaults),
-      any_mount("mqueue", "mqueue", "/dev/mqueue", &defaults),
-      any_mount(
-        "tmpfs",
-        "tmpfs",
-        "/dev/shm",
-        &["nosuid", "noexec", "nodev", "mode=1777", "size=65536k"],
-      ),
-      any_mount("cgroup2", "none", "/sys/fs/cgroup", &defaults),
-    ]
+  pub fn default_oci_mounts() -> Result<Vec<Mount>, Error> {
+    platform::get(
+      ffi::cz_linux_container_default_oci_mounts(),
+      "list the default OCI mounts",
+    )
+    .map(|result| result.mounts())
   }
-}
-
-/// `Mount.any(type:source:destination:options:)`, as the default mounts use
-/// it.
-fn any_mount(r#type: &str, source: &str, destination: &str, options: &[&str]) -> Mount {
-  Mount::any(
-    r#type,
-    source,
-    destination,
-    mount::MountOptions {
-      options,
-      ..Default::default()
-    },
-  )
 }
 
 /// Returns a `Mount?` as it crosses to Swift. The mount stands for `nil` when

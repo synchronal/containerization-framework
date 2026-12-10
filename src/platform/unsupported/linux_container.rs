@@ -20,16 +20,20 @@ taken!(
 
 handles!(CzLinuxContainer, CzLinuxProcess);
 
-failing!(cz_linux_container_new(
-  &str,
-  container::Mount,
-  bool,
-  container::Mount,
-  CzVirtualMachineManager,
-  u32,
-  u64,
-  container::linux_container::Configuration,
-));
+failing!(
+  cz_linux_container_new(
+    &str,
+    container::Mount,
+    bool,
+    container::Mount,
+    CzVirtualMachineManager,
+    u32,
+    u64,
+    container::linux_container::Configuration,
+  ),
+  cz_linux_container_default_mounts(),
+  cz_linux_container_default_oci_mounts(),
+);
 
 uninhabited!(CzLinuxContainer {
   fn id() -> String;

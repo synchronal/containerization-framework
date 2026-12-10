@@ -18,6 +18,11 @@
   so it returns a `Result`, which is `Error::Unavailable` off macOS.
 - `binfmt::Entry::amd64` asks Swift rather than reimplementing it, so it
   returns a `Result`, which is `Error::Unavailable` off macOS.
+- `LinuxContainer::default_mounts` and `LinuxContainer::default_oci_mounts`
+  ask Swift rather than reimplementing them, so they return a `Result`,
+  which is `Error::Unavailable` off macOS. `linux_container::Configuration`
+  and `linux_pod::ContainerConfiguration` still implement `Default`, and
+  their `mounts` are empty off macOS.
 - Renamed `ImageStore::push_all` to `push_references` and `PushAllOptions` to
   `PushReferencesOptions`, `Content::data_range` to `data_offset_length`, and
   `ArchiveWriter::open_with_file_descriptor` to `open_file_descriptor`, after

@@ -78,7 +78,8 @@ pub struct ContainerConfiguration {
   pub unified: BTreeMap<String, String>,
 }
 
-/// `LinuxPod.ContainerConfiguration()`.
+/// `LinuxPod.ContainerConfiguration()`. Off macOS, where
+/// [`LinuxContainer::default_mounts`] is unavailable, `mounts` is empty.
 impl Default for ContainerConfiguration {
   fn default() -> Self {
     Self {
@@ -87,7 +88,7 @@ impl Default for ContainerConfiguration {
       memory_in_bytes: GIB,
       hostname: None,
       sysctl: BTreeMap::new(),
-      mounts: LinuxContainer::default_mounts(),
+      mounts: LinuxContainer::default_mounts().unwrap_or_default(),
       masked_paths: LinuxContainer::default_masked_paths(),
       readonly_paths: LinuxContainer::default_readonly_paths(),
       sockets: Vec::new(),

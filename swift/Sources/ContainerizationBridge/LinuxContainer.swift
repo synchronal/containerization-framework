@@ -204,11 +204,15 @@ func linuxContainer(
   }
 }
 
-// MARK: For unit tests
-
 func linuxContainerDefaultMounts() -> CzResult {
-  CzResult { [LinuxContainer.defaultMounts(), LinuxContainer.defaultOCIMounts()] }
+  CzResult { LinuxContainer.defaultMounts() }
 }
+
+func linuxContainerDefaultOCIMounts() -> CzResult {
+  CzResult { LinuxContainer.defaultOCIMounts() }
+}
+
+// MARK: For unit tests
 
 func linuxContainerDefaultCopyChunkSize() -> UInt {
   UInt(LinuxContainer.defaultCopyChunkSize)

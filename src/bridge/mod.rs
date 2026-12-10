@@ -3671,10 +3671,13 @@ pub(crate) mod ffi {
       completion: RustCompletion,
     ) -> CzTask;
 
-    // For unit tests: `LinuxContainer.defaultMounts()` and
-    // `defaultOCIMounts()`, as a list of the two, and `defaultCopyChunkSize`.
+    // `LinuxContainer.defaultMounts()` and `defaultOCIMounts()`, each a list
+    // of mounts.
     #[swift_bridge(swift_name = "linuxContainerDefaultMounts")]
     fn cz_linux_container_default_mounts() -> CzResult;
+    #[swift_bridge(swift_name = "linuxContainerDefaultOCIMounts")]
+    fn cz_linux_container_default_oci_mounts() -> CzResult;
+    // For a unit test: `LinuxContainer.defaultCopyChunkSize`.
     #[swift_bridge(swift_name = "linuxContainerDefaultCopyChunkSize")]
     fn cz_linux_container_default_copy_chunk_size() -> usize;
 

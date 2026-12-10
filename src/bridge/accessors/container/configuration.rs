@@ -49,6 +49,11 @@ impl ffi::CzResult {
   pub(crate) fn optional_mount(&self) -> Option<container::Mount> {
     self.optional(Self::mount)
   }
+
+  /// The `[Mount]` a result holds.
+  pub(crate) fn mounts(&self) -> Vec<container::Mount> {
+    self.list(Self::mount)
+  }
 }
 
 impl container::Mount {
@@ -242,14 +247,42 @@ mod tests {
   use std::path::Path;
 
   #[test]
-  fn copies_swifts_container_defaults() {
+  fn reads_swifts_default_mounts() {
+    let destinations = |mounts: Vec<container::Mount>| {
+      mounts
+        .into_iter()
+        .map(|mount| mount.destination)
+        .collect::<Vec<_>>()
+    };
+
     assert_eq!(
-      ffi::cz_linux_container_default_mounts().list(|mounts| mounts.list(ffi::CzResult::mount)),
+      destinations(container::LinuxContainer::default_mounts().expect("the default mounts")),
       [
-        container::LinuxContainer::default_mounts(),
-        container::LinuxContainer::default_oci_mounts(),
+        "/proc",
+        "/sys",
+        "/dev",
+        "/dev/mqueue",
+        "/dev/shm",
+        "/sys/fs/cgroup",
+        "/dev/pts"
       ]
     );
+    assert_eq!(
+      destinations(container::LinuxContainer::default_oci_mounts().expect("the default OCI mounts")),
+      [
+        "/proc",
+        "/dev",
+        "/dev/pts",
+        "/sys",
+        "/dev/mqueue",
+        "/dev/shm",
+        "/sys/fs/cgroup"
+      ]
+    );
+  }
+
+  #[test]
+  fn copies_swifts_default_copy_chunk_size() {
     assert_eq!(
       ffi::cz_linux_container_default_copy_chunk_size(),
       container::LinuxContainer::DEFAULT_COPY_CHUNK_SIZE
