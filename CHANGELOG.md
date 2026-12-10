@@ -35,6 +35,8 @@
 - `UnixSocketConfiguration::new` takes a `UnixSocketConfigurationOptions`,
   so you can set the permissions and direction when you make one. Pass
   `Default::default()` to keep the old behavior.
+- `unix_socket_configuration::Direction` no longer implements `Default`,
+  since Swift's `Direction` has no default of its own. Use `Direction::Into`.
 
 ## v0.17.0
 

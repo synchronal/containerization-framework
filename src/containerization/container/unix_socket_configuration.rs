@@ -9,9 +9,8 @@ use std::path::Path;
 use std::path::PathBuf;
 
 /// `UnixSocketConfiguration.Direction`.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Direction {
-  #[default]
   Into,
   OutOf,
 }
