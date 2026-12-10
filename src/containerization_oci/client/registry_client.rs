@@ -1,6 +1,6 @@
 //! `RegistryClient`, the [`Error`] it throws, and the options its inits take:
-//! [`RegistryClientReferenceOptions`] for the reference init and
-//! [`RegistryClientOptions`] for the host init. [`CatalogOptions`] holds
+//! [`RegistryClientOptions`] for the reference init and [`WithHostOptions`]
+//! for the host init. [`CatalogOptions`] holds
 //! `catalog`'s defaulted arguments.
 //!
 //! Neither init takes Swift's `tlsConfiguration` or `logger`, which are
@@ -64,7 +64,7 @@ impl fmt::Display for HTTPResponseStatus {
 /// The defaulted arguments of `RegistryClient(reference:...)`. [`Default`]
 /// uses Swift's defaults: not insecure, and no `auth`.
 #[derive(Clone, Debug, Default)]
-pub struct RegistryClientReferenceOptions {
+pub struct RegistryClientOptions {
   pub insecure: bool,
   pub auth: Option<Authentication>,
 }
@@ -73,7 +73,7 @@ pub struct RegistryClientReferenceOptions {
 /// Swift's defaults: the `https` scheme, a 4 MiB buffer, and every other
 /// argument `nil`.
 #[derive(Clone, Debug)]
-pub struct RegistryClientOptions {
+pub struct WithHostOptions {
   pub scheme: Option<String>,
   pub port: Option<u16>,
   pub authentication: Option<Authentication>,
@@ -82,7 +82,7 @@ pub struct RegistryClientOptions {
   pub buffer_size: usize,
 }
 
-impl Default for RegistryClientOptions {
+impl Default for WithHostOptions {
   fn default() -> Self {
     Self {
       scheme: Some("https".to_string()),
@@ -135,7 +135,7 @@ impl RegistryClient {
 
   /// `RegistryClient(reference:insecure:auth:)`, which retries a request that
   /// fails or that a server error answers.
-  pub fn new(reference: &str, options: RegistryClientReferenceOptions) -> Result<Self, error::Error> {
+  pub fn new(reference: &str, options: RegistryClientOptions) -> Result<Self, error::Error> {
     platform::get(
       ffi::cz_registry_client_new(
         reference,
@@ -152,7 +152,7 @@ impl RegistryClient {
   /// `RegistryClient(host:scheme:port:authentication:clientID:retryOptions:bufferSize:)`.
   /// Rust has no overloading, and the suffix names the argument label that
   /// tells it apart from [`Self::new`].
-  pub fn with_host(host: &str, options: RegistryClientOptions) -> Result<Self, error::Error> {
+  pub fn with_host(host: &str, options: WithHostOptions) -> Result<Self, error::Error> {
     platform::get(
       ffi::cz_registry_client_with_host(
         host,
