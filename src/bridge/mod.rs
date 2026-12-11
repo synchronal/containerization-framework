@@ -1565,6 +1565,14 @@ pub(crate) mod ffi {
     fn cz_linux_capabilities_to_oci(capabilities: RustLinuxCapabilities) -> CzResult;
     #[swift_bridge(swift_name = "systemPlatformOCIPlatform")]
     fn cz_system_platform_oci_platform(platform: RustSystemPlatform) -> CzResult;
+    #[swift_bridge(swift_name = "systemPlatformLinuxHost")]
+    fn cz_system_platform_linux_host() -> CzResult;
+    // Swift returns a `SystemPlatform` as two enums, and Rust puts them back
+    // together.
+    #[swift_bridge(swift_name = "systemPlatformOs")]
+    fn system_platform_os(self: &CzResult) -> PlatformOs;
+    #[swift_bridge(swift_name = "systemPlatformArchitecture")]
+    fn system_platform_architecture(self: &CzResult) -> PlatformArchitecture;
 
     // `Bundle`. `delete` holds nothing, and `loadConfig` a `Spec`.
     type CzBundle;
@@ -3258,8 +3266,16 @@ pub(crate) mod ffi {
       completion: RustCompletion,
     ) -> CzTask;
     #[swift_bridge(swift_name = "containerManager")]
-    fn cz_container_manager_with_vmm(
+    fn container_manager_with_vmm(
+      self: &CzImageStore,
       vmm: CzVirtualMachineManager,
+      network: CzNetwork,
+      snapshots: CzSnapshots,
+    ) -> CzResult;
+    #[swift_bridge(swift_name = "containerManagerAtRoot")]
+    fn cz_container_manager_at_root_with_vmm(
+      vmm: CzVirtualMachineManager,
+      root: Option<String>,
       network: CzNetwork,
       snapshots: CzSnapshots,
     ) -> CzResult;
@@ -3798,6 +3814,13 @@ pub(crate) mod ffi {
       id: &str,
       operation: FilesystemOperationKind,
       path: &str,
+      completion: RustCompletion,
+    ) -> CzTask;
+    #[swift_bridge(swift_name = "filesystemOperation")]
+    fn filesystem_operation_with_volume(
+      self: &CzLinuxPod,
+      volume: &str,
+      operation: FilesystemOperationKind,
       completion: RustCompletion,
     ) -> CzTask;
     #[swift_bridge(swift_name = "closeContainerStdin")]

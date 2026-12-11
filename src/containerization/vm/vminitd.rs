@@ -109,6 +109,9 @@ impl Vminitd {
 
   /// `Vminitd.filesystemOperation(operation:path:containerID:)`. Swift's
   /// `containerID` defaults to `nil`.
+  ///
+  /// With a container ID, `path` is inside that container. Without one,
+  /// `path` must be an absolute path in the guest itself.
   pub async fn filesystem_operation(
     &self,
     operation: super::FilesystemOperation,

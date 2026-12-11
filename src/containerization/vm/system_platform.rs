@@ -36,6 +36,13 @@ impl SystemPlatform {
     architecture: Architecture::Amd64,
   };
 
+  /// `SystemPlatform.linuxHost`. Returns [`Self::LINUX_ARM`] on an arm64
+  /// host and [`Self::LINUX_AMD`] on an x86_64 host.
+  pub fn linux_host() -> Result<Self, Error> {
+    platform::get(ffi::cz_system_platform_linux_host(), "read the host's Linux platform")
+      .map(|result| result.system_platform())
+  }
+
   /// `SystemPlatform.ociPlatform()`.
   pub fn oci_platform(&self) -> Result<containerization_oci::image::Platform, Error> {
     platform::get(

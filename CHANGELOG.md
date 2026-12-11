@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Update Containerization to 0.60.0. Use the matching init image,
+  `ghcr.io/apple/containerization/vminit:0.60.0`.
+  - Add `LinuxPod::filesystem_operation_with_volume`, which freezes, thaws, or
+    trims a pod volume by name. It works on disk image and NBD volumes, and
+    returns an error for tmpfs and virtiofs volumes.
+  - Add `SystemPlatform::linux_host`, which returns `LINUX_ARM` on Apple
+    silicon and `LINUX_AMD` on Intel.
+  - `Vminitd::filesystem_operation` no longer requires a container ID.
+    Without one, the path must be absolute and refers to the guest's root
+    filesystem rather than a container's.
+  - `ContainerManager::create_with_rootfs` creates the container's directory
+    if it is missing, and deletes it again if the create fails. Previously
+    the container failed to boot unless you created the directory or moved
+    the boot log elsewhere.
+  - The new Linux-only `ContainerManager` initializers, which start
+    cloud-hypervisor, are not bound, because the bridge only builds on macOS.
 - Document that `Terminal::enable_echo`, like Swift's, turns echo off.
 - When `BootLog::FileHandle`'s descriptor can't be duplicated, the error is
   now a Swift `POSIXError` with its errno, usually `EBADF`, rather than an
@@ -9,6 +25,10 @@
 
 ### Breaking changes
 
+- `ContainerManager::with_vmm` now takes an image store, because
+  Containerization 0.60.0 removed the initializer that always used the
+  default store. To keep using the default store, call the new
+  `ContainerManager::with_vmm_at_root` with a root of `None`.
 - `Bundle::config_path` and `Bundle::rootfs_path` return a `PathBuf` rather
   than a `Result`, since they can't fail.
 - `FileTimestamps`' `*_lo` and `*_hi` methods ask Swift rather than

@@ -412,6 +412,143 @@ fn attaches_a_volume_while_running() {
   pod.stop().block_on().expect("the pod should stop");
 }
 
+/// How many bytes the file at `path` takes up on the host's disk.
+fn allocated_bytes(path: &std::path::Path) -> u64 {
+  use std::os::unix::fs::MetadataExt;
+
+  std::fs::metadata(path)
+    .expect("the disk image's metadata")
+    .blocks()
+    * 512
+}
+
+#[test]
+fn trims_a_disk_image_volume() {
+  let directory = tempfile::tempdir().expect("a temporary directory");
+  let vmm = support::store::vmm();
+  let disk = directory.path().join("data.ext4");
+  cfw::containerization_ext4::ext4::Formatter::new(
+    &disk,
+    cfw::containerization_ext4::ext4::formatter::FormatterOptions {
+      min_disk_size: 256 * 1024 * 1024,
+      ..Default::default()
+    },
+  )
+  .expect("a formatter")
+  .close()
+  .expect("the disk image should be formatted");
+  let volumes = vec![
+    cfw::containerization::container::linux_pod::PodVolume {
+      name: "data".to_string(),
+      source: cfw::containerization::container::linux_pod::pod_volume::Source::DiskImage {
+        path: disk.clone(),
+        read_only: false,
+      },
+      format: "ext4".to_string(),
+    },
+    cfw::containerization::container::linux_pod::PodVolume {
+      name: "scratch".to_string(),
+      source: cfw::containerization::container::linux_pod::pod_volume::Source::Tmpfs { size_bytes: None },
+      format: "tmpfs".to_string(),
+    },
+  ];
+  let pod =
+    cfw::containerization::container::LinuxPod::new("cfw-test-trim-pod", &vmm, support::vm(), move |configuration| {
+      configuration.volumes = volumes;
+      Ok(())
+    })
+    .expect("a pod should be made");
+  let rootfs = support::store::unpack(&directory.path().join("writer.ext4"));
+
+  // The writer writes and deletes 64 MiB and then exits, so no container is
+  // running during the trim.
+  pod
+    .add_container("writer", rootfs, |configuration| {
+      configuration.process.arguments = vec![
+        "/bin/sh".to_string(),
+        "-c".to_string(),
+        "dd if=/dev/zero of=/data/blob bs=1M count=64 && sync && rm /data/blob && sync".to_string(),
+      ];
+      configuration.cpus = support::TEST_CPUS;
+      configuration.memory_in_bytes = support::TEST_MEMORY_IN_BYTES;
+      configuration
+        .mounts
+        .push(cfw::containerization::container::Mount::shared_mount(
+          "data",
+          "/data",
+          Default::default(),
+        ));
+      Ok(())
+    })
+    .block_on()
+    .expect("the writer should be added");
+  pod.create().block_on().expect("the pod should create");
+  pod
+    .start_container("writer")
+    .block_on()
+    .expect("the writer should start");
+  assert_eq!(
+    pod
+      .wait_container("writer", None)
+      .block_on()
+      .expect("the writer should exit")
+      .exit_code,
+    0
+  );
+
+  let before = allocated_bytes(&disk);
+  pod
+    .filesystem_operation_with_volume("data", cfw::containerization::vm::FilesystemOperation::Trim)
+    .block_on()
+    .expect("a disk image volume trims");
+  let after = allocated_bytes(&disk);
+  assert!(
+    after + 4096 < before,
+    "the trim should free the deleted 64 MiB, but the allocation went from {before} to {after} bytes"
+  );
+
+  // Without a container ID, the path is in the guest itself, where the pod
+  // mounts its volumes under /run/volumes.
+  let agent = pod
+    .with_virtual_machine_instance(|instance| instance.dial_agent().block_on())
+    .block_on()
+    .expect("the pod's guest agent should answer");
+  agent
+    .filesystem_operation(
+      cfw::containerization::vm::FilesystemOperation::Trim,
+      "/run/volumes/data",
+      None,
+    )
+    .block_on()
+    .expect("the agent trims the volume at its mount point");
+  agent
+    .filesystem_operation(
+      cfw::containerization::vm::FilesystemOperation::Trim,
+      "run/volumes/data",
+      None,
+    )
+    .block_on()
+    .expect_err("the agent refuses a relative path without a container");
+  agent
+    .close()
+    .block_on()
+    .expect("the agent's connection should close");
+
+  let error = pod
+    .filesystem_operation_with_volume("missing", cfw::containerization::vm::FilesystemOperation::Trim)
+    .block_on()
+    .expect_err("a pod has no volume by that name");
+  assert!(error.is_code(cfw::containerization_error::Code::NotFound), "{error}");
+
+  let error = pod
+    .filesystem_operation_with_volume("scratch", cfw::containerization::vm::FilesystemOperation::Trim)
+    .block_on()
+    .expect_err("Swift refuses a tmpfs volume");
+  assert!(error.is_code(cfw::containerization_error::Code::Unsupported), "{error}");
+
+  pod.stop().block_on().expect("the pod should stop");
+}
+
 #[test]
 fn stops_with_nothing_running() {
   let directory = tempfile::tempdir().expect("a temporary directory");

@@ -437,17 +437,11 @@ extension CzResult {
   }
 
   func kernelPlatformOs() -> PlatformOs {
-    switch (taken() as Kernel).platform.os {
-    case .linux: .Linux
-    case .darwin: .Darwin
-    }
+    PlatformOs((taken() as Kernel).platform.os)
   }
 
   func kernelPlatformArchitecture() -> PlatformArchitecture {
-    switch (taken() as Kernel).platform.architecture {
-    case .arm64: .Arm64
-    case .amd64: .Amd64
-    }
+    PlatformArchitecture((taken() as Kernel).platform.architecture)
   }
 
   func kernelKernelArgs() -> RustVec<RustString> {

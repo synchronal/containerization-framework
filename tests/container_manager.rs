@@ -292,6 +292,77 @@ fn removes_the_directory_of_a_container_it_failed_to_create() {
   );
 }
 
+/// Whether the directory for the configuration's boot log exists.
+fn boot_log_directory_exists(config: &cfw::containerization::container::linux_container::Configuration) -> bool {
+  match &config.boot_log {
+    Some(cfw::containerization::vm::BootLog::File { path, .. }) => {
+      path.parent().expect("the boot log's directory").is_dir()
+    }
+    other => panic!("the manager should seed a boot log file, not {other:?}"),
+  }
+}
+
+#[test]
+fn makes_the_directory_of_a_container_on_a_rootfs() {
+  let store = support::store::image_store();
+  let image = support::store::image(&store);
+  let mut manager = support::store::manager(&store);
+  let name = "cfw-test-manager-rootfs";
+  let (made, configuration_saw) = std::sync::mpsc::channel();
+
+  // A run that died before deleting its container may have left it behind.
+  let _ = manager.delete(name);
+
+  let container = manager
+    .create_with_rootfs(
+      name,
+      &image,
+      cfw::containerization::container::Mount::block("ext4", "/nowhere/rootfs.ext4", "/", Default::default()),
+      Default::default(),
+      move |config| {
+        made
+          .send(boot_log_directory_exists(config))
+          .expect("the test is listening");
+        Ok(())
+      },
+    )
+    .block_on()
+    .expect("the manager should create on a rootfs");
+
+  assert_eq!(container.id(), name);
+  assert!(
+    configuration_saw.recv().expect("the configuration ran"),
+    "the boot log's directory is made before the configuration runs"
+  );
+  manager.delete(name).expect("the container should delete");
+}
+
+#[test]
+fn removes_the_directory_it_made_for_a_container_on_a_rootfs() {
+  let store = support::store::image_store();
+  let image = support::store::image(&store);
+  let mut manager = support::store::manager(&store);
+  let name = "cfw-test-manager-rootfs-failed";
+  let directory = support::store::root().join("containers").join(name);
+
+  // A run that died before deleting its container may have left it behind.
+  let _ = manager.delete(name);
+
+  let error = manager
+    .create_with_rootfs(
+      name,
+      &image,
+      cfw::containerization::container::Mount::block("ext4", "/nowhere/rootfs.ext4", "/", Default::default()),
+      Default::default(),
+      |_| Err(cfw::Error::failed("configure the container", "it gave up")),
+    )
+    .block_on()
+    .expect_err("a configuration that fails");
+
+  assert_eq!(error.action(), "configure the container");
+  assert!(!directory.exists(), "a failed create removes the directory it made");
+}
+
 #[test]
 fn opens_a_store_at_its_root() {
   let kernel = support::store::kernel();
@@ -310,9 +381,28 @@ fn opens_a_store_at_its_root() {
 }
 
 #[test]
+fn makes_a_manager_on_a_vm_manager_and_a_store() {
+  let vmm = support::store::vmm();
+  let store = support::store::image_store();
+  let manager = cfw::containerization::container::ContainerManager::with_vmm(&vmm, &store, Default::default())
+    .expect("a manager should be made on the VM manager");
+
+  assert_eq!(manager.image_store().path(), store.path());
+
+  let manager = cfw::containerization::container::ContainerManager::with_vmm_at_root(
+    &vmm,
+    Some(&support::store::root()),
+    Default::default(),
+  )
+  .expect("a manager should open the suite's store");
+
+  assert_eq!(manager.image_store().path(), store.path());
+}
+
+#[test]
 fn makes_a_manager_on_the_default_store() {
   let vmm = support::store::vmm();
-  let manager = cfw::containerization::container::ContainerManager::with_vmm(&vmm, Default::default())
+  let manager = cfw::containerization::container::ContainerManager::with_vmm_at_root(&vmm, None, Default::default())
     .expect("a manager should be made on the VM manager");
 
   assert_eq!(

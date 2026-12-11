@@ -69,6 +69,19 @@ extension CzImageStore {
       }
     }
   }
+
+  func containerManager(vmm: CzVirtualMachineManager, network: CzNetwork, snapshots: CzSnapshots) -> CzResult {
+    let vmm = vmm.manager
+    let network = network.network
+    let snapshots = snapshots.snapshots
+    let store = store
+
+    return CzResult {
+      CzContainerManager(
+        try ContainerManager(vmm: vmm, imageStore: store, network: network, snapshots: snapshots)
+      )
+    }
+  }
 }
 
 /// When `root` is `nil`, the manager uses `ImageStore.default`.
@@ -135,12 +148,20 @@ func containerManagerAtRoot(
   }
 }
 
-func containerManager(vmm: CzVirtualMachineManager, network: CzNetwork, snapshots: CzSnapshots) -> CzResult {
+func containerManagerAtRoot(
+  vmm: CzVirtualMachineManager,
+  root: RustString?,
+  network: CzNetwork,
+  snapshots: CzSnapshots
+) -> CzResult {
   let vmm = vmm.manager
+  let root = root.map { URL(filePath: $0.toString()) }
   let network = network.network
   let snapshots = snapshots.snapshots
 
-  return CzResult { CzContainerManager(try ContainerManager(vmm: vmm, network: network, snapshots: snapshots)) }
+  return CzResult {
+    CzContainerManager(try ContainerManager(vmm: vmm, root: root, network: network, snapshots: snapshots))
+  }
 }
 
 /// The manager's configuration closure, as `configuring` makes it.

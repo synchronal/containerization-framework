@@ -19,7 +19,7 @@ handles!(CzContainerManager);
 
 failing!(
   cz_container_manager_at_root(vm::Kernel, container::Mount, Option<String>, CzNetwork, bool, bool, CzSnapshots),
-  cz_container_manager_with_vmm(CzVirtualMachineManager, CzNetwork, CzSnapshots),
+  cz_container_manager_at_root_with_vmm(CzVirtualMachineManager, Option<String>, CzNetwork, CzSnapshots),
 );
 
 failing_tasks!(
@@ -46,6 +46,7 @@ uninhabited!(CzImageStore {
     CzSnapshots,
     Completion,
   ) -> CzTask;
+  fn container_manager_with_vmm(CzVirtualMachineManager, CzNetwork, CzSnapshots) -> CzResult;
 });
 
 uninhabited!(CzContainerManager {

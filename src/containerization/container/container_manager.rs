@@ -32,8 +32,9 @@ pub struct ContainerManagerOptions {
   pub snapshots: Option<image::SnapshotManager>,
 }
 
-/// The defaulted arguments of `ContainerManager(vmm:network:snapshots:logger:)`.
-/// [`Default`] uses Swift's defaults: no network and no snapshots.
+/// The optional arguments of [`ContainerManager::with_vmm`] and
+/// [`ContainerManager::with_vmm_at_root`]. [`Default`] matches Swift's
+/// defaults: no network and no snapshots.
 #[derive(Debug, Default)]
 pub struct WithVmmOptions {
   /// Swift's `Network?`, as in [`ContainerManagerOptions::network`].
@@ -238,12 +239,33 @@ impl ContainerManager {
     .await
   }
 
-  /// `ContainerManager(vmm:network:snapshots:logger:)`, which uses
-  /// [`image::ImageStore::default_store`].
-  pub fn with_vmm(vmm: &vm::VZVirtualMachineManager, options: WithVmmOptions) -> Result<Self, Error> {
+  /// `ContainerManager(vmm:imageStore:network:snapshots:logger:)`.
+  pub fn with_vmm(
+    vmm: &vm::VZVirtualMachineManager,
+    image_store: &image::ImageStore,
+    options: WithVmmOptions,
+  ) -> Result<Self, Error> {
     Self::made(
-      ffi::cz_container_manager_with_vmm(
+      image_store.handle.container_manager_with_vmm(
         vmm.handle.duplicate(),
+        network_crossing(options.network),
+        snapshots_crossing(options.snapshots),
+      ),
+      "make a container manager",
+    )
+  }
+
+  /// `ContainerManager(vmm:root:network:snapshots:logger:)`. A `None` root
+  /// uses [`image::ImageStore::default_store`].
+  pub fn with_vmm_at_root(
+    vmm: &vm::VZVirtualMachineManager,
+    root: Option<&Path>,
+    options: WithVmmOptions,
+  ) -> Result<Self, Error> {
+    Self::made(
+      ffi::cz_container_manager_at_root_with_vmm(
+        vmm.handle.duplicate(),
+        root.map(platform::path).transpose()?.map(str::to_string),
         network_crossing(options.network),
         snapshots_crossing(options.snapshots),
       ),
@@ -379,10 +401,9 @@ impl ContainerManager {
   /// `ContainerManager.create(_:image:rootfs:writableLayer:networking:vm:configuration:)`.
   ///
   /// `configuration` runs on another thread, as Swift's closure does, against
-  /// the configuration the manager seeded. Swift seeds a boot log in the
-  /// manager's directory for `id`, and only [`Self::create`] and
-  /// [`Self::create_with_reference`] make that directory, so set `boot_log`
-  /// to a path that exists.
+  /// the manager's default configuration, which writes the boot log to the
+  /// container's directory. Swift creates that directory if it is missing,
+  /// and deletes it if the create fails.
   ///
   /// The closure must not block on a future, and the future borrows the
   /// manager, as [`Self::create`] explains.

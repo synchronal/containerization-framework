@@ -54,6 +54,7 @@ uninhabited!(CzLinuxPod {
   fn dial_vsock(u32, Completion) -> CzTask;
   fn virtual_machine_instance(Completion) -> CzTask;
   fn filesystem_operation(&str, FilesystemOperationKind, &str, Completion) -> CzTask;
+  fn filesystem_operation_with_volume(&str, FilesystemOperationKind, Completion) -> CzTask;
   fn close_container_stdin(&str, Completion) -> CzTask;
   fn relay_unix_socket(&str, CzUnixSocketConfiguration, Completion) -> CzTask;
   fn attach_volume(container::linux_pod::PodVolume, Completion) -> CzTask;

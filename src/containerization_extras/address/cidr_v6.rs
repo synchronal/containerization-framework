@@ -83,7 +83,7 @@ impl CIDRv6 {
     )
   }
 
-  /// `CIDRv6.gateway`, which Containerization adds.
+  /// `CIDRv6.gateway`, the address right after the block's lowest address.
   pub fn gateway(&self) -> Result<IPv6Address, Error> {
     self.address_of(
       ffi::cz_cidr_v6_gateway(self.address.clone(), self.prefix.length),

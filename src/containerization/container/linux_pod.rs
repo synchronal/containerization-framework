@@ -444,6 +444,27 @@ impl LinuxPod {
     .await
   }
 
+  /// `LinuxPod.filesystemOperation(volume:operation:)`. Runs the operation on
+  /// the volume named `volume`, which can come from the pod's configuration
+  /// or from [`Self::attach_volume`]. Tmpfs and virtiofs volumes return an
+  /// error.
+  pub async fn filesystem_operation_with_volume(
+    &self,
+    volume: &str,
+    operation: vm::FilesystemOperation,
+  ) -> Result<(), Error> {
+    platform::awaiting(
+      |completion| {
+        self
+          .handle
+          .filesystem_operation_with_volume(volume, operation.into(), completion)
+      },
+      format!("{operation:?} volume {volume} in pod {}", self.id()),
+    )
+    .map(drop)
+    .await
+  }
+
   /// `LinuxPod.closeContainerStdin(_:)`.
   pub async fn close_container_stdin(&self, container_id: &str) -> Result<(), Error> {
     platform::awaiting(

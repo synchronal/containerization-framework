@@ -179,6 +179,17 @@ final class CzLinuxPod: Sendable {
     return .awaiting(completion) { try await self.pod.filesystemOperation(id, operation: operation, path: path) }
   }
 
+  func filesystemOperation(
+    volume: RustStr,
+    operation: FilesystemOperationKind,
+    completion: RustCompletion
+  ) -> CzTask {
+    let volume = volume.toString()
+    let operation = FilesystemOperation(operation)
+
+    return .awaiting(completion) { try await self.pod.filesystemOperation(volume: volume, operation: operation) }
+  }
+
   func closeContainerStdin(id: RustStr, completion: RustCompletion) -> CzTask {
     let id = id.toString()
 

@@ -88,6 +88,24 @@ extension SystemPlatform {
   }
 }
 
+extension PlatformOs {
+  init(_ os: SystemPlatform.OS) {
+    switch os {
+    case .linux: self = .Linux
+    case .darwin: self = .Darwin
+    }
+  }
+}
+
+extension PlatformArchitecture {
+  init(_ architecture: SystemPlatform.Architecture) {
+    switch architecture {
+    case .arm64: self = .Arm64
+    case .amd64: self = .Amd64
+    }
+  }
+}
+
 extension Kernel {
   init(_ kernel: RustKernelRef) throws {
     self.init(

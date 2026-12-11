@@ -133,6 +133,14 @@ impl ffi::CzResult {
       },
     }
   }
+
+  /// Reads the `SystemPlatform` that Swift returned.
+  pub(crate) fn system_platform(&self) -> containerization::vm::SystemPlatform {
+    containerization::vm::SystemPlatform {
+      os: self.system_platform_os().into(),
+      architecture: self.system_platform_architecture().into(),
+    }
+  }
 }
 
 impl containerization_oci::image::Descriptor {

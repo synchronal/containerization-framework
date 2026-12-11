@@ -69,6 +69,21 @@ func systemPlatformOCIPlatform(platform: RustSystemPlatform) -> CzResult {
   CzResult { try SystemPlatform(platform).ociPlatform() }
 }
 
+func systemPlatformLinuxHost() -> CzResult {
+  CzResult { SystemPlatform.linuxHost }
+}
+
+// Splits a `SystemPlatform` into the two enums that Rust reads.
+extension CzResult {
+  func systemPlatformOs() -> PlatformOs {
+    PlatformOs((taken() as SystemPlatform).os)
+  }
+
+  func systemPlatformArchitecture() -> PlatformArchitecture {
+    PlatformArchitecture((taken() as SystemPlatform).architecture)
+  }
+}
+
 // MARK: Bundle
 
 final class CzBundle: Sendable {
