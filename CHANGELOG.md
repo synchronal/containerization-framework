@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.18.0
+
 - Update Containerization to 0.60.0. Use the matching init image,
   `ghcr.io/apple/containerization/vminit:0.60.0`.
   - Add `LinuxPod::filesystem_operation_with_volume`, which freezes, thaws, or
