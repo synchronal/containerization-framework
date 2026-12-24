@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.19.0
+
 - Update Containerization to 0.61.0. Use the matching init image,
   `ghcr.io/apple/containerization/vminit:0.61.0`.
   - Add `containerization_oci::runtime::Process::DEFAULT_PATH`.
