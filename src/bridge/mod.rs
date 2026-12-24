@@ -149,18 +149,6 @@ pub(crate) mod ffi {
     Ambient,
   }
 
-  // `SystemPlatform.OS`.
-  enum PlatformOs {
-    Linux,
-    Darwin,
-  }
-
-  // `SystemPlatform.Architecture`.
-  enum PlatformArchitecture {
-    Arm64,
-    Amd64,
-  }
-
   // `ProgressEvent`, less its value. The cases drop the `add` prefix that all
   // of Swift's share, as Clippy's `enum_variant_names` asks.
   enum ProgressEventKind {
@@ -1567,12 +1555,12 @@ pub(crate) mod ffi {
     fn cz_system_platform_oci_platform(platform: RustSystemPlatform) -> CzResult;
     #[swift_bridge(swift_name = "systemPlatformLinuxHost")]
     fn cz_system_platform_linux_host() -> CzResult;
-    // Swift returns a `SystemPlatform` as two enums, and Rust puts them back
-    // together.
+    // Swift returns a `SystemPlatform` as the raw values of its OS and
+    // architecture, and Rust puts them back together.
     #[swift_bridge(swift_name = "systemPlatformOs")]
-    fn system_platform_os(self: &CzResult) -> PlatformOs;
+    fn system_platform_os(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "systemPlatformArchitecture")]
-    fn system_platform_architecture(self: &CzResult) -> PlatformArchitecture;
+    fn system_platform_architecture(self: &CzResult) -> String;
 
     // `Bundle`. `delete` holds nothing, and `loadConfig` a `Spec`.
     type CzBundle;
@@ -3077,9 +3065,9 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "kernelPath")]
     fn kernel_path(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "kernelPlatformOs")]
-    fn kernel_platform_os(self: &CzResult) -> PlatformOs;
+    fn kernel_platform_os(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "kernelPlatformArchitecture")]
-    fn kernel_platform_architecture(self: &CzResult) -> PlatformArchitecture;
+    fn kernel_platform_architecture(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "kernelKernelArgs")]
     fn kernel_kernel_args(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "kernelInitArgs")]

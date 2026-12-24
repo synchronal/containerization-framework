@@ -5,7 +5,6 @@ use crate::bridge::accessors;
 use crate::bridge::ffi;
 use crate::containerization::container;
 use crate::containerization::vm;
-use crate::containerization::vm::system_platform;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -115,49 +114,13 @@ impl vm::AttachedFilesystem {
   }
 }
 
-impl From<system_platform::OS> for ffi::PlatformOs {
-  fn from(os: system_platform::OS) -> Self {
-    match os {
-      system_platform::OS::Linux => Self::Linux,
-      system_platform::OS::Darwin => Self::Darwin,
-    }
-  }
-}
-
-impl From<ffi::PlatformOs> for system_platform::OS {
-  fn from(os: ffi::PlatformOs) -> Self {
-    match os {
-      ffi::PlatformOs::Linux => Self::Linux,
-      ffi::PlatformOs::Darwin => Self::Darwin,
-    }
-  }
-}
-
-impl From<system_platform::Architecture> for ffi::PlatformArchitecture {
-  fn from(architecture: system_platform::Architecture) -> Self {
-    match architecture {
-      system_platform::Architecture::Arm64 => Self::Arm64,
-      system_platform::Architecture::Amd64 => Self::Amd64,
-    }
-  }
-}
-
-impl From<ffi::PlatformArchitecture> for system_platform::Architecture {
-  fn from(architecture: ffi::PlatformArchitecture) -> Self {
-    match architecture {
-      ffi::PlatformArchitecture::Arm64 => Self::Arm64,
-      ffi::PlatformArchitecture::Amd64 => Self::Amd64,
-    }
-  }
-}
-
 impl vm::SystemPlatform {
-  pub(crate) fn os(&self) -> ffi::PlatformOs {
-    self.os.into()
+  pub(crate) fn os(&self) -> &str {
+    self.os.raw_value()
   }
 
-  pub(crate) fn architecture(&self) -> ffi::PlatformArchitecture {
-    self.architecture.into()
+  pub(crate) fn architecture(&self) -> &str {
+    self.architecture.raw_value()
   }
 }
 
@@ -196,7 +159,6 @@ impl vm::Kernel {
 
 #[cfg(test)]
 mod tests {
-  use crate::bridge::accessors::raw_values;
   use crate::bridge::ffi;
   use crate::containerization::vm;
   use crate::containerization::vm::system_platform;
@@ -205,14 +167,15 @@ mod tests {
   fn copies_swifts_system_platform_raw_values() {
     assert_eq!(
       ffi::cz_system_platform_raw_values(),
-      [
-        raw_values(system_platform::OS::ALL_CASES, system_platform::OS::raw_value),
-        raw_values(
-          system_platform::Architecture::ALL_CASES,
-          system_platform::Architecture::raw_value
-        ),
-      ]
-      .concat()
+      system_platform::OS::ALL_CASES
+        .iter()
+        .map(system_platform::OS::raw_value)
+        .chain(
+          system_platform::Architecture::ALL_CASES
+            .iter()
+            .map(system_platform::Architecture::raw_value)
+        )
+        .collect::<Vec<_>>()
     );
   }
 

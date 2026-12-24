@@ -97,17 +97,7 @@
 #![warn(missing_debug_implementations)]
 
 /// A Swift enum backed by strings: Rust's cases, each with its `rawValue`.
-/// `CaseIterable` before the name adds `ALL_CASES`, for an enum Swift
-/// declares `CaseIterable`.
 macro_rules! raw_values {
-  ($(#[$meta:meta])* CaseIterable $name:ident { $($case:ident = $raw:literal),* $(,)? }) => {
-    raw_values!(@enum $(#[$meta])* $name { $($case = $raw),* });
-
-    impl $name {
-      /// `allCases`.
-      pub const ALL_CASES: &[Self] = &[$(Self::$case),*];
-    }
-  };
   ($(#[$meta:meta])* $name:ident { $($case:ident = $raw:literal),* $(,)? }) => {
     raw_values!(@enum $(#[$meta])* $name { $($case = $raw),* });
 

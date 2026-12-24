@@ -70,39 +70,13 @@ extension AttachedFilesystem {
 extension SystemPlatform {
   /// Decoded, since its memberwise init is internal.
   init(_ platform: RustSystemPlatformRef) throws {
-    let os: OS =
-      switch platform.os() {
-      case .Linux: .linux
-      case .Darwin: .darwin
-      }
-    let architecture: Architecture =
-      switch platform.architecture() {
-      case .Arm64: .arm64
-      case .Amd64: .amd64
-      }
-
     self = try JSONDecoder().decode(
       SystemPlatform.self,
-      from: Data(#"{"os":"\#(os.rawValue)","architecture":"\#(architecture.rawValue)"}"#.utf8)
+      from: JSONEncoder().encode([
+        "os": platform.os().toString(),
+        "architecture": platform.architecture().toString(),
+      ])
     )
-  }
-}
-
-extension PlatformOs {
-  init(_ os: SystemPlatform.OS) {
-    switch os {
-    case .linux: self = .Linux
-    case .darwin: self = .Darwin
-    }
-  }
-}
-
-extension PlatformArchitecture {
-  init(_ architecture: SystemPlatform.Architecture) {
-    switch architecture {
-    case .arm64: self = .Arm64
-    case .amd64: self = .Amd64
-    }
   }
 }
 

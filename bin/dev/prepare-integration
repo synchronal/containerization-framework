@@ -9,12 +9,16 @@
 # `vmlinux.container` is a symlink to the versioned kernel, so it is resolved
 # before it moves out of the staging directory.
 #
-# The URL and the path in the archive are copies of KERNEL_ARCHIVE_URL and
-# KERNEL_IN_ARCHIVE in `src/versions.rs`, whose tests fail if they differ.
+# The archive's SHA256 digest is verified before extraction.
+#
+# The URL, the SHA256 and the path in the archive are copies of
+# KERNEL_ARCHIVE_URL, KERNEL_ARCHIVE_SHA256 and KERNEL_IN_ARCHIVE in
+# `src/versions.rs`, whose tests fail if they differ.
 
 set -euo pipefail
 
 url="https://github.com/kata-containers/kata-containers/releases/download/3.17.0/kata-static-3.17.0-arm64.tar.xz"
+sha256="647c7612e6edf789d5e14698c48c99d8bac15ad139ffaa1c8bb7d229f748d181"
 kernel_in_archive="opt/kata/share/kata-containers/vmlinux.container"
 
 kernels="${HOME:?}/.cache/containerization-framework-tests/kernels"
@@ -26,10 +30,18 @@ if [ ! -f "$kernel" ]; then
   staging="$(mktemp -d "${kernels}/staging.XXXXXX")"
   trap 'rm -rf "$staging"' EXIT
 
+  archive="${staging}/$(basename "$url")"
+  curl --fail --location --silent --show-error --output "$archive" "$url"
+
+  actual="$(shasum -a 256 "$archive" | awk '{print $1}')"
+  if [ "$actual" != "$sha256" ]; then
+    echo "bin/dev/prepare-integration: ${url} has SHA256 ${actual}, expected ${sha256}" >&2
+    exit 1
+  fi
+
   # This is macOS's own bsdtar, whose libarchive reads xz itself. A `tar`
   # earlier in PATH, like GNU tar, would need an `xz` binary.
-  curl --fail --location --silent --show-error "$url" |
-    /usr/bin/tar -xJf - -C "$staging" "opt/kata/share/kata-containers/vmlinux*"
+  /usr/bin/tar -xJf "$archive" -C "$staging" "opt/kata/share/kata-containers/vmlinux*"
 
   mv "$(realpath "${staging}/${kernel_in_archive}")" "$kernel"
 fi

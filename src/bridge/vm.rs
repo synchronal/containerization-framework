@@ -8,19 +8,11 @@ use crate::containerization::vm::SystemPlatform as RustSystemPlatform;
 use crate::containerization_os::linux::binfmt::Entry as RustBinfmtEntry;
 
 use super::ffi::BootLogKind;
-use super::ffi::PlatformArchitecture;
-use super::ffi::PlatformOs;
 
 #[swift_bridge::bridge]
 mod ffi {
   #[swift_bridge(already_declared)]
   enum BootLogKind {}
-
-  #[swift_bridge(already_declared)]
-  enum PlatformOs {}
-
-  #[swift_bridge(already_declared)]
-  enum PlatformArchitecture {}
 
   extern "Rust" {
     type RustBootLog;
@@ -45,8 +37,8 @@ mod ffi {
     fn options_at(self: &RustAttachedFilesystem, index: usize) -> &str;
 
     type RustSystemPlatform;
-    fn os(self: &RustSystemPlatform) -> PlatformOs;
-    fn architecture(self: &RustSystemPlatform) -> PlatformArchitecture;
+    fn os(self: &RustSystemPlatform) -> &str;
+    fn architecture(self: &RustSystemPlatform) -> &str;
 
     // The emulator `Vminitd.setupEmulator` registers. Its `type` is read as
     // `entryType`, because `type` is a Swift keyword.

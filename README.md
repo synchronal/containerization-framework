@@ -262,13 +262,14 @@ fails to start unless you build an init image with one.
 ## Versioning
 
 The init image's `vminitd` must match the Containerization release this crate
-builds against (0.60.0, in `swift/Package.swift`): they share a protocol, and a
+builds against (0.61.0, in `swift/Package.swift`): they share a protocol, and a
 mismatch fails at runtime rather than at build time. As in Containerization,
 the caller chooses the kernel and the init image.
 
 The `versions` module says which releases to download. `INIT_IMAGE` is the
 init image Apple publishes for the pinned release. `KERNEL_ARCHIVE_URL` is the
-Kata Containers archive whose kernel Containerization's Makefile uses, and
+Kata Containers archive whose kernel Containerization's Makefile uses,
+`KERNEL_ARCHIVE_SHA256` is the archive's SHA256 digest, and
 `KERNEL_IN_ARCHIVE` is the kernel's path inside it.
 
 ## Development

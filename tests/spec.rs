@@ -364,6 +364,17 @@ fn converts_containerizations_types_to_ocis() {
       .expect("a platform"),
     support::platform("linux/arm64")
   );
+  let unrecognized = cfw::containerization::vm::SystemPlatform {
+    os: cfw::containerization::vm::system_platform::OS::new("freebsd"),
+    architecture: cfw::containerization::vm::system_platform::Architecture::new("riscv64"),
+  }
+  .oci_platform()
+  .expect("a platform");
+  assert_eq!(
+    (unrecognized.os.as_str(), unrecognized.architecture.as_str()),
+    ("freebsd", "riscv64"),
+    "Swift preserves an unrecognized raw value"
+  );
   assert_eq!(
     cfw::containerization::vm::SystemPlatform::linux_host().expect("the host's Linux platform"),
     cfw::containerization::vm::SystemPlatform::LINUX_ARM,

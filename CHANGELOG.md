@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Update Containerization to 0.61.0. Use the matching init image,
+  `ghcr.io/apple/containerization/vminit:0.61.0`.
+  - Add `containerization_oci::runtime::Process::DEFAULT_PATH`.
+  - A container with a writable layer attaches its rootfs to the VM
+    read-only, so a rootfs shared between containers stays unmodified.
+  - A `Direction::OutOf` Unix socket relay applies
+    `UnixSocketConfiguration::permissions` to the socket it creates on the
+    host.
+  - A `ContainerizationError` decodes an unrecognized code as `unknown`
+    instead of trapping.
+- Add `versions::KERNEL_ARCHIVE_SHA256`, the SHA256 digest of the kernel
+  archive, which Containerization's Makefile pins. `bin/dev/prepare-integration`
+  verifies the download against it before extraction.
+
+### Breaking changes
+
+- `system_platform::OS` and `system_platform::Architecture` are now structs
+  that preserve an unrecognized raw value, as in Containerization 0.61.0.
+  `new` accepts any raw value, the known values are the constants
+  `OS::LINUX`, `OS::DARWIN`, `Architecture::ARM64` and `Architecture::AMD64`,
+  and `ALL_CASES` lists them. Neither type implements `Copy` or `FromStr`,
+  and `from_raw_value` is removed. `SystemPlatform` no longer implements
+  `Copy`.
+
 ## v0.18.0
 
 - Update Containerization to 0.60.0. Use the matching init image,

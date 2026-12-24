@@ -1,5 +1,5 @@
 {
-  "originHash" : "6e0903c249fedebb2a4f9654c0f0f8a0c0e33fec6fa63f24fe9045bdc3254a06",
+  "originHash" : "5574e67eef99bae65ad92c7b69d520bb079fc89b142d624b48aec15db8fa88fb",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/containerization.git",
       "state" : {
-        "revision" : "c00e784c9a1f7b60dd1338cfa0a59ec489d56982",
-        "version" : "0.60.0"
+        "revision" : "853c18666cebcb2c94c504d46db9855203989eb3",
+        "version" : "0.61.0"
       }
     },
     {
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/grpc/grpc-swift-nio-transport.git",
       "state" : {
-        "revision" : "eaad084d6c26ff1f2e96f9c2ab76ef84d7165ab6",
-        "version" : "2.9.2"
+        "revision" : "0895a88fdaaa549548ebab9c6a0571d5d499df5d",
+        "version" : "2.13.3"
       }
     },
     {
@@ -168,8 +168,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-nio.git",
       "state" : {
-        "revision" : "a931f2c1de8dd49381ce3bf2e279d033f68d8865",
-        "version" : "2.102.0"
+        "revision" : "ba59188d8fe2b3ae302e70d8836c62a0d50fc38d",
+        "version" : "2.106.1"
       }
     },
     {

@@ -73,14 +73,14 @@ func systemPlatformLinuxHost() -> CzResult {
   CzResult { SystemPlatform.linuxHost }
 }
 
-// Splits a `SystemPlatform` into the two enums that Rust reads.
+// Splits a `SystemPlatform` into the raw values that Rust reads.
 extension CzResult {
-  func systemPlatformOs() -> PlatformOs {
-    PlatformOs((taken() as SystemPlatform).os)
+  func systemPlatformOs() -> String {
+    (taken() as SystemPlatform).os.rawValue
   }
 
-  func systemPlatformArchitecture() -> PlatformArchitecture {
-    PlatformArchitecture((taken() as SystemPlatform).architecture)
+  func systemPlatformArchitecture() -> String {
+    (taken() as SystemPlatform).architecture.rawValue
   }
 }
 

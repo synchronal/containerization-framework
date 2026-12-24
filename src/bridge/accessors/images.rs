@@ -124,8 +124,8 @@ impl ffi::CzResult {
     containerization::vm::Kernel {
       path: self.kernel_path().into(),
       platform: containerization::vm::SystemPlatform {
-        os: self.kernel_platform_os().into(),
-        architecture: self.kernel_platform_architecture().into(),
+        os: containerization::vm::system_platform::OS::new(self.kernel_platform_os()),
+        architecture: containerization::vm::system_platform::Architecture::new(self.kernel_platform_architecture()),
       },
       command_line: kernel::CommandLine {
         kernel_args: self.kernel_kernel_args(),
@@ -137,8 +137,8 @@ impl ffi::CzResult {
   /// Reads the `SystemPlatform` that Swift returned.
   pub(crate) fn system_platform(&self) -> containerization::vm::SystemPlatform {
     containerization::vm::SystemPlatform {
-      os: self.system_platform_os().into(),
-      architecture: self.system_platform_architecture().into(),
+      os: containerization::vm::system_platform::OS::new(self.system_platform_os()),
+      architecture: containerization::vm::system_platform::Architecture::new(self.system_platform_architecture()),
     }
   }
 }

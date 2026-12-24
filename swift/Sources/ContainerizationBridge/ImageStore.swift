@@ -436,12 +436,12 @@ extension CzResult {
     (taken() as Kernel).path.path(percentEncoded: false)
   }
 
-  func kernelPlatformOs() -> PlatformOs {
-    PlatformOs((taken() as Kernel).platform.os)
+  func kernelPlatformOs() -> String {
+    (taken() as Kernel).platform.os.rawValue
   }
 
-  func kernelPlatformArchitecture() -> PlatformArchitecture {
-    PlatformArchitecture((taken() as Kernel).platform.architecture)
+  func kernelPlatformArchitecture() -> String {
+    (taken() as Kernel).platform.architecture.rawValue
   }
 
   func kernelKernelArgs() -> RustVec<RustString> {

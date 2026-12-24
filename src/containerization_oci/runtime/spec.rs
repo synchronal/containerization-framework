@@ -61,6 +61,9 @@ impl Default for Process {
 }
 
 impl Process {
+  /// `Process.defaultPath`.
+  pub const DEFAULT_PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+
   /// `Process(from:)`, which takes an `ImageConfig`.
   pub fn from_image_config(config: &image::ImageConfig) -> Result<Self, Error> {
     platform::get(

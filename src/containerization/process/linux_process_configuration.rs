@@ -36,8 +36,9 @@ pub struct LinuxProcessConfiguration {
 }
 
 impl LinuxProcessConfiguration {
-  /// `LinuxProcessConfiguration.defaultPath`.
-  pub const DEFAULT_PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+  /// `LinuxProcessConfiguration.defaultPath`, which is
+  /// `ContainerizationOCI.Process.defaultPath`.
+  pub const DEFAULT_PATH: &str = containerization_oci::runtime::Process::DEFAULT_PATH;
 
   /// `LinuxProcessConfiguration(arguments:)`, with the other arguments left at
   /// their defaults.
