@@ -12,8 +12,8 @@ func snapshotManager(path: RustStr, capacityInBytes: UInt64) -> CzResult {
   return CzResult { CzSnapshotManager(try SnapshotManager(path: path, capacityInBytes: capacityInBytes)) }
 }
 
-/// `SnapshotManager.key(of:for:)`, with Swift's default platform when
-/// `hasPlatform` is false.
+/// `SnapshotManager.key(of:for:)`. Uses Swift's default platform unless
+/// `hasPlatform` is true.
 func snapshotKey(image: CzImage, hasPlatform: Bool, platform: RustPlatform, completion: RustCompletion) -> CzTask {
   let image = image.image
   let platform = hasPlatform ? Platform(platform) : nil
@@ -65,7 +65,7 @@ final class CzSnapshotManager: Sendable {
     }
   }
 
-  /// Holds the path, or `Absent` for `nil`.
+  /// Returns the path, or `Absent` for `nil`.
   func get(image: CzImage, hasPlatform: Bool, platform: RustPlatform, completion: RustCompletion) -> CzTask {
     let image = image.image
     let platform = hasPlatform ? Platform(platform) : nil
@@ -106,8 +106,8 @@ final class CzSnapshotManager: Sendable {
     let images = keeping.images
 
     return .awaiting(completion) {
-      // Rebuilt without its labels, as the exact `([String], UInt64)` that
-      // `strings` and `number` cast to.
+      // Rebuilt without labels to match the `([String], UInt64)` that `strings`
+      // and `uint64` cast to.
       let (deleted, freed) = try await self.snapshots.delete(keeping: images)
       return (deleted, freed)
     }
@@ -118,7 +118,7 @@ final class CzSnapshotManager: Sendable {
   }
 }
 
-/// A `SnapshotManager?`, for the container manager's inits.
+/// A `SnapshotManager?`, which `ContainerManager`'s initializers take.
 final class CzSnapshots: Sendable {
   let snapshots: SnapshotManager?
 
@@ -131,7 +131,7 @@ func noSnapshots() -> CzSnapshots {
   CzSnapshots(nil)
 }
 
-/// Unchecked: Rust fills it on one thread before handing it to `delete`.
+/// Unchecked: Rust fills the list on one thread before passing it to `delete`.
 final class CzImageList: @unchecked Sendable {
   var images: [Containerization.Image] = []
 

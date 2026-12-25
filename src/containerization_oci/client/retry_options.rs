@@ -1,6 +1,6 @@
-/// `RetryOptions`, without its `shouldRetry` closure, which takes an
-/// AsyncHTTPClient response. Without that closure, a client retries only a
-/// request that fails outright, never one that a server error answers.
+/// `RetryOptions`. Swift's `shouldRetry` closure isn't bound, because its
+/// parameter is an AsyncHTTPClient response. Without it, a client retries only
+/// requests that fail without a response, not those that return a server error.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct RetryOptions {
   pub max_retries: isize,

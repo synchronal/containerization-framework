@@ -1,6 +1,7 @@
 //===----------------------------------------------------------------------===//
-// Rust's values for images, content and unpacking read into Containerization's,
-// and the OCI image types read back by Rust field by field.
+// Conversions from Rust's image, content and unpacker types to
+// Containerization's, and getters for the OCI image types, which Rust reads
+// field by field.
 //===----------------------------------------------------------------------===//
 
 import Containerization
@@ -97,9 +98,8 @@ extension EXT4.JournalConfig.JournalMode {
 
 // MARK: Swift to Rust
 
-// The OCI image types, field by field: Rust builds its own. A field holding a
-// list, a map, another of these types or an optional one of those comes back
-// as a result of its own, holding `Absent` for `nil`.
+// The OCI image types, field by field. A field whose type is a list, a map or
+// another of these types is wrapped in a `CzResult`, with `Absent` for `nil`.
 extension CzResult {
   // `Platform`.
 
@@ -314,8 +314,7 @@ extension CzResult {
   }
 }
 
-/// Swift's `MediaTypes`, in the order of Rust's `MediaTypes::ALL`, for a test
-/// that compares Rust's copies with them.
+/// Test only: Swift's `MediaTypes`, in the order of Rust's `MediaTypes::ALL`.
 func mediaTypes() -> RustVec<RustString> {
   rustStrings([
     MediaTypes.descriptor,
@@ -337,7 +336,8 @@ func mediaTypes() -> RustVec<RustString> {
   ])
 }
 
-/// Swift's `AnnotationKeys`, in the order of Rust's `AnnotationKeys::ALL`.
+/// Test only: Swift's `AnnotationKeys`, in the order of Rust's
+/// `AnnotationKeys::ALL`.
 func annotationKeys() -> RustVec<RustString> {
   rustStrings([
     AnnotationKeys.containerizationIndexIndirect,

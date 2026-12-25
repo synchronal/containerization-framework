@@ -43,10 +43,9 @@ impl LocalContentStore {
     .await
   }
 
-  /// `LocalContentStore.copy(digest:to:)`: copies the content to `to`, and
-  /// returns `false` if the store doesn't have it. The copy holds the lock
-  /// that deletions take, so a deletion can't remove the content while it is
-  /// copied.
+  /// `LocalContentStore.copy(digest:to:)`. Returns `false` if the store doesn't
+  /// contain the digest. Copies and deletions use the same lock, so the content
+  /// can't be deleted during the copy.
   pub async fn copy(&self, digest: &str, to: &Path) -> Result<bool, Error> {
     let destination = platform::path(to)?;
 
@@ -58,8 +57,8 @@ impl LocalContentStore {
     .await
   }
 
-  /// `LocalContentStore.delete(digests:)`: the digests deleted, and the bytes
-  /// freed.
+  /// `LocalContentStore.delete(digests:)`. Returns the deleted digests and the
+  /// number of bytes freed.
   pub async fn delete(&self, digests: &[&str]) -> Result<(Vec<String>, u64), Error> {
     let digests = digests.iter().map(|digest| digest.to_string()).collect();
 
@@ -71,8 +70,8 @@ impl LocalContentStore {
     .await
   }
 
-  /// `LocalContentStore.delete(keeping:)`: the digests deleted, and the bytes
-  /// freed.
+  /// `LocalContentStore.delete(keeping:)`. Returns the deleted digests and the
+  /// number of bytes freed.
   pub async fn delete_keeping(&self, keeping: &[&str]) -> Result<(Vec<String>, u64), Error> {
     let keeping = keeping.iter().map(|digest| digest.to_string()).collect();
 
@@ -84,12 +83,12 @@ impl LocalContentStore {
     .await
   }
 
-  /// `LocalContentStore.ingest(_:)`: the digests ingested.
+  /// `LocalContentStore.ingest(_:)`. Returns the ingested digests.
   ///
-  /// `body` runs on another thread, as Swift's closure does, with the ingest
-  /// directory. If it returns an error, nothing it wrote reaches the store, and
-  /// the method fails with that error. It may block on a future, as Swift's
-  /// `async` closure may await.
+  /// `body` receives the ingest directory and runs on another thread, as in
+  /// Swift. It can block on a future, as Swift's `async` closure can await. If
+  /// it returns an error, the method fails with that error and nothing is added
+  /// to the store.
   pub async fn ingest(
     &self,
     body: impl FnOnce(&Path) -> Result<(), Error> + Send + 'static,
@@ -103,8 +102,8 @@ impl LocalContentStore {
     .await
   }
 
-  /// `LocalContentStore.newIngestSession()`: the session's id, and the
-  /// directory to write its content into.
+  /// `LocalContentStore.newIngestSession()`. Returns the session's id and the
+  /// directory to write its content to.
   pub async fn new_ingest_session(&self) -> Result<(String, PathBuf), Error> {
     platform::awaiting(
       |completion| self.handle.new_ingest_session(completion),
@@ -119,7 +118,8 @@ impl LocalContentStore {
     .await
   }
 
-  /// `LocalContentStore.completeIngestSession(_:)`: the digests ingested.
+  /// `LocalContentStore.completeIngestSession(_:)`. Returns the ingested
+  /// digests.
   pub async fn complete_ingest_session(&self, id: &str) -> Result<Vec<String>, Error> {
     platform::awaiting(
       |completion| self.handle.complete_ingest_session(id, completion),

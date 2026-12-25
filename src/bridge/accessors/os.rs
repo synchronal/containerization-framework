@@ -1,6 +1,5 @@
-//! Readers for what ContainerizationOS returns, including the keychain's
-//! registry entries and `ProcNetSnmp`, and getters for the `Binfmt.Entry`
-//! Swift reads.
+//! Getters for `Binfmt.Entry`, and readers for ContainerizationOS's results and
+//! errors.
 
 use crate::bridge::accessors;
 use crate::bridge::ffi;
@@ -25,7 +24,6 @@ impl binfmt::Entry {
 }
 
 impl ffi::CzResult {
-  /// The `Binfmt.Entry` a result holds as its fields.
   pub(crate) fn binfmt_entry(&self) -> binfmt::Entry {
     let [name, r#type, offset, magic, mask, flags] = accessors::fixed(self.strings(), "a `Binfmt.Entry`'s fields");
 
@@ -39,7 +37,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `Stat` a result holds.
   pub(crate) fn stat(&self) -> containerization_os::Stat {
     let [dev, ino, mode, nlink, uid, gid, rdev] = accessors::fixed(self.stat_unsigned(), "a `Stat`'s unsigned fields");
     let [
@@ -75,7 +72,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `ProcNetSnmp` a result holds.
   pub(crate) fn proc_net_snmp(&self) -> proc_net_snmp::ProcNetSnmp {
     let counters = self
       .proc_net_snmp_counters()
@@ -97,7 +93,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `ProcNetSnmp.Counters` a result holds.
   fn proc_net_snmp_counters_value(&self) -> proc_net_snmp::Counters {
     let [received_packets, transmitted_packets] = accessors::fixed(
       self.proc_net_snmp_counters_numbers(),
@@ -127,8 +122,7 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `KeychainQueryResult` a result holds, its dates crossing as
-  /// seconds since 1970.
+  /// Fails if `SystemTime` can't represent a date.
   pub(crate) fn keychain_query_result(&self) -> Result<keychain::KeychainQueryResult, Error> {
     Ok(keychain::KeychainQueryResult {
       username: self.keychain_query_result_username(),
@@ -138,8 +132,7 @@ impl ffi::CzResult {
     })
   }
 
-  /// The `[RegistryInfo]` a result holds, its dates crossing as seconds
-  /// since 1970.
+  /// Fails if `SystemTime` can't represent a date.
   pub(crate) fn registry_infos(&self) -> Result<Vec<keychain::RegistryInfo>, Error> {
     self
       .list(|info| {
@@ -154,12 +147,10 @@ impl ffi::CzResult {
       .collect()
   }
 
-  /// The `EntryType?` a result holds.
   pub(crate) fn optional_file_descriptor_ops_entry_type(&self) -> Option<file_descriptor_ops::EntryType> {
     self.optional(|entry_type| entry_type.entry_type().into())
   }
 
-  /// The `FileStatus` a result holds.
   pub(crate) fn file_descriptor_ops_file_status(&self) -> file_descriptor_ops::FileStatus {
     file_descriptor_ops::FileStatus {
       r#type: self.status_type().into(),
@@ -172,12 +163,10 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `FileStatus?` a result holds.
   pub(crate) fn optional_file_descriptor_ops_file_status(&self) -> Option<file_descriptor_ops::FileStatus> {
     self.optional(Self::file_descriptor_ops_file_status)
   }
 
-  /// The `FileDescriptorOps.Error` a result holds.
   pub(crate) fn file_descriptor_ops_error(&self) -> file_descriptor_ops::Error {
     match self.file_descriptor_ops_error_kind() {
       ffi::FileDescriptorOpsErrorKind::InvalidRelativePath => file_descriptor_ops::Error::InvalidRelativePath,
@@ -195,7 +184,7 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `(subpath:options:)` that `VolumeSubpath.extract(from:)` returned.
+  /// Reads the subpath and options returned by `VolumeSubpath.extract(from:)`.
   pub(crate) fn volume_subpath_extracted(&self) -> (String, Vec<String>) {
     (
       self.volume_subpath_extracted_subpath(),
@@ -203,7 +192,6 @@ impl ffi::CzResult {
     )
   }
 
-  /// The `VolumeSubpath.Error` a result holds.
   pub(crate) fn volume_subpath_error(&self) -> volume_subpath::Error {
     match self.volume_subpath_error_kind() {
       ffi::VolumeSubpathErrorKind::Invalid => volume_subpath::Error::Invalid {
@@ -221,7 +209,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `KeychainQuery.Error` a result holds.
   pub(crate) fn keychain_query_error(&self) -> keychain::keychain_query::Error {
     type Kind = ffi::KeychainQueryErrorKind;
     let payload = self.keychain_query_error_payload();
@@ -238,7 +225,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `SocketError` a result holds.
   pub(crate) fn socket_error(&self) -> containerization_os::SocketError {
     type SocketError = containerization_os::SocketError;
     type Kind = ffi::SocketErrorKind;
@@ -257,7 +243,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `CapabilityParsingError` a result holds.
   pub(crate) fn capability_parsing_error(&self) -> containerization_os::linux::CapabilityParsingError {
     type CapabilityParsingError = containerization_os::linux::CapabilityParsingError;
     let value = self.capability_parsing_error_value();
@@ -275,7 +260,7 @@ mod tests {
   use crate::containerization_os;
 
   #[test]
-  fn copies_swifts_capability_names() {
+  fn capability_names_match_swift() {
     let names = containerization_os::linux::CapabilityName::ALL_CASES;
 
     assert_eq!(
@@ -295,12 +280,12 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_binfmt_path() {
+  fn binfmt_path_matches_swift() {
     assert_eq!(ffi::cz_binfmt_path(), containerization_os::linux::binfmt::PATH);
   }
 
   #[test]
-  fn reads_swifts_amd64_binfmt_entry() {
+  fn amd64_binfmt_entry() {
     let amd64 = containerization_os::linux::binfmt::Entry::amd64().expect("an entry");
 
     assert_eq!(
@@ -311,7 +296,7 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_symlink_limit() {
+  fn symlink_limit_matches_swift() {
     assert_eq!(
       ffi::cz_file_descriptor_ops_maximum_symlinks_followed(),
       containerization_os::file_descriptor_ops::MAXIMUM_SYMLINKS_FOLLOWED
@@ -319,7 +304,7 @@ mod tests {
   }
 
   #[test]
-  fn volume_subpath_error_display_matches_swift() {
+  fn subpath_error_matches_swift() {
     let option = containerization_os::volume_subpath::to_mount_option("data").expect("an option");
     let thrown = [
       ffi::cz_volume_subpath_extract(vec!["bind".into()]),
@@ -337,7 +322,7 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_capability_sets() {
+  fn capability_sets_match_swift() {
     assert_eq!(
       ffi::cz_capability_set_descriptions(),
       containerization_os::linux::CapabilitySet::ALL

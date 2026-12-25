@@ -2,13 +2,13 @@ use crate::error::Error;
 use crate::platform;
 use crate::platform::ffi;
 
-/// `Platform`. Swift rebuilds one with
-/// `Platform(arch:os:osVersion:osFeatures:variant:)`, so Swift sees its
-/// `architecture` normalized, `aarch64` as `arm64` for example.
+/// `Platform`. A platform passed to Swift is constructed with
+/// `Platform(arch:os:osVersion:osFeatures:variant:)`, which normalizes its
+/// `architecture`: `aarch64` becomes `arm64`, for example.
 ///
-/// `==` is Swift's, which treats an `arm64` platform with no variant as
-/// `arm64/v8` and ignores `os_version` and `os_features`. Off macOS, where
-/// Swift can't be asked, comparing two platforms panics.
+/// `==` calls Swift's `==`, which treats an `arm64` platform with no variant as
+/// `arm64/v8` and ignores `os_version` and `os_features`. It panics off macOS,
+/// where Swift is unavailable.
 #[derive(Clone, Debug)]
 pub struct Platform {
   pub architecture: String,
@@ -29,7 +29,7 @@ impl PartialEq for Platform {
   }
 }
 
-/// Swift's `==` is an equivalence.
+/// Swift's `==` is an equivalence relation.
 impl Eq for Platform {}
 
 impl Platform {
@@ -52,7 +52,7 @@ impl Platform {
     platform::get(ffi::cz_platform_description(self.clone()), "describe a platform").map(|result| result.text())
   }
 
-  /// `~=`: whether an image for this platform runs on `other`.
+  /// `~=`. Returns whether an image for this platform runs on `other`.
   pub fn matches(&self, other: &Platform) -> Result<bool, Error> {
     platform::get(
       ffi::cz_platform_matches(self.clone(), other.clone()),
@@ -63,9 +63,9 @@ impl Platform {
 }
 
 impl Platform {
-  /// A `Platform?`, as it crosses to Swift: whether there is one, and it, or
-  /// an empty one that Swift doesn't read. (swift-bridge can't pass an
-  /// `Option` of a Rust type.)
+  /// Encodes a `Platform?` as a presence flag and a value, because swift-bridge
+  /// can't pass an `Option` of a Rust type. Swift ignores the value when the
+  /// flag is false.
   pub(crate) fn crossing(platform: Option<&Self>) -> (bool, Self) {
     match platform {
       Some(platform) => (true, platform.clone()),

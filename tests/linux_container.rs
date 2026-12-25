@@ -1,13 +1,10 @@
 #![cfg(feature = "integration")]
 
-//! Creating a container and running processes in it.
+//! `LinuxContainer`, booted in a VM: guest exit codes, attached descriptors,
+//! statistics, file copies and filesystem operations.
 //!
-//! What no host-side test can show: that an image boots, that a guest's exit
-//! code comes back as its own, and that the descriptors a caller attaches are
-//! the ones the guest writes to.
-//!
-//! Nextest runs each test in a process of its own and a container dies with
-//! the process that created it, so every container is a VM.
+//! Nextest runs each test in a separate process, and a container's VM exits
+//! with the process that created it, so tests can't share a container.
 
 mod support;
 
@@ -18,7 +15,7 @@ use std::os::fd::AsRawFd;
 use support::container::Container;
 
 #[test]
-fn creates_and_runs_processes() {
+fn run_processes() {
   let booted = Container::boot("cfw-test-container");
 
   assert_eq!(booted.exec("true", &["/bin/true"]), 0);
@@ -52,10 +49,10 @@ fn creates_and_runs_processes() {
   );
 }
 
-/// Swift set a hostname by its length in characters until 0.57.0, which cut
-/// off the last bytes of a multi-byte one.
+/// Before 0.57.0, Containerization measured the hostname in characters instead
+/// of bytes, which truncated multi-byte hostnames.
 #[test]
-fn sets_a_multi_byte_hostname_in_full() {
+fn multibyte_hostname() {
   let hostname = "café-☕";
   let booted = Container::boot_with("cfw-test-container-hostname", move |configuration| {
     configuration.hostname = Some(hostname.to_string());
@@ -65,7 +62,7 @@ fn sets_a_multi_byte_hostname_in_full() {
 }
 
 #[test]
-fn boots_from_copies_of_one_unpacked_rootfs() {
+fn boot_rootfs_copies() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let unpacked = support::store::unpack(&directory.path().join("rootfs.ext4"));
   let copy = |name: &str| {
@@ -92,7 +89,7 @@ fn boots_from_copies_of_one_unpacked_rootfs() {
 }
 
 #[test]
-fn reports_what_it_was_made_with() {
+fn configuration_getters() {
   let booted = Container::boot("cfw-test-container-getters");
   let container = booted.container();
   let config = container.config();
@@ -115,11 +112,11 @@ fn reports_what_it_was_made_with() {
   );
 }
 
-/// The bridge duplicates each descriptor a process is given. Once the process
-/// is deleted, the duplicates must stop reading the caller's input and stop
-/// holding their output open, though the caller still holds the process.
+/// The bridge duplicates each descriptor passed to a process. Deleting the
+/// process must close the duplicates, so they no longer read the caller's input
+/// or keep its output open, even while the caller retains the `LinuxProcess`.
 #[test]
-fn lets_go_of_the_callers_descriptors_once_a_process_is_deleted() {
+fn delete_closes_descriptors() {
   let booted = Container::boot("cfw-test-container-descriptors");
   let container = booted.container();
   let (mut stdin, mut input) = std::io::pipe().expect("a pipe should be creatable");
@@ -150,7 +147,7 @@ fn lets_go_of_the_callers_descriptors_once_a_process_is_deleted() {
     .write_all(b"still ours")
     .expect("the pipe should take input");
   drop(input);
-  // Give a duplicate that is still reading stdin time to take the input first.
+  // If a duplicate is still reading stdin, give it time to consume the input.
   std::thread::sleep(std::time::Duration::from_secs(1));
   assert_eq!(
     support::container::read_to_end(&mut stdin),
@@ -161,13 +158,13 @@ fn lets_go_of_the_callers_descriptors_once_a_process_is_deleted() {
   drop(process);
 }
 
-/// Reading the caller's stdin can fail rather than reach end of file, as a
-/// pty does once its terminal window has closed. That has to end the
-/// process's input, as end of file does, not abort the process the container
-/// lives in. A TCP connection its peer reset fails every read
-/// (ECONNRESET), so it stands in for the hung-up terminal.
+/// Reading the caller's stdin can fail instead of reaching end of file, for
+/// example on a pty whose terminal window has closed. The failure must end the
+/// guest process's input, like end of file, and must not abort the host
+/// process. The test simulates it with a TCP connection that the peer has
+/// reset, on which every read fails with ECONNRESET.
 #[test]
-fn ends_input_when_reading_stdin_fails() {
+fn stdin_read_error() {
   let booted = Container::boot("cfw-test-container-stdin-error");
   let container = booted.container();
   let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a loopback listener should bind");
@@ -217,7 +214,7 @@ fn ends_input_when_reading_stdin_fails() {
 }
 
 #[test]
-fn execs_with_a_closure_on_swifts_defaults() {
+fn exec_with_closure() {
   let booted = Container::boot("cfw-test-container-exec-with");
   let container = booted.container();
   let seen = std::sync::Arc::new(std::sync::Mutex::new(None));
@@ -266,7 +263,7 @@ fn execs_with_a_closure_on_swifts_defaults() {
 }
 
 #[test]
-fn reports_statistics_and_refuses_a_port_nothing_listens_on() {
+fn statistics_and_vsock() {
   let booted = Container::boot("cfw-test-container-statistics");
   let container = booted.container();
 
@@ -323,7 +320,7 @@ fn reports_statistics_and_refuses_a_port_nothing_listens_on() {
 }
 
 #[test]
-fn copies_files_in_and_out_and_freezes_the_filesystem() {
+fn copy_and_freeze() {
   let booted = Container::boot("cfw-test-container-copy");
   let container = booted.container();
   let directory = tempfile::tempdir().expect("a temporary directory");

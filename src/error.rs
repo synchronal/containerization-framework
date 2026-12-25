@@ -1,5 +1,4 @@
-//! The error that every fallible call in this crate returns, and the Swift
-//! errors it carries.
+//! The crate's error type, and the Swift errors it wraps.
 
 use crate::containerization::process;
 use crate::containerization_archive;
@@ -17,41 +16,40 @@ use crate::containerization_os::volume_subpath;
 use std::fmt;
 use std::io;
 
-/// An error thrown by Swift, a failure without a Swift error, or a call made
-/// off macOS.
+/// The error returned by every fallible call in this crate.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum Error {
   /// Swift threw an error.
   Swift {
-    /// What was attempted, such as `pull docker.io/library/alpine:3`.
+    /// The attempted operation, such as `pull docker.io/library/alpine:3`.
     action: String,
-    /// What Swift threw.
+    /// The thrown error.
     error: SwiftError,
   },
-  /// The call failed without a Swift error: a Rust closure returned this
-  /// error, a value the call passed or returned could not cross between Rust
-  /// and Swift, a string named none of a Swift enum's cases, or Swift ended
-  /// the call without a result.
+  /// The call failed without a Swift error. Either a Rust closure returned this
+  /// error, a value couldn't be converted between Rust and Swift, a string
+  /// didn't match any case of a Swift enum, or Swift ended the call without a
+  /// result.
   Failed {
-    /// What was attempted, such as `pass the path /tmp/x to Swift`.
+    /// The attempted operation, such as `pass the path /tmp/x to Swift`.
     action: String,
-    /// Why it failed.
+    /// The reason for the failure.
     message: String,
   },
   /// The call was not attempted, because Containerization runs only on
   /// macOS.
   Unavailable {
-    /// What would have been attempted.
+    /// The requested operation.
     action: String,
-    /// Why it could not be attempted.
+    /// The reason it is unavailable.
     message: String,
   },
 }
 
 impl Error {
-  /// A failure of `action`. A closure that Swift calls returns one of these
-  /// to throw.
+  /// Creates an [`Error::Failed`]. Return it from a closure passed to Swift to
+  /// fail the call.
   pub fn failed(action: impl Into<String>, message: impl fmt::Display) -> Self {
     Self::Failed {
       action: action.into(),
@@ -59,7 +57,7 @@ impl Error {
     }
   }
 
-  /// A call that could not be attempted off macOS.
+  /// Creates an [`Error::Unavailable`].
   #[cfg_attr(target_os = "macos", allow(dead_code))]
   pub(crate) fn unavailable(action: impl Into<String>, message: impl fmt::Display) -> Self {
     Self::Unavailable {
@@ -68,15 +66,15 @@ impl Error {
     }
   }
 
-  /// What was attempted, for a caller rewording the failure.
+  /// The attempted operation, for callers that format their own message.
   pub fn action(&self) -> &str {
     match self {
       Self::Swift { action, .. } | Self::Failed { action, .. } | Self::Unavailable { action, .. } => action,
     }
   }
 
-  /// `ContainerizationError.isCode(_:)`: whether Swift threw a
-  /// `ContainerizationError` with `code`.
+  /// `ContainerizationError.isCode(_:)`. Returns `false` for any error other
+  /// than a `ContainerizationError`.
   pub fn is_code(&self, code: containerization_error::Code) -> bool {
     matches!(
       self,
@@ -97,7 +95,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// An error that Swift threw, as the Rust value of its Swift type. Its
+/// An error thrown by Swift, with a variant for each bound error type. Its
 /// [`fmt::Display`] is Swift's `description`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
@@ -152,8 +150,8 @@ pub enum SwiftError {
   Socket(containerization_os::SocketError),
   /// Foundation's `POSIXError`.
   POSIX(POSIXError),
-  /// An error of a type this crate doesn't bind, such as one from Foundation
-  /// or SwiftNIO, as Swift describes it.
+  /// The description of an error whose type isn't bound, such as one from
+  /// Foundation or SwiftNIO.
   Other(String),
 }
 
@@ -193,17 +191,16 @@ impl fmt::Display for SwiftError {
 impl std::error::Error for SwiftError {}
 
 /// Foundation's `POSIXError`. Its [`fmt::Display`] is Swift's `description`,
-/// which is that of the `NSError` it bridges to.
+/// which has the format of the bridged `NSError`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct POSIXError {
-  /// The `rawValue` of its `POSIXErrorCode`, which is the `errno`.
+  /// The `errno`, which is the `rawValue` of the `POSIXErrorCode`.
   pub code: i32,
 }
 
 impl fmt::Display for POSIXError {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-    // `io::Error` describes an errno as `strerror` does, then adds its own
-    // suffix.
+    // `io::Error` appends a suffix to the `strerror` message.
     let described = io::Error::from_raw_os_error(self.code).to_string();
     let message = described
       .strip_suffix(&format!(" (os error {})", self.code))
@@ -219,8 +216,8 @@ impl fmt::Display for POSIXError {
 
 impl std::error::Error for POSIXError {}
 
-/// A string quoted as Swift's `debugDescription` quotes it, as Swift prints
-/// a string field of a value that isn't `CustomStringConvertible`.
+/// Formats a string like Swift's `debugDescription`, which Swift uses for the
+/// string fields of a type that isn't `CustomStringConvertible`.
 pub(crate) struct SwiftQuoted<'a>(pub(crate) &'a str);
 
 impl fmt::Display for SwiftQuoted<'_> {

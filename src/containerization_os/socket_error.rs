@@ -1,6 +1,6 @@
 use std::fmt;
 
-/// `SocketError`, which Containerization throws from a Unix socket relay. Its
+/// `SocketError`, thrown by Containerization's Unix socket relay. Its
 /// [`fmt::Display`] is Swift's `description`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SocketError {

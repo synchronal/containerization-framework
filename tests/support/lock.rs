@@ -2,10 +2,11 @@
 
 use std::path::PathBuf;
 
-/// An exclusive lock on a file, released by dropping it. The system also
-/// releases it when its process dies, so a crashed test leaves no stale lock.
+/// An exclusive lock on a file, released when dropped. The system also releases
+/// it when the process exits, so a crashed test leaves no stale lock.
 ///
-/// Nextest runs each test in a process of its own, so a `Mutex` would not do.
+/// Nextest runs each test in a separate process, so a `Mutex` wouldn't exclude
+/// other tests.
 pub struct Lock(std::fs::File);
 
 impl Lock {

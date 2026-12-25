@@ -1,6 +1,6 @@
 #![cfg(feature = "integration")]
 
-//! A pod of containers sharing one VM, and a volume.
+//! `LinuxPod`, whose containers share one VM, and its volumes.
 
 mod support;
 
@@ -24,7 +24,7 @@ fn sh(pod: &cfw::containerization::container::LinuxPod, container: &str, id: &st
 }
 
 #[test]
-fn reads_back_the_longest_nbd_timeout() {
+fn maximum_nbd_timeout() {
   let vmm = support::store::vmm();
   let volume = cfw::containerization::container::linux_pod::PodVolume {
     name: "remote".to_string(),
@@ -48,7 +48,7 @@ fn reads_back_the_longest_nbd_timeout() {
 }
 
 #[test]
-fn shares_a_host_directory_as_a_read_only_volume() {
+fn read_only_virtiofs_volume() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let shared = directory.path().join("shared");
   std::fs::create_dir(&shared).expect("the shared directory");
@@ -196,7 +196,7 @@ impl RootShell {
 }
 
 #[test]
-fn runs_processes_in_its_vms_root() {
+fn vm_root_processes() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let vmm = support::store::vmm();
   let nameserver = "192.0.2.53";
@@ -325,10 +325,10 @@ fn runs_processes_in_its_vms_root() {
   pod.stop().block_on().expect("the pod should stop");
 }
 
-/// VZ can't add a container to a running pod, so the guest's mount table
-/// shows the attached volume rather than a container that mounts it.
+/// VZ can't add a container to a running pod, so the test checks the guest's
+/// mount table instead of mounting the attached volume in a container.
 #[test]
-fn attaches_a_volume_while_running() {
+fn attach_volume() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let vmm = support::store::vmm();
   let tmpfs = |name: &str, size_bytes: Option<u64>| cfw::containerization::container::linux_pod::PodVolume {
@@ -412,7 +412,7 @@ fn attaches_a_volume_while_running() {
   pod.stop().block_on().expect("the pod should stop");
 }
 
-/// How many bytes the file at `path` takes up on the host's disk.
+/// The number of bytes allocated to the file at `path` on the host's disk.
 fn allocated_bytes(path: &std::path::Path) -> u64 {
   use std::os::unix::fs::MetadataExt;
 
@@ -423,7 +423,7 @@ fn allocated_bytes(path: &std::path::Path) -> u64 {
 }
 
 #[test]
-fn trims_a_disk_image_volume() {
+fn trim_volume() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let vmm = support::store::vmm();
   let disk = directory.path().join("data.ext4");
@@ -550,7 +550,7 @@ fn trims_a_disk_image_volume() {
 }
 
 #[test]
-fn stops_with_nothing_running() {
+fn stop_without_running_containers() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let vmm = support::store::vmm();
   let pod = cfw::containerization::container::LinuxPod::new("cfw-test-stop-pod", &vmm, support::vm(), |_| Ok(()))
@@ -591,7 +591,7 @@ fn stops_with_nothing_running() {
 }
 
 #[test]
-fn resumes_a_panic_in_a_containers_configuration_on_the_callers_thread() {
+fn configuration_panic() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let vmm = support::store::vmm();
   let pod = cfw::containerization::container::LinuxPod::new("cfw-test-panic-pod", &vmm, support::vm(), |_| Ok(()))
@@ -616,7 +616,7 @@ fn resumes_a_panic_in_a_containers_configuration_on_the_callers_thread() {
 }
 
 #[test]
-fn shares_a_volume_between_its_containers() {
+fn shared_volume() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let vmm = support::store::vmm();
   let volume = cfw::containerization::container::linux_pod::PodVolume {
@@ -719,7 +719,7 @@ fn shares_a_volume_between_its_containers() {
 }
 
 #[test]
-fn writes_a_containers_unified_cgroup_files() {
+fn unified_cgroup_files() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let vmm = support::store::vmm();
   let pod = cfw::containerization::container::LinuxPod::new("cfw-test-unified-pod", &vmm, support::vm(), |_| Ok(()))

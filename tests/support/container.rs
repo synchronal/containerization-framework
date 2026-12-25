@@ -1,4 +1,5 @@
-//! A container made from the suite's image, and processes run in it.
+//! A container created from the suite's image, and helpers that run processes
+//! in it.
 
 use super::network;
 use super::store;
@@ -7,28 +8,28 @@ use containerization_framework as cfw;
 use std::io::Read;
 use std::os::fd::AsRawFd;
 
-/// Holds a container open; the image's own `Cmd` would exit at once.
+/// Keeps a container running. The image's `Cmd` would exit immediately.
 pub const KEEPALIVE: [&str; 3] = ["/bin/sh", "-c", "while :; do sleep 86400; done"];
 
-/// A created and started container, and the manager that made it.
+/// A started container, and the manager that created it.
 ///
-/// The VM dies with this process whatever happens here, so dropping one is
-/// about the store: its directory would otherwise be left behind per run.
+/// Dropping it stops the container and deletes its directory from the store.
+/// The VM exits with this process in any case, but the directory would remain.
 pub struct Container {
   manager: cfw::containerization::container::ContainerManager,
   container: cfw::containerization::container::LinuxContainer,
 }
 
 impl Container {
-  /// Creates and starts [`store::IMAGE`] under a name unique across the suite —
-  /// it names the container and its directory in the shared store — held open
-  /// by a process that outlives every `exec`.
+  /// Creates and starts a container from [`store::IMAGE`] that runs
+  /// [`KEEPALIVE`]. `name` must be unique across the suite, because it also
+  /// names the container's directory in the shared store.
   pub fn boot(name: &str) -> Self {
     Self::boot_with(name, |_| {})
   }
 
-  /// The same, with the configuration changed by `configure` after the
-  /// suite's own changes.
+  /// Like [`Self::boot`], but applies `configure` after the suite's own
+  /// configuration.
   pub fn boot_with(
     name: &str,
     configure: impl FnOnce(&mut cfw::containerization::container::linux_container::Configuration) + Send + 'static,
@@ -36,8 +37,8 @@ impl Container {
     Self::try_boot_with(name, configure).unwrap_or_else(|error| panic!("{name} should boot: {error}"))
   }
 
-  /// The same, reporting a container that fails to create or start rather
-  /// than panicking.
+  /// Like [`Self::boot_with`], but returns an error instead of panicking if the
+  /// container fails to create or start.
   pub fn try_boot_with(
     name: &str,
     configure: impl FnOnce(&mut cfw::containerization::container::linux_container::Configuration) + Send + 'static,
@@ -55,8 +56,8 @@ impl Container {
     Self::start(manager, container)
   }
 
-  /// Creates and starts [`store::IMAGE`] on `network`, which gives the
-  /// container its interface and resolver in place of the suite's.
+  /// Creates and starts a container from [`store::IMAGE`] on `network`, which
+  /// provides its interface and DNS instead of the suite's NAT configuration.
   pub fn boot_on(name: &str, network: cfw::containerization::network::VmnetNetwork) -> Self {
     let (image, mut manager) = prepare(name, |image_store| {
       store::manager_with(
@@ -77,11 +78,11 @@ impl Container {
       .unwrap_or_else(|error| panic!("{name} should boot: {error}"))
   }
 
-  /// Creates and starts [`store::IMAGE`] from `rootfs`, a block the test
-  /// unpacked, rather than one the manager unpacks.
+  /// Creates and starts a container from [`store::IMAGE`] on `rootfs`, a block
+  /// that the test unpacked, instead of one that the manager unpacks.
   ///
-  /// Its boot log goes beside the rootfs: the manager seeds one in a container
-  /// directory that only the image `create` makes.
+  /// The boot log is written beside the rootfs, not to the container's
+  /// directory.
   pub fn boot_from_rootfs(name: &str, rootfs: cfw::containerization::container::Mount) -> Self {
     let boot_log = std::path::Path::new(&rootfs.source).with_extension("log");
     let (image, mut manager) = prepare(name, store::manager);
@@ -108,9 +109,9 @@ impl Container {
       .unwrap_or_else(|error| panic!("{name} should boot: {error}"))
   }
 
-  /// Creates and starts [`store::IMAGE`] from `rootfs`, which stays read-only
-  /// beneath an empty writable layer of `writable_layer_size_in_bytes` that
-  /// the manager makes in the container's directory.
+  /// Creates and starts a container from [`store::IMAGE`] on `rootfs`, which
+  /// remains read-only beneath an empty writable layer. The manager creates the
+  /// layer, of `writable_layer_size_in_bytes`, in the container's directory.
   pub fn boot_with_writable_layer(
     name: &str,
     rootfs: cfw::containerization::container::Mount,
@@ -154,12 +155,13 @@ impl Container {
     &self.container
   }
 
-  /// The container's directory, where the manager puts its rootfs and boot log.
+  /// The container's directory, where the manager stores its rootfs and boot
+  /// log by default.
   pub fn directory(&self) -> std::path::PathBuf {
     store::root().join("containers").join(self.container.id())
   }
 
-  /// Runs `configuration` to its end, returning its exit code.
+  /// Runs a process to completion and returns its exit code.
   pub fn run(&self, id: &str, configuration: cfw::containerization::process::LinuxProcessConfiguration) -> i32 {
     let arguments = configuration.arguments.clone();
     let name = self.container.id();
@@ -172,7 +174,7 @@ impl Container {
     finish(&process, &format!("{arguments:?} in {name}"))
   }
 
-  /// Runs a command with nothing attached, reporting its exit code.
+  /// Runs a command without attached descriptors and returns its exit code.
   pub fn exec(&self, id: &str, arguments: &[&str]) -> i32 {
     self.run(
       id,
@@ -180,11 +182,12 @@ impl Container {
     )
   }
 
-  /// The same, reporting what it wrote to stdout.
+  /// Runs a command, which must exit with 0, and returns what it wrote to
+  /// stdout.
   ///
-  /// The guest writes into a pipe of this test's making: Swift streams a
-  /// duplicate of the descriptor, so nothing drains the pipe until the process
-  /// exits, and what is run must write less than a pipe holds.
+  /// Swift streams stdout to a duplicate of a pipe's write end. The pipe is
+  /// read only after the process exits, so the output must fit in the pipe's
+  /// buffer.
   pub fn capture(&self, id: &str, arguments: &[&str]) -> String {
     self.capture_with(
       id,
@@ -192,7 +195,8 @@ impl Container {
     )
   }
 
-  /// The same, for a process configured beyond its arguments.
+  /// Like [`Self::capture`], but runs the process that `configuration`
+  /// describes.
   pub fn capture_with(
     &self,
     id: &str,
@@ -218,15 +222,15 @@ impl Container {
     output
   }
 
-  /// What a `/bin/sh` script wrote to stdout, which it must exit 0 from.
+  /// Runs a `/bin/sh` script with [`Self::capture`].
   pub fn sh(&self, id: &str, script: &str) -> String {
     self.capture(id, &["/bin/sh", "-c", script])
   }
 }
 
-/// The suite's image, and a manager on its store that `manager` makes. A run
-/// that died before dropping its container may have left one named `name`
-/// behind, so that one is deleted first.
+/// Returns the suite's image, and the manager that `manager` creates on its
+/// store. An earlier run may have exited before deleting its container, so any
+/// container named `name` is deleted first.
 fn prepare(
   name: &str,
   manager: impl FnOnce(&cfw::containerization::image::ImageStore) -> cfw::containerization::container::ContainerManager,
@@ -243,8 +247,8 @@ fn prepare(
   (image, manager)
 }
 
-/// Options that create a container in the suite's limits, with the manager's
-/// network or without it.
+/// Options for a container with the suite's resource limits. `networking`
+/// attaches it to the manager's network.
 fn create_options(networking: bool) -> cfw::containerization::container::container_manager::CreateOptions {
   cfw::containerization::container::container_manager::CreateOptions {
     rootfs_size_in_bytes: super::TEST_ROOTFS_SIZE_IN_BYTES,
@@ -254,7 +258,8 @@ fn create_options(networking: bool) -> cfw::containerization::container::contain
   }
 }
 
-/// The suite's changes to a seeded configuration, then `configure`'s.
+/// Applies the suite's changes to the manager's default configuration, then
+/// `configure`.
 fn suite_configuration(
   name: &str,
   configure: impl FnOnce(&mut cfw::containerization::container::linux_container::Configuration) + Send + 'static,
@@ -273,9 +278,9 @@ fn suite_configuration(
   }
 }
 
-/// Runs the process that `exec` makes with stdout on a new pipe, and returns
-/// its exit code and what it wrote. As with [`Container::capture`], it must
-/// write less than a pipe holds.
+/// Runs the process that `exec` creates with a new pipe as its stdout, and
+/// returns its exit code and output. As with [`Container::capture`], the output
+/// must fit in the pipe's buffer.
 pub fn captured(
   what: &str,
   exec: impl FnOnce(std::os::fd::RawFd) -> Result<cfw::containerization::process::LinuxProcess, cfw::Error>,
@@ -288,8 +293,8 @@ pub fn captured(
   (code, read_to_end(&mut read))
 }
 
-/// Starts an unstarted process, waits for it to exit, deletes it, and returns
-/// its exit code. `what` names it in a failure.
+/// Starts `process`, waits for it to exit, deletes it, and returns its exit
+/// code. `what` names the process in panic messages.
 pub fn finish(process: &cfw::containerization::process::LinuxProcess, what: &str) -> i32 {
   process
     .start()
@@ -306,7 +311,8 @@ pub fn finish(process: &cfw::containerization::process::LinuxProcess, what: &str
   status.exit_code
 }
 
-/// A process that holds the container open, in the suite's limits.
+/// Configures the container to run [`KEEPALIVE`] with the suite's resource
+/// limits.
 pub fn keep_alive(
   configuration: &mut cfw::containerization::container::linux_container::Configuration,
 ) -> Result<(), cfw::Error> {
@@ -316,7 +322,7 @@ pub fn keep_alive(
   Ok(())
 }
 
-/// The same, for a container in a pod.
+/// Like [`keep_alive`], for a container in a pod.
 pub fn keep_alive_in_pod(
   configuration: &mut cfw::containerization::container::linux_pod::ContainerConfiguration,
 ) -> Result<(), cfw::Error> {
@@ -326,11 +332,11 @@ pub fn keep_alive_in_pod(
   Ok(())
 }
 
-/// Everything written to the pipe, up to end of file. That comes once the
-/// test has dropped its write end and the process that had it is deleted.
+/// Reads the pipe to end of file, which it reaches once the test has dropped
+/// its write end and the process that used the pipe is deleted.
 ///
-/// It panics if end of file doesn't come within ten seconds, because then a
-/// duplicate of the write end is still open.
+/// Panics if the pipe has neither data nor end of file for ten seconds, because
+/// a duplicate of the write end is then still open.
 pub fn read_to_end(read: &mut std::io::PipeReader) -> String {
   let mut ready = libc::pollfd {
     fd: read.as_raw_fd(),

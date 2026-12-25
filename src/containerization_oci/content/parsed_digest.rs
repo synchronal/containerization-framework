@@ -4,7 +4,7 @@ use crate::platform::ffi;
 use std::path::Path;
 use std::path::PathBuf;
 
-/// `ParsedDigest`. Only Swift makes one, so its `encoded` is valid.
+/// `ParsedDigest`. Constructed only by Swift, so `encoded` is always valid.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct ParsedDigest {
   pub(crate) encoded: String,
@@ -14,7 +14,7 @@ impl ParsedDigest {
   /// `ParsedDigest.algorithm`.
   pub const ALGORITHM: &str = "sha256";
 
-  /// `ParsedDigest(parsing:)`, which needs the `sha256:` prefix.
+  /// `ParsedDigest(parsing:)`, which requires the `sha256:` prefix.
   pub fn parse(digest: &str) -> Result<Self, Error> {
     Self::parsed(
       ffi::cz_parsed_digest_parse(digest),
@@ -22,7 +22,7 @@ impl ParsedDigest {
     )
   }
 
-  /// `ParsedDigest(parsingPathComponent:)`, which also accepts the hex digits
+  /// `ParsedDigest(parsingPathComponent:)`, which also accepts bare hex digits
   /// without the prefix.
   pub fn parse_path_component(component: &str) -> Result<Self, Error> {
     Self::parsed(

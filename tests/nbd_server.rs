@@ -5,7 +5,7 @@
 use containerization_framework as cfw;
 use std::io::Read;
 
-/// A 1 MiB file to serve, in a directory of its own.
+/// A 1 MiB file to serve, in a temporary directory.
 fn disk() -> (tempfile::TempDir, std::path::PathBuf) {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let path = directory.path().join("disk.img");
@@ -17,7 +17,7 @@ fn disk() -> (tempfile::TempDir, std::path::PathBuf) {
   (directory, path)
 }
 
-/// The first eight bytes the server sends, which start an NBD handshake.
+/// Reads the first eight bytes of the server's NBD handshake.
 fn greeting(mut connection: impl Read) -> [u8; 8] {
   let mut magic = [0; 8];
 
@@ -29,10 +29,10 @@ fn greeting(mut connection: impl Read) -> [u8; 8] {
 }
 
 #[test]
-fn serves_a_file_on_a_unix_socket() {
+fn serve_unix_socket() {
   let (_directory, disk) = disk();
-  // A Unix socket's path must fit in 104 bytes, which a temporary
-  // directory's may not leave room for.
+  // A Unix socket's path must fit in 104 bytes, and a path in the temporary
+  // directory may be longer.
   let socket = std::path::PathBuf::from(format!("/tmp/cfw-nbd-{}.sock", std::process::id()));
 
   let server = cfw::containerization_test_support::NBDServer::new(&disk, &socket).expect("the server should start");
@@ -48,7 +48,7 @@ fn serves_a_file_on_a_unix_socket() {
 }
 
 #[test]
-fn serves_a_file_on_the_tcp_port_it_bound() {
+fn serve_tcp() {
   let (_directory, disk) = disk();
 
   let server = cfw::containerization_test_support::NBDServer::with_port(&disk, 0).expect("the server should start");

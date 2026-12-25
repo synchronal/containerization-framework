@@ -1,9 +1,8 @@
 //===----------------------------------------------------------------------===//
-// ContainerizationArchive: `ArchiveWriter`, `ArchiveReader` and `WriteEntry`,
-// and `EXT4Unpacker.unpack(archive:compression:at:)`, which takes its
-// `Filter`.
+// ContainerizationArchive's `ArchiveWriter`, `ArchiveReader` and `WriteEntry`,
+// and `EXT4Unpacker.unpack(archive:compression:at:)`, which takes a `Filter`.
 //
-// Enums cross as their `rawValue`s.
+// Enums are passed as their `rawValue`s.
 //===----------------------------------------------------------------------===//
 
 import Containerization
@@ -18,7 +17,7 @@ func unpackExt4Archive(
   at: RustStr,
   completion: RustCompletion
 ) -> CzTask {
-  // Not `Sendable`, but a value only the task below uses.
+  // `EXT4Unpacker` isn't `Sendable`, but only the task below uses this value.
   nonisolated(unsafe) let unpacker = EXT4Unpacker(unpacker)
   let archive = URL(filePath: archive.toString())
   let compression = compression.toString()
@@ -37,8 +36,7 @@ func xattrFormatDescription(format: RustStr) -> CzResult {
   return CzResult { try xattrFormat(format).description }
 }
 
-/// For a unit test: the raw values of the enum `name`, in the order of Rust's
-/// `ALL`.
+/// Test only: the raw values of the enum `name`, in the order of Rust's `ALL`.
 func archiveRawValues(name: RustStr) -> RustVec<RustString> {
   let name = name.toString()
   let rawValues: [String] =
@@ -110,7 +108,7 @@ func newWriteEntry() -> CzResult {
   CzResult { CzWriteEntry(WriteEntry()) }
 }
 
-/// Unchecked: Rust's `WriteEntry` isn't `Sync`, so one call runs at a time.
+/// Unchecked: Rust's `WriteEntry` isn't `Sync`, so calls never overlap.
 final class CzWriteEntry: @unchecked Sendable {
   let entry: WriteEntry
 
@@ -118,7 +116,7 @@ final class CzWriteEntry: @unchecked Sendable {
     self.entry = entry
   }
 
-  /// Another handle on the same entry, for a writer to take.
+  /// Another handle to the same entry, which Rust passes to a writer.
   func duplicate() -> CzWriteEntry {
     CzWriteEntry(entry)
   }
@@ -183,7 +181,7 @@ final class CzWriteEntry: @unchecked Sendable {
     entry.fileType = URLFileResourceType(rawValue: fileType.toString())
   }
 
-  // Dates, as seconds since 1970.
+  // Dates are passed as seconds since 1970.
 
   func contentAccessDate() -> Double? {
     entry.contentAccessDate?.timeIntervalSince1970
@@ -242,8 +240,8 @@ final class CzWriteEntry: @unchecked Sendable {
   }
 }
 
-/// A `[String: Data]`, crossing as its keys and its values joined into one,
-/// with each one's length.
+/// Builds a `[String: Data]` from its keys, the length of each value, and the
+/// concatenated values.
 func dataMap(names: RustVec<RustString>, lengths: RustVec<UInt64>, values: RustVec<UInt8>) -> [String: Data] {
   let values = Data(values)
   var map: [String: Data] = [:]
@@ -277,7 +275,7 @@ func archiveWriterWithFile(configuration: RustArchiveWriterConfiguration, file: 
   }
 }
 
-/// Unchecked: Rust's `ArchiveWriter` isn't `Sync`, so one call runs at a time.
+/// Unchecked: Rust's `ArchiveWriter` isn't `Sync`, so calls never overlap.
 final class CzArchiveWriter: @unchecked Sendable {
   let writer: ArchiveWriter
 
@@ -334,8 +332,8 @@ final class CzArchiveWriter: @unchecked Sendable {
   }
 }
 
-/// Unchecked: Rust's `ArchiveWriterTransaction` isn't `Sync`, so one call
-/// runs at a time.
+/// Unchecked: Rust's `ArchiveWriterTransaction` isn't `Sync`, so calls never
+/// overlap.
 final class CzArchiveWriterTransaction: @unchecked Sendable {
   let transaction: ArchiveWriterTransaction
 
@@ -374,7 +372,7 @@ func archiveReaderWithFormat(format: RustStr, filter: RustStr, file: RustStr) ->
   }
 }
 
-/// The reader owns the descriptor, and closes it.
+/// The reader takes ownership of the descriptor and closes it.
 func archiveReaderWithFileHandle(format: RustStr, filter: RustStr, fileHandle: Int32) -> CzResult {
   let format = format.toString()
   let filter = filter.toString()
@@ -401,7 +399,7 @@ func archiveReaderWithBundle(name: RustStr, bundle: RustVec<UInt8>, tempDirector
   }
 }
 
-/// Unchecked: Rust's `ArchiveReader` isn't `Sync`, so one call runs at a time.
+/// Unchecked: Rust's `ArchiveReader` isn't `Sync`, so calls never overlap.
 final class CzArchiveReader: @unchecked Sendable {
   let reader: ArchiveReader
 
@@ -409,7 +407,7 @@ final class CzArchiveReader: @unchecked Sendable {
     self.reader = reader
   }
 
-  /// Another handle on the same reader, for a formatter to take.
+  /// Another handle to the same reader, which Rust passes to a formatter.
   func duplicate() -> CzArchiveReader {
     CzArchiveReader(reader)
   }
@@ -439,7 +437,7 @@ final class CzArchiveReader: @unchecked Sendable {
   }
 }
 
-/// Unchecked: Rust's iterator borrows its reader, and isn't `Sync`.
+/// Unchecked: Rust's iterator borrows its reader and isn't `Sync`.
 final class CzArchiveIterator: @unchecked Sendable {
   var iterator: ArchiveReader.Iterator
 
@@ -452,7 +450,7 @@ final class CzArchiveIterator: @unchecked Sendable {
   }
 }
 
-/// Unchecked: Rust's iterator borrows its reader, and isn't `Sync`.
+/// Unchecked: Rust's iterator borrows its reader and isn't `Sync`.
 final class CzStreamingIterator: @unchecked Sendable {
   var iterator: ArchiveReader.StreamingIterator
 
@@ -465,7 +463,7 @@ final class CzStreamingIterator: @unchecked Sendable {
   }
 }
 
-/// Unchecked: Rust's reader borrows the archive's reader, and isn't `Sync`.
+/// Unchecked: Rust's entry reader borrows the `ArchiveReader` and isn't `Sync`.
 final class CzArchiveEntryReader: @unchecked Sendable {
   let reader: ArchiveEntryReader
 
@@ -473,7 +471,7 @@ final class CzArchiveEntryReader: @unchecked Sendable {
     self.reader = reader
   }
 
-  /// The bytes read, or a failure for Swift's `-1`.
+  /// Returns the bytes read, or fails if Swift returns `-1`.
   func read(maxLength: UInt) -> CzResult {
     CzResult {
       var buffer = [UInt8](repeating: 0, count: try int(maxLength, "maximum length"))
@@ -493,7 +491,7 @@ extension CzResult {
   func archiveWriter() -> CzArchiveWriter { taken() }
   func archiveReader() -> CzArchiveReader { taken() }
 
-  // An archive entry, alone or with the data or reader it was read with.
+  // A `WriteEntry`, either alone or paired with its data or its reader.
 
   func writeEntry() -> CzWriteEntry {
     switch value {
@@ -511,7 +509,8 @@ extension CzResult {
     CzArchiveEntryReader((taken() as (WriteEntry, ArchiveEntryReader)).1)
   }
 
-  /// A held `[String: Data]`'s keys, and the value of one.
+  // `[String: Data]`: its keys, and the value for a key.
+
   func dataMapKeys() -> RustVec<RustString> {
     rustStrings((taken() as [String: Data]).keys)
   }
@@ -520,7 +519,7 @@ extension CzResult {
     rustVec((taken() as [String: Data])[key.toString()] ?? Data())
   }
 
-  // An `ArchiveError`: its case, and a list of what the case carries.
+  // `ArchiveError`: the case and its associated values.
 
   func archiveErrorKind() -> ArchiveErrorKind {
     switch taken() as ArchiveError {
@@ -546,9 +545,8 @@ extension CzResult {
     }
   }
 
-  /// A code as an `Int32`, or an `Int64` for `unableToWriteData`, then a
-  /// format's or filter's `rawValue`; the locales; a path and a resource
-  /// key's `rawValue`; or a reason.
+  /// Codes are `Int32`s, except that `unableToWriteData`'s is an `Int64`.
+  /// Formats, filters and resource keys are passed as their `rawValue`s.
   func archiveErrorPayload() -> CzResult {
     switch taken() as ArchiveError {
     case .unableToSetFormat(let code, let format): .holding([code, format.rawValue] as [Any])
@@ -566,7 +564,7 @@ extension CzResult {
     }
   }
 
-  // A `LibArchiveError`, field by field.
+  // `LibArchiveError`, field by field.
 
   func libArchiveErrorSource() -> CzResult {
     .holding((taken() as LibArchiveError).source)

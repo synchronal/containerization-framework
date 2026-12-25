@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// The OCI runtime spec's seccomp profile and its syscall rules, both ways.
+// Conversions for the OCI runtime spec's seccomp profile and its syscall rules.
 // The Rust side is `bridge::accessors::spec::seccomp`.
 //===----------------------------------------------------------------------===//
 

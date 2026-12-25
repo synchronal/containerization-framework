@@ -1,10 +1,11 @@
-//! `RegistryClient`, the [`Error`] it throws, and the options its inits take:
-//! [`RegistryClientOptions`] for the reference init and [`WithHostOptions`]
-//! for the host init. [`CatalogOptions`] holds
-//! `catalog`'s defaulted arguments.
+//! `RegistryClient`, the [`Error`] it throws, and the options structs for its
+//! defaulted arguments: [`RegistryClientOptions`] for
+//! [`RegistryClient::new`], [`WithHostOptions`] for
+//! [`RegistryClient::with_host`], and [`CatalogOptions`] for
+//! [`RegistryClient::catalog`].
 //!
-//! Neither init takes Swift's `tlsConfiguration` or `logger`, which are
-//! swift-nio and swift-log types.
+//! Swift's `tlsConfiguration` and `logger` arguments aren't bound, because they
+//! are swift-nio and swift-log types.
 
 use super::Authentication;
 use super::RetryOptions;
@@ -19,14 +20,14 @@ use std::path::Path;
 /// `RegistryClient.Error`. Its [`fmt::Display`] is Swift's `description`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Error {
-  /// The registry answered a request with an unexpected status.
+  /// The registry responded with an unexpected status.
   InvalidStatus {
     url: String,
     status: HTTPResponseStatus,
     reason: Option<String>,
   },
-  /// The registry asked for credentials to be exchanged in a way that could
-  /// disclose them to a party other than the registry itself.
+  /// The registry requested a credential exchange that could disclose the
+  /// credentials to a third party.
   InsecureCredentialExchange { message: String },
 }
 
@@ -47,7 +48,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// swift-nio's `HTTPResponseStatus`, which [`Error::InvalidStatus`] carries.
+/// swift-nio's `HTTPResponseStatus`, the status in [`Error::InvalidStatus`].
 /// Its [`fmt::Display`] is Swift's `description`.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct HTTPResponseStatus {
@@ -62,7 +63,7 @@ impl fmt::Display for HTTPResponseStatus {
 }
 
 /// The defaulted arguments of `RegistryClient(reference:...)`. [`Default`]
-/// uses Swift's defaults: not insecure, and no `auth`.
+/// uses Swift's defaults: `insecure` is `false` and `auth` is `nil`.
 #[derive(Clone, Debug, Default)]
 pub struct RegistryClientOptions {
   pub insecure: bool,
@@ -103,8 +104,8 @@ pub struct CatalogOptions<'a> {
   /// Only repositories with this prefix are returned. `None` or an empty
   /// prefix returns every repository.
   pub prefix: Option<&'a str>,
-  /// The most entries to fetch from the registry, counted before the prefix
-  /// filter. The call fails if the registry returns more.
+  /// The maximum number of entries to fetch from the registry, counted before
+  /// the prefix filter. The call fails if the registry returns more.
   pub max_entries: isize,
 }
 
@@ -117,7 +118,7 @@ impl Default for CatalogOptions<'_> {
   }
 }
 
-/// `RegistryClient`. Every method talks to the registry.
+/// `RegistryClient`. Every method sends requests to the registry.
 pub struct RegistryClient {
   handle: ffi::CzRegistryClient,
 }
@@ -129,12 +130,12 @@ unsafe impl Send for RegistryClient {}
 unsafe impl Sync for RegistryClient {}
 
 impl RegistryClient {
-  /// `RegistryClient.defaultMaxListEntries`, the default limit on the entries
-  /// [`Self::tags`] and [`Self::catalog`] collect.
+  /// `RegistryClient.defaultMaxListEntries`, Swift's default `maxEntries` for
+  /// [`Self::tags`] and [`Self::catalog`].
   pub const DEFAULT_MAX_LIST_ENTRIES: isize = 10_000;
 
-  /// `RegistryClient(reference:insecure:auth:)`, which retries a request that
-  /// fails or that a server error answers.
+  /// `RegistryClient(reference:insecure:auth:)`. The client retries requests
+  /// that fail or that return a server error.
   pub fn new(reference: &str, options: RegistryClientOptions) -> Result<Self, error::Error> {
     platform::get(
       ffi::cz_registry_client_new(
@@ -150,8 +151,8 @@ impl RegistryClient {
   }
 
   /// `RegistryClient(host:scheme:port:authentication:clientID:retryOptions:bufferSize:)`.
-  /// Rust has no overloading, and the suffix names the argument label that
-  /// tells it apart from [`Self::new`].
+  /// The name includes the `host` argument label to distinguish it from
+  /// [`Self::new`].
   pub fn with_host(host: &str, options: WithHostOptions) -> Result<Self, error::Error> {
     platform::get(
       ffi::cz_registry_client_with_host(
@@ -203,8 +204,8 @@ impl RegistryClient {
     .await
   }
 
-  /// `RegistryClient.fetchBlob(name:descriptor:into:progress:)`: the size,
-  /// and the digest as its `digestString`.
+  /// `RegistryClient.fetchBlob(name:descriptor:into:progress:)`. Returns the
+  /// size and the digest's `digestString`.
   pub async fn fetch_blob(
     &self,
     name: &str,

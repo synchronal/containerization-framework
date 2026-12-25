@@ -1,7 +1,6 @@
 #![cfg(feature = "integration")]
 
-//! `ContainerizationExtras`' `ProgressEvent` and `ProxyUtils`, each asked of
-//! Swift.
+//! `ContainerizationExtras`' `ProgressEvent` and `ProxyUtils`.
 
 mod support;
 
@@ -10,7 +9,7 @@ use containerization_framework as cfw;
 use std::collections::BTreeMap;
 
 #[test]
-fn names_progress_events_as_swift_does() {
+fn progress_event_names() {
   let events = [
     (extras::ProgressEvent::AddItems(1), "add-items", 1),
     (extras::ProgressEvent::AddTotalItems(2), "add-total-items", 2),
@@ -25,7 +24,7 @@ fn names_progress_events_as_swift_does() {
 }
 
 #[test]
-fn finds_the_proxy_for_a_scheme_in_the_environment_given() {
+fn proxy_by_scheme() {
   let env = support::map(&[
     ("HTTP_PROXY", "http://proxy.test:3128"),
     ("HTTPS_PROXY", "http://secure.test:3129"),
@@ -52,7 +51,7 @@ fn finds_the_proxy_for_a_scheme_in_the_environment_given() {
 }
 
 #[test]
-fn finds_no_proxy_in_an_empty_environment() {
+fn proxy_empty_environment() {
   assert_eq!(
     extras::proxy_utils::proxy_from_environment(Some("https"), "example.com", Some(&BTreeMap::new()))
       .expect("an answer"),

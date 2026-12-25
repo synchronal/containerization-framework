@@ -1,5 +1,5 @@
-//! Content: blobs addressed by their digest, the digests themselves, the
-//! store the blobs are kept in, and a writer of blobs to a directory.
+//! Content-addressed blobs: [`Content`], its [`ParsedDigest`], the
+//! [`LocalContentStore`], and the [`ContentWriter`].
 
 mod content_writer;
 mod local_content_store;
@@ -16,12 +16,11 @@ use std::path::Path;
 use std::path::PathBuf;
 
 /// `Content`, which in Swift is a protocol that `LocalContent` conforms to.
-/// Swift's generic `decode()` doesn't cross the bridge; decode
-/// [`Content::data`] instead.
+/// Swift's generic `decode()` isn't bound. Decode [`Content::data`] instead.
 ///
-/// Swift's `Content` is `Sendable`, but `LocalContent` seeks one shared file
-/// handle before each read. Two threads reading the same `Content` could each
-/// read from the other's position, so Rust's is `Send` but not `Sync`.
+/// Swift's `Content` is `Sendable`, but `LocalContent` seeks a shared file
+/// handle before each read, so concurrent reads could use each other's
+/// position. Rust's `Content` is therefore `Send` but not `Sync`.
 ///
 /// ```compile_fail
 /// # use containerization_framework as cfw;
@@ -37,13 +36,13 @@ pub struct Content {
 
 opaque_debug!(Content);
 
-// Swift's `Content` is `Sendable`. Rust's isn't `Sync`, so one call runs at a
-// time.
+// Swift's `Content` is `Sendable`. Rust's `Content` isn't `Sync`, so calls
+// never overlap.
 unsafe impl Send for Content {}
 
 impl Content {
-  /// `LocalContent.maxDecodedSize`: the largest content [`Content::data`]
-  /// reads whole.
+  /// `LocalContent.maxDecodedSize`, the maximum size in bytes of the content
+  /// that [`Content::data`] can read.
   pub const MAX_DECODED_SIZE: isize = 4 * 1024 * 1024;
 
   /// `LocalContent(path:)`, which reads the file at `path` without a store.
@@ -62,7 +61,7 @@ impl Content {
     PathBuf::from(self.handle.path())
   }
 
-  /// `Content.digest()`, as its `digestString`: `sha256:<hex>`.
+  /// `Content.digest()`. Returns the digest's `digestString`, `sha256:<hex>`.
   pub fn digest(&self) -> Result<String, Error> {
     platform::get(self.handle.digest(), format!("digest {}", self.path().display())).map(|result| result.text())
   }

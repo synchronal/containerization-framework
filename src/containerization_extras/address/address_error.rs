@@ -1,8 +1,8 @@
 use std::fmt;
 
-/// `AddressError`, which Swift makes through its static properties. Its
-/// [`fmt::Display`] is Swift's `description`, which names Swift's internal
-/// case, so [`AddressError::InvalidIPv4SuffixInIPv6Address`] reads
+/// `AddressError`. The variants correspond to Swift's static properties. Its
+/// [`fmt::Display`] is Swift's `description`, which is the name of an internal
+/// Swift case: [`AddressError::InvalidIPv4SuffixInIPv6Address`] is displayed as
 /// `invalidIPv4Suffix`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum AddressError {

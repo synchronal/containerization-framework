@@ -96,7 +96,8 @@ final class CzVirtualMachineInstance: Sendable {
     .awaiting(completion) { try await self.instance.resume() }
   }
 
-  /// The dialed handle doesn't close its descriptor, so Rust takes it.
+  /// Rust takes ownership of the descriptor, because the `FileHandle` doesn't
+  /// close it.
   func dial(port: UInt32, completion: RustCompletion) -> CzTask {
     .awaiting(completion) { try await self.instance.dial(port).fileDescriptor }
   }
@@ -144,9 +145,9 @@ func installRosetta(completion: RustCompletion) -> CzTask {
   .awaiting(completion) { try await VZVirtualMachineInstance.Configuration.installRosetta() }
 }
 
-/// Unchecked: Rust's stream keeps at most one `next` in flight, so only one
-/// task uses `iterator` at a time. `finish` doesn't touch it, so it ends a
-/// `next` that is waiting.
+/// Unchecked: Rust's stream has at most one `next` call in flight, so only one
+/// task uses `iterator` at a time. `finish` doesn't use `iterator`, so it can
+/// be called to end a pending `next`.
 final class CzVsockListener: @unchecked Sendable {
   let listener: VsockListener
   private var iterator: AsyncStream<FileHandle>.AsyncIterator
@@ -160,10 +161,10 @@ final class CzVsockListener: @unchecked Sendable {
     listener.port
   }
 
-  /// The result holds the connection's descriptor, or `Absent` once the
-  /// listener is finished. Rust takes the descriptor, because the handle
-  /// doesn't close it. The task puts the iterator back before it completes, so
-  /// the following `next` call starts where this one left off.
+  /// Returns the connection's descriptor, or `Absent` after the listener has
+  /// finished. Rust takes ownership of the descriptor, because the `FileHandle`
+  /// doesn't close it. The task stores the advanced iterator before it
+  /// completes, so the following `next` call continues from there.
   func next(completion: RustCompletion) -> CzTask {
     .awaiting(completion) {
       var iterator = self.iterator

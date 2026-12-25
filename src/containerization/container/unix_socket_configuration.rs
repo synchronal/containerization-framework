@@ -1,5 +1,5 @@
 //! `UnixSocketConfiguration`, its nested `UnixSocketConfiguration.Direction`,
-//! and the [`UnixSocketConfigurationOptions`] its init takes.
+//! and the [`UnixSocketConfigurationOptions`] for its initializer.
 
 use crate::error::Error;
 use crate::platform;
@@ -23,7 +23,7 @@ same_variants!(Direction, ffi::SocketDirection { Into, OutOf });
 /// [`Direction::Into`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct UnixSocketConfigurationOptions {
-  /// A mode's raw value.
+  /// The socket's file mode, as a raw value.
   pub permissions: Option<u16>,
   pub direction: Direction,
 }
@@ -39,14 +39,14 @@ impl Default for UnixSocketConfigurationOptions {
 
 /// `UnixSocketConfiguration`.
 ///
-/// It holds the Swift value, because Swift gives each configuration a
-/// read-only `id` when it is made, and a relay is stopped by that `id`.
+/// This type wraps the Swift value, because Swift assigns each configuration a
+/// read-only `id` at initialization and stops a relay by that `id`.
 pub struct UnixSocketConfiguration {
   pub(crate) handle: ffi::CzUnixSocketConfiguration,
 }
 
-// Swift's `UnixSocketConfiguration` is `Sendable`, and the setters take
-// `&mut self` because Swift's properties are `var`s of a struct.
+// `UnixSocketConfiguration` is `Sendable` in Swift. The setters take
+// `&mut self` because the Swift properties are `var`s of a struct.
 unsafe impl Send for UnixSocketConfiguration {}
 unsafe impl Sync for UnixSocketConfiguration {}
 
@@ -115,7 +115,7 @@ impl UnixSocketConfiguration {
   }
 }
 
-/// Swift's `UnixSocketConfiguration` is a struct, so a copy keeps its `id`.
+/// Clones keep the `id`, like copies of the Swift struct.
 impl Clone for UnixSocketConfiguration {
   fn clone(&self) -> Self {
     Self {
@@ -137,12 +137,11 @@ impl fmt::Debug for UnixSocketConfiguration {
   }
 }
 
-/// Two configurations are equal when their five public fields are equal,
-/// including `id`, so only a configuration and its copies are equal. Swift's
-/// type isn't `Equatable`. Rust has this so that
-/// [`super::linux_container::Configuration`] and
-/// [`super::linux_pod::ContainerConfiguration`], which hold sockets, can
-/// derive `PartialEq` and `Eq`.
+/// Compares the five public fields. They include `id`, so a configuration
+/// equals only its unmodified clones. Swift's type isn't `Equatable`. This impl
+/// lets [`super::linux_container::Configuration`] and
+/// [`super::linux_pod::ContainerConfiguration`], which contain sockets, derive
+/// `PartialEq` and `Eq`.
 impl PartialEq for UnixSocketConfiguration {
   fn eq(&self, other: &Self) -> bool {
     self.id() == other.id()

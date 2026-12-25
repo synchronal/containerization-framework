@@ -38,8 +38,8 @@ impl linux_pod::Configuration {
     self.volumes.clear();
   }
 
-  /// `location`, `timeout`, `read_only` and `size_bytes` as
-  /// [`linux_pod::PodVolume`]'s getters give them.
+  /// `location`, `timeout`, `read_only` and `size_bytes` have the same meaning
+  /// as [`linux_pod::PodVolume`]'s getters.
   pub(crate) fn push_volume(
     &mut self,
     name: String,
@@ -53,7 +53,7 @@ impl linux_pod::Configuration {
     let source = match kind {
       ffi::PodVolumeSourceKind::Nbd => pod_volume::Source::Nbd {
         url: location,
-        // A `Duration` near its maximum crosses as a `Double` just above it,
+        // A `Duration` near its maximum rounds to a `Double` just above it,
         // which `try_from_secs_f64` rejects.
         timeout: timeout.map(|seconds| Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX)),
         read_only,
@@ -101,8 +101,9 @@ impl linux_pod::PodVolume {
     }
   }
 
-  /// An `nbd` source's URL, or a `diskImage`'s or `virtiofs` source's path,
-  /// and empty for a `tmpfs`. It is `None` if a path isn't UTF-8.
+  /// The URL of an `nbd` source, the path of a `diskImage` or `virtiofs`
+  /// source, or an empty string for a `tmpfs`. Returns `None` if a path isn't
+  /// UTF-8.
   pub(crate) fn location(&self) -> Option<String> {
     match &self.source {
       pod_volume::Source::Nbd { url, .. } => Some(url.clone()),
@@ -111,8 +112,8 @@ impl linux_pod::PodVolume {
     }
   }
 
-  /// [`Self::location`] with any bytes that aren't UTF-8 replaced, for the
-  /// error Swift throws when it is `None`.
+  /// Converts the location lossily, for the error Swift throws when
+  /// [`Self::location`] returns `None`.
   pub(crate) fn lossy_location(&self) -> String {
     match &self.source {
       pod_volume::Source::Nbd { url, .. } => url.clone(),

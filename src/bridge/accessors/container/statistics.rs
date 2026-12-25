@@ -6,8 +6,7 @@ use crate::containerization::container;
 use crate::containerization::container::container_statistics;
 
 impl ffi::CzResult {
-  /// The `ContainerStatistics` a result holds, each part read through the
-  /// category that reports it.
+  /// Reads each part of a `ContainerStatistics` by its `StatCategory`.
   pub(crate) fn container_statistics(&self) -> container::ContainerStatistics {
     let part = |category: container::StatCategory| self.statistics_category(category.raw_value);
 
@@ -152,7 +151,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `NetworkProtocolCounters` a result holds.
   fn network_protocol_counters(&self) -> container_statistics::NetworkProtocolCounters {
     let [received_packets, transmitted_packets] = self.statistics_fields();
     let [
@@ -175,17 +173,16 @@ impl ffi::CzResult {
     }
   }
 
-  /// A held `[ContainerStatistics]`.
   pub(crate) fn container_statistics_list(&self) -> Vec<container::ContainerStatistics> {
     self.list(Self::container_statistics)
   }
 
-  /// The `UInt64` fields of the statistics held, which number `N`.
+  /// Reads the `N` `UInt64` fields of a statistics value.
   fn statistics_fields<const N: usize>(&self) -> [u64; N] {
     accessors::fixed(self.statistics_numbers(), "the statistics' numbers")
   }
 
-  /// The `UInt64?` fields of the statistics held, which number `N`.
+  /// Reads the `N` `UInt64?` fields of a statistics value.
   fn statistics_optional_fields<const N: usize>(&self) -> [Option<u64>; N] {
     let fields = self
       .statistics_optional_numbers()

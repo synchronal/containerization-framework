@@ -1,4 +1,4 @@
-//! Stand-ins for `UnixSocketConfiguration.swift`.
+//! Stubs for `UnixSocketConfiguration.swift`.
 
 use super::CzResult;
 use super::SocketDirection;

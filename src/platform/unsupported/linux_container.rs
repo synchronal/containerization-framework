@@ -1,4 +1,4 @@
-//! Stand-ins for `LinuxContainer.swift`: `LinuxContainer`, `LinuxProcess` and
+//! Stubs for `LinuxContainer.swift`: `LinuxContainer`, `LinuxProcess` and
 //! `ContainerStatistics`.
 
 use super::CzResult;

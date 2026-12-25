@@ -8,8 +8,8 @@ use crate::platform;
 use crate::platform::ffi;
 use std::fmt;
 
-/// `KeychainHelper.Error`. Swift's type isn't `CustomStringConvertible`, so
-/// its [`fmt::Display`] is the case as Swift prints it.
+/// `KeychainHelper.Error`. The Swift type isn't `CustomStringConvertible`, so
+/// [`fmt::Display`] matches the default string that Swift prints for the case.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Error {
   KeyNotFound,

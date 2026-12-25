@@ -1,4 +1,4 @@
-//! The OCI image values and the image types built from them, which Swift
+//! The OCI image types, `Image.Description` and `EXT4Unpacker`, which Swift
 //! reads.
 
 use crate::containerization::image::Description as RustImageDescription;

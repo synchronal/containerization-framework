@@ -1,5 +1,5 @@
-//! Stand-ins for `Model/ContainerModel.swift`: a `Mount` and an
-//! `ExitStatus`, read field by field.
+//! Stubs for `Model/ContainerModel.swift`: the `Mount` and `ExitStatus`
+//! readers.
 
 use super::CzResult;
 use crate::containerization::container;

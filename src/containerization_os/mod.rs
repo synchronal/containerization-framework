@@ -1,8 +1,9 @@
 //! Containerization's `ContainerizationOS` module: files, terminals, sysctls,
-//! volume subpaths and the keychain, and a few Linux interfaces. The keychain
-//! types are in [`keychain`], and binfmt_misc, capabilities and network
-//! protocol counters are in [`linux`], as they are in Swift's `Keychain` and
-//! `Linux` directories. Reading the Linux counters fails on macOS.
+//! volume subpaths, the keychain and some Linux interfaces.
+//!
+//! As in Swift's `Keychain` and `Linux` directories, the keychain types are in
+//! [`keychain`], and binfmt_misc, capabilities and network protocol counters
+//! are in [`linux`]. Reading the Linux counters fails on macOS.
 
 pub mod file;
 pub mod file_descriptor_ops;

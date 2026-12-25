@@ -1,11 +1,11 @@
-//! `Reference`, and the options its initializer takes.
+//! `Reference`, and the options struct for its initializer.
 
 use crate::error::Error;
 use crate::platform;
 use crate::platform::ffi;
 
-/// `Reference`, a handle on Swift's class. [`Reference::normalize`] changes
-/// it in place.
+/// `Reference`, a handle to an instance of the Swift class.
+/// [`Reference::normalize`] mutates it in place.
 pub struct Reference {
   handle: ffi::CzReference,
 }

@@ -9,7 +9,6 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 impl ffi::CzResult {
-  /// The `AttachedFilesystem` a result holds, read field by field.
   pub(crate) fn attached_filesystem(&self) -> vm::AttachedFilesystem {
     vm::AttachedFilesystem {
       r#type: self.attached_filesystem_type(),
@@ -19,7 +18,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// A held `[String: [AttachedFilesystem]]`.
   pub(crate) fn attached_filesystems_by_id(&self) -> BTreeMap<String, Vec<vm::AttachedFilesystem>> {
     self.map_of(|filesystems| filesystems.list(Self::attached_filesystem))
   }
@@ -42,8 +40,8 @@ impl vm::BootLog {
     }
   }
 
-  /// The file's path with any bytes that aren't UTF-8 replaced, for the
-  /// error Swift throws when [`Self::path`] is `None`.
+  /// Converts the file's path lossily, for the error Swift throws when
+  /// [`Self::path`] returns `None`.
   pub(crate) fn lossy_path(&self) -> String {
     match self {
       Self::File { path, .. } => accessors::lossy_path(path),
@@ -130,8 +128,8 @@ impl vm::Kernel {
     accessors::path(&self.path)
   }
 
-  /// The kernel's path with any bytes that aren't UTF-8 replaced, for the
-  /// error Swift throws when [`Self::path`] is `None`.
+  /// Converts the kernel's path lossily, for the error Swift throws when
+  /// [`Self::path`] returns `None`.
   pub(crate) fn lossy_path(&self) -> String {
     accessors::lossy_path(&self.path)
   }
@@ -164,7 +162,7 @@ mod tests {
   use crate::containerization::vm::system_platform;
 
   #[test]
-  fn copies_swifts_system_platform_raw_values() {
+  fn system_platforms_match_swift() {
     assert_eq!(
       ffi::cz_system_platform_raw_values(),
       system_platform::OS::ALL_CASES
@@ -180,7 +178,7 @@ mod tests {
   }
 
   #[test]
-  fn lends_no_kernel_path_that_isnt_utf8() {
+  fn non_utf8_kernel_path() {
     use std::os::unix::ffi::OsStrExt;
 
     let path = std::ffi::OsStr::from_bytes(b"/tmp/\xff");

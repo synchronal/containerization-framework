@@ -11,15 +11,15 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::os::fd::OwnedFd;
 
-/// `VZVirtualMachineInstance`. [`super::VZVirtualMachineManager::create`]
-/// makes one, and
+/// `VZVirtualMachineInstance`, returned by
+/// [`super::VZVirtualMachineManager::create`], and passed by reference to the
+/// closures of
 /// [`crate::containerization::container::LinuxContainer::with_virtual_machine_instance`]
 /// and
-/// [`crate::containerization::container::LinuxPod::with_virtual_machine_instance`]
-/// lend one.
+/// [`crate::containerization::container::LinuxPod::with_virtual_machine_instance`].
 ///
 /// `vzVirtualMachine`, `vmQueue`, `withMountRegistry`, `withInstanceLock`,
-/// `hotplugProvider` and the initializer taking a configuration closure
+/// `hotplugProvider` and the initializer that takes a configuration closure
 /// aren't bound.
 pub struct VZVirtualMachineInstance {
   pub(crate) handle: ffi::CzVirtualMachineInstance,
@@ -44,8 +44,7 @@ impl VZVirtualMachineInstance {
     self.handle.state().into()
   }
 
-  /// `VZVirtualMachineInstance.mounts`, keyed by the ID of the workload they
-  /// belong to.
+  /// `VZVirtualMachineInstance.mounts`, keyed by workload ID.
   pub fn mounts(&self) -> BTreeMap<String, Vec<AttachedFilesystem>> {
     self.handle.mounts().attached_filesystems_by_id()
   }
@@ -86,8 +85,8 @@ impl VZVirtualMachineInstance {
     .await
   }
 
-  /// `VZVirtualMachineInstance.dialAgent()`, which returns a client of the
-  /// guest's agent, connected on [`Vminitd::PORT`].
+  /// `VZVirtualMachineInstance.dialAgent()`, which returns a client connected
+  /// to the guest agent on [`Vminitd::PORT`].
   pub async fn dial_agent(&self) -> Result<Vminitd, Error> {
     platform::awaiting(|completion| self.handle.dial_agent(completion), "dial the guest agent")
       .map(|result| Vminitd {
@@ -96,7 +95,7 @@ impl VZVirtualMachineInstance {
       .await
   }
 
-  /// `VZVirtualMachineInstance.dial(_:)`. The caller owns the connection's
+  /// `VZVirtualMachineInstance.dial(_:)`, which returns the connection's
   /// descriptor.
   pub async fn dial(&self, port: u32) -> Result<OwnedFd, Error> {
     platform::awaiting_fd(
@@ -112,8 +111,8 @@ impl VZVirtualMachineInstance {
       .map(|result| VsockListener::holding(result.vsock_listener()))
   }
 
-  /// `VZVirtualMachineInstance.hotplug(_:id:)`. It fails unless the instance
-  /// has a hotplug provider, which isn't bound.
+  /// `VZVirtualMachineInstance.hotplug(_:id:)`. It fails if the instance has
+  /// no hotplug provider. Swift's hotplug provider types aren't bound.
   pub async fn hotplug(&self, block: container::Mount, id: &str) -> Result<AttachedFilesystem, Error> {
     platform::awaiting(
       |completion| self.handle.hotplug(block, id, completion),
@@ -123,8 +122,8 @@ impl VZVirtualMachineInstance {
     .await
   }
 
-  /// `VZVirtualMachineInstance.registerMounts(id:rootfs:additionalMounts:)`.
-  /// Without a hotplug provider it does nothing.
+  /// `VZVirtualMachineInstance.registerMounts(id:rootfs:additionalMounts:)`. It
+  /// does nothing without a hotplug provider.
   pub fn register_mounts(
     &self,
     id: &str,
@@ -138,8 +137,8 @@ impl VZVirtualMachineInstance {
     .map(drop)
   }
 
-  /// `VZVirtualMachineInstance.releaseHotplug(id:)`. Without a hotplug
-  /// provider it does nothing.
+  /// `VZVirtualMachineInstance.releaseHotplug(id:)`. It does nothing without a
+  /// hotplug provider.
   pub async fn release_hotplug(&self, id: &str) -> Result<(), Error> {
     platform::awaiting(
       |completion| self.handle.release_hotplug(id, completion),
@@ -149,8 +148,8 @@ impl VZVirtualMachineInstance {
     .await
   }
 
-  /// `VZVirtualMachineInstance.hotplugVirtioFS(_:id:)`. Without a hotplug
-  /// provider it does nothing.
+  /// `VZVirtualMachineInstance.hotplugVirtioFS(_:id:)`. It does nothing without
+  /// a hotplug provider.
   pub async fn hotplug_virtio_fs(&self, mounts: Vec<container::Mount>, id: &str) -> Result<(), Error> {
     platform::awaiting(
       |completion| self.handle.hotplug_virtio_fs(mounts, id, completion),
@@ -160,8 +159,8 @@ impl VZVirtualMachineInstance {
     .await
   }
 
-  /// `VZVirtualMachineInstance.releaseVirtioFS(id:)`. Without a hotplug
-  /// provider it does nothing.
+  /// `VZVirtualMachineInstance.releaseVirtioFS(id:)`. It does nothing without a
+  /// hotplug provider.
   pub async fn release_virtio_fs(&self, id: &str) -> Result<(), Error> {
     platform::awaiting(
       |completion| self.handle.release_virtio_fs(id, completion),

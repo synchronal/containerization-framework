@@ -1,6 +1,5 @@
-//! `Mount`, its nested `Mount.RuntimeOptions`, the [`MountOptions`]
-//! `Mount::share`, `Mount::block` and `Mount::any` take, and the
-//! [`SharedMountOptions`] `Mount::shared_mount` takes.
+//! `Mount`, its nested `Mount.RuntimeOptions`, and the options for its
+//! constructors: [`MountOptions`] and [`SharedMountOptions`].
 
 use crate::cloud_hypervisor;
 use crate::containerization::strings;
@@ -13,8 +12,8 @@ use crate::platform::ffi;
 pub enum RuntimeOptions {
   Virtioblk(Vec<String>),
   Virtiofs(Vec<String>),
-  /// A shared pod volume, and the path within it to bind instead of the
-  /// whole volume, if there is one.
+  /// A shared pod volume, with an optional path within the volume to bind
+  /// instead of the whole volume.
   Shared(Option<String>),
   Any(Vec<String>),
 }
@@ -33,8 +32,8 @@ pub struct MountOptions<'a> {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct SharedMountOptions<'a> {
   pub options: &'a [&'a str],
-  /// A path within the volume to bind at the destination instead of the
-  /// whole volume. The guest resolves it, and it never leaves the volume.
+  /// A path within the volume to bind at the destination instead of the whole
+  /// volume. The guest resolves it without leaving the volume.
   pub subpath: Option<&'a str>,
 }
 
@@ -109,7 +108,8 @@ impl Mount {
   }
 
   /// `Mount.clone(to:)`, which copies the source to `to` and returns this
-  /// mount with `to` as its source. The name `clone` is taken by `Clone`.
+  /// mount with `to` as its source. The suffix avoids shadowing
+  /// [`Clone::clone`].
   pub fn clone_to(&self, to: &str) -> Result<Self, Error> {
     platform::get(
       ffi::cz_mount_clone(self.clone(), to),
@@ -123,10 +123,11 @@ impl Mount {
     matches!(self.runtime_options, RuntimeOptions::Virtioblk(_))
   }
 
-  /// `Mount.chDiskConfig(id:)`: this mount as a cloud-hypervisor virtio-blk
-  /// disk with the device id `id`, or `None` if it isn't a block mount. The
-  /// disk is raw, read-only when the options hold `ro`, and opened with
-  /// `O_DIRECT` when the runtime options hold `directio`.
+  /// `Mount.chDiskConfig(id:)`, which describes this mount as a
+  /// cloud-hypervisor virtio-blk disk with the device id `id`, or returns
+  /// `None` if it isn't a block mount. The disk is raw. It is read-only if the
+  /// options contain `ro`, and opened with `O_DIRECT` if the runtime options
+  /// contain `directio`.
   pub fn ch_disk_config(&self, id: &str) -> Result<Option<cloud_hypervisor::device::DiskConfig>, Error> {
     let result = platform::get(
       ffi::cz_mount_ch_disk_config(self.clone(), id),
@@ -148,7 +149,7 @@ mod tests {
   use super::*;
 
   #[test]
-  fn builds_mounts_of_each_kind() {
+  fn constructors() {
     let share = Mount::share(
       "/Users/user/workspace",
       "/workspace",

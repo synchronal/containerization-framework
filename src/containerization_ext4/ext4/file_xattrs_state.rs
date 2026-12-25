@@ -37,17 +37,16 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// `EXT4.FileXattrsState`. Swift's initializer is internal and nothing public
-/// returns one, so only its static `read` is bound.
+/// `EXT4.FileXattrsState`. Swift's public API can't create an instance, so
+/// only the static `read` is bound.
 #[derive(Debug)]
 pub struct FileXattrsState {
   _private: (),
 }
 
 impl FileXattrsState {
-  /// `EXT4.FileXattrsState.read(buffer:start:offset:)`. It returns the
-  /// attributes whose entries begin at `start`, with value offsets counted
-  /// from `offset`.
+  /// `EXT4.FileXattrsState.read(buffer:start:offset:)`. Returns the attributes
+  /// whose entries begin at `start`. Value offsets are relative to `offset`.
   pub fn read(buffer: &[u8], start: usize, offset: usize) -> Result<Vec<ExtendedAttribute>, error::Error> {
     super::extended_attribute::attributes(
       ffi::cz_ext4_file_xattrs_state_read(buffer.to_vec(), start, offset),

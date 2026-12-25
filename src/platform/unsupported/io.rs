@@ -1,4 +1,4 @@
-//! Stand-ins for `IO.swift`: ContainerizationIO's `ReadStream`.
+//! Stubs for `IO.swift`: ContainerizationIO's `ReadStream`.
 
 use super::CzResult;
 use super::CzTask;

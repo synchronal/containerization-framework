@@ -1,4 +1,4 @@
-//! `ReadStream`, the stream its `dataStream` becomes, and the [`Error`] it
+//! `ReadStream`, the [`DataStream`] for its `dataStream`, and the [`Error`] it
 //! throws.
 
 use crate::error;
@@ -34,23 +34,23 @@ use std::pin::Pin;
 use std::task::Context;
 use std::task::Poll;
 
-/// `ReadStream`. Swift's `stream`, of NIO `ByteBuffer`s, is left out: it reads
-/// the same bytes as `dataStream`.
+/// `ReadStream`. Swift's `stream`, a stream of NIO `ByteBuffer`s, isn't bound
+/// because it yields the same bytes as `dataStream`.
 pub struct ReadStream {
   handle: ffi::CzReadStream,
 }
 
 opaque_debug!(ReadStream);
 
-// Swift's `ReadStream` is a class that isn't `Sendable`; Rust's isn't `Sync`,
-// so one call runs at a time.
+// `ReadStream` isn't `Sendable` in Swift. Rust's `ReadStream` isn't `Sync`, so
+// calls never overlap.
 unsafe impl Send for ReadStream {}
 
 impl ReadStream {
   /// `ReadStream.bufferSize`, the default size of each chunk read: 1 MiB.
   pub const BUFFER_SIZE: usize = 1024 * 1024;
 
-  /// `ReadStream()`, which reads nothing.
+  /// `ReadStream()`, an empty stream.
   pub fn new() -> Result<Self, error::Error> {
     Self::opened(ffi::cz_read_stream_new(), "make an empty read stream")
   }
@@ -84,8 +84,8 @@ impl ReadStream {
     platform::get(self.handle.reset(), "reset a read stream").map(drop)
   }
 
-  /// `ReadStream.dataStream`. Like Swift's, it reads the whole source when it
-  /// is made, and the source can be read once until a [`ReadStream::reset`].
+  /// `ReadStream.dataStream`. As in Swift, creating the stream reads the entire
+  /// source. To read the source again, call [`ReadStream::reset`] first.
   pub fn data_stream(&self) -> DataStream<'_> {
     DataStream {
       handle: self.handle.data_stream(),
@@ -95,13 +95,12 @@ impl ReadStream {
   }
 }
 
-/// `ReadStream.dataStream`'s `AsyncStream<Data>`, as a [`Stream`] of chunks.
-/// For blocking use, [`Self::blocking_iter`] returns an iterator.
+/// The `AsyncStream<Data>` that `ReadStream.dataStream` returns, as a
+/// [`Stream`] of chunks. [`Self::blocking_iter`] is the blocking equivalent.
 ///
-/// The stream has at most one Swift `next` call in flight. If a pending
-/// `StreamExt::next` future is dropped, the call stays in flight and the next
-/// poll returns its chunk, so nothing is lost. Dropping the stream cancels
-/// the call.
+/// At most one Swift `next` call is in flight. Dropping a pending
+/// `StreamExt::next` future doesn't cancel the call: the next poll returns its
+/// chunk, so no data is lost. Dropping the stream cancels the call.
 pub struct DataStream<'a> {
   handle: ffi::CzDataStream,
   next: Option<task::Call<'static, Option<Vec<u8>>>>,
@@ -111,17 +110,16 @@ pub struct DataStream<'a> {
 opaque_debug!(DataStream<'_>);
 
 impl DataStream<'_> {
-  /// An iterator that blocks the calling thread until each chunk arrives,
-  /// using [`task::block_on`].
+  /// Returns an iterator that blocks the calling thread until each chunk
+  /// arrives, using [`task::block_on`].
   pub fn blocking_iter(&mut self) -> impl Iterator<Item = Vec<u8>> + '_ {
     std::iter::from_fn(move || task::block_on(std::future::poll_fn(|context| Pin::new(&mut *self).poll_next(context))))
   }
 }
 
-/// Swift's stream can't throw, so this one yields chunks rather than
-/// `Result`s. It panics only if the bridge fails to run Swift's `next`, which
-/// is a bug in this crate. Panicking keeps that bug from looking like the end
-/// of the stream.
+/// Yields chunks rather than `Result`s, because the Swift stream can't throw.
+/// It panics if the bridge fails to run Swift's `next`, which is a bug in this
+/// crate, so that the failure can't be mistaken for the end of the stream.
 impl Stream for DataStream<'_> {
   type Item = Vec<u8>;
 

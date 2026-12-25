@@ -1,5 +1,4 @@
-//! Stand-ins for `Model/VMModel.swift`: an `AttachedFilesystem`, read field by
-//! field.
+//! Stubs for `Model/VMModel.swift`: the `AttachedFilesystem` readers.
 
 use super::CzResult;
 use crate::containerization::vm;

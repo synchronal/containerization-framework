@@ -15,8 +15,7 @@ pub struct LinuxCapabilities {
 }
 
 impl LinuxCapabilities {
-  /// `LinuxCapabilities.allCapabilities`, which holds every capability in
-  /// every set.
+  /// `LinuxCapabilities.allCapabilities`, with every capability in every set.
   pub fn all_capabilities() -> Self {
     let all = containerization_os::linux::CapabilityName::ALL_CASES.to_vec();
 
@@ -49,10 +48,8 @@ impl LinuxCapabilities {
     ])
   }
 
-  /// `LinuxCapabilities(capabilities:)`, which puts the capabilities in the
-  /// bounding, effective and permitted sets, and leaves the others empty.
-  /// Rust has no overloading, so the suffix names the argument label that
-  /// tells it apart from `LinuxCapabilities()`.
+  /// `LinuxCapabilities(capabilities:)`, which sets the bounding, effective
+  /// and permitted sets to `capabilities`, and leaves the others empty.
   pub fn with_capabilities(capabilities: Vec<containerization_os::linux::CapabilityName>) -> Self {
     Self {
       bounding: capabilities.clone(),
@@ -63,7 +60,7 @@ impl LinuxCapabilities {
     }
   }
 
-  /// `LinuxCapabilities.toOCI()`, which leaves out empty sets.
+  /// `LinuxCapabilities.toOCI()`, which omits empty sets.
   pub fn to_oci(&self) -> Result<containerization_oci::runtime::LinuxCapabilities, Error> {
     platform::get(
       ffi::cz_linux_capabilities_to_oci(self.clone()),

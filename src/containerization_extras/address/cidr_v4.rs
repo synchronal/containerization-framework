@@ -6,7 +6,7 @@ use crate::error::Error;
 use crate::platform;
 use crate::platform::ffi;
 
-/// `CIDRv4`. Only Swift makes one, so its prefix is one Swift accepted.
+/// `CIDRv4`. Constructed only by Swift, so its prefix is always valid.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct CIDRv4 {
   pub(crate) address: IPv4Address,

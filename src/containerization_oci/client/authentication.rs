@@ -5,8 +5,9 @@ use crate::platform;
 use crate::platform::ffi;
 use std::fmt;
 
-/// `BasicAuthentication.Error`. Swift's type isn't `CustomStringConvertible`,
-/// so its [`fmt::Display`] is the case as Swift prints it.
+/// `BasicAuthentication.Error`. The Swift type isn't
+/// `CustomStringConvertible`, so [`fmt::Display`] matches the default string
+/// that Swift prints for the case.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Error {
   InvalidCredentials,
@@ -22,16 +23,16 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// An `Authentication`: a `BasicAuthentication`, or what
-/// [`super::KeychainHelper::lookup`] returned. Swift's is a protocol, and its
-/// conforming types keep their credentials internal, so Rust holds Swift's
-/// value and can't read them.
+/// `Authentication`, created by [`Authentication::basic`] or returned by
+/// [`super::KeychainHelper::lookup`]. In Swift, it is a protocol whose
+/// conforming types keep their credentials internal, so this type is an opaque
+/// handle and the credentials aren't readable.
 pub struct Authentication {
   pub(crate) handle: ffi::CzAuthentication,
 }
 
 opaque_debug!(
-  /// Without the credentials, which Rust can't read.
+  /// Omits the credentials, which aren't readable.
   Authentication
 );
 
@@ -61,7 +62,7 @@ impl Authentication {
     .await
   }
 
-  /// An `Authentication?`, as it crosses to Swift.
+  /// Encodes an `Authentication?` as a bridge handle.
   pub(crate) fn crossing(auth: Option<&Self>) -> Result<ffi::CzAuthentication, error::Error> {
     match auth {
       Some(auth) => Ok(auth.handle.duplicate()),
@@ -72,8 +73,8 @@ impl Authentication {
   }
 }
 
-/// Swift's conforming type, `BasicAuthentication`, is a struct, so a copy
-/// holds the same credentials.
+/// Copies the Swift value. Its conforming type, `BasicAuthentication`, is a
+/// struct, so the clone has the same credentials.
 impl Clone for Authentication {
   fn clone(&self) -> Self {
     Self {

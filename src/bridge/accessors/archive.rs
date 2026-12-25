@@ -1,12 +1,11 @@
-//! `ArchiveWriterConfiguration`, as Swift reads it, and the errors
-//! `containerization_archive` throws, as Rust reads them.
+//! Getters for `ArchiveWriterConfiguration`, and readers for
+//! ContainerizationArchive's errors.
 
 use crate::bridge::ffi;
 use crate::containerization_archive;
 use crate::containerization_archive::options;
 
 impl ffi::CzResult {
-  /// The `ArchiveError` a result holds.
   pub(crate) fn archive_error(&self) -> containerization_archive::ArchiveError {
     type ArchiveError = containerization_archive::ArchiveError;
     type Kind = ffi::ArchiveErrorKind;
@@ -43,7 +42,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `LibArchiveError` a result holds.
   pub(crate) fn lib_archive_error(&self) -> containerization_archive::LibArchiveError {
     containerization_archive::LibArchiveError {
       source: self.lib_archive_error_source().archive_error(),
@@ -104,9 +102,8 @@ mod tests {
   use crate::containerization_archive;
   use crate::containerization_archive::options;
 
-  /// Checks each enum's raw values, in Rust's order, against Swift's.
   #[test]
-  fn copies_swifts_raw_values() {
+  fn raw_values_match_swift() {
     let copies = [
       (
         "Format",
@@ -141,7 +138,7 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_default_locales() {
+  fn default_locales_match_swift() {
     assert_eq!(
       ffi::cz_archive_default_locales(),
       containerization_archive::ArchiveWriterConfiguration::DEFAULT_LOCALES
@@ -149,7 +146,7 @@ mod tests {
   }
 
   #[test]
-  fn lib_archive_error_display_matches_swift() {
+  fn error_display_matches_swift() {
     let configuration = containerization_archive::ArchiveWriterConfiguration::new(
       containerization_archive::Format::Pax,
       containerization_archive::Filter::None,

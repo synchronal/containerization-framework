@@ -1,4 +1,4 @@
-//! Stand-ins for `FileDescriptorOps.swift`.
+//! Stubs for `FileDescriptorOps.swift`.
 
 use super::CzResult;
 use super::FileDescriptorOpsSymlinkPolicy;

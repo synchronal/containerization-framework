@@ -1,5 +1,5 @@
-//! `VZVirtualMachineManager`, and the options for its initializer:
-//! [`VZVirtualMachineManagerOptions`].
+//! `VZVirtualMachineManager`, and the [`VZVirtualMachineManagerOptions`] for
+//! its initializer.
 
 use super::Kernel;
 use super::VMConfiguration;
@@ -9,10 +9,10 @@ use crate::error::Error;
 use crate::platform;
 use crate::platform::ffi;
 
-/// The defaulted arguments of `VZVirtualMachineManager`'s initializer, after
-/// the initial filesystem. [`Default`] uses Swift's defaults: no Rosetta and
-/// no nested virtualization. `group` and
-/// `logger` are SwiftNIO's and swift-log's, and are left at `nil`.
+/// The defaulted arguments of `VZVirtualMachineManager`'s initializer.
+/// [`Default`] uses Swift's defaults: no Rosetta and no nested virtualization.
+/// `group`, a SwiftNIO type, and `logger`, a swift-log type, aren't bound and
+/// are `nil`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct VZVirtualMachineManagerOptions {
   pub rosetta: bool,
@@ -25,7 +25,7 @@ pub struct VZVirtualMachineManager {
 }
 
 opaque_debug!(
-  /// Leaves out the fields, which Swift keeps private.
+  /// Omits the fields, which are private in Swift.
   VZVirtualMachineManager
 );
 
@@ -55,8 +55,8 @@ impl VZVirtualMachineManager {
   }
 
   /// `VZVirtualMachineManager.create(config:)`, with `config` wrapped in a
-  /// `StandardVMConfig`. Swift returns `any VirtualMachineInstance`, which on
-  /// macOS is always a `VZVirtualMachineInstance`.
+  /// `StandardVMConfig`. Swift's return type is `any VirtualMachineInstance`,
+  /// but on macOS the instance is always a `VZVirtualMachineInstance`.
   pub fn create(&self, config: &VMConfiguration) -> Result<VZVirtualMachineInstance, Error> {
     platform::get(self.handle.create(config.clone()), "create a virtual machine").map(|result| {
       VZVirtualMachineInstance {
@@ -66,8 +66,8 @@ impl VZVirtualMachineManager {
   }
 }
 
-/// Swift's `VZVirtualMachineManager` is a struct, so a copy boots the same
-/// kernel and initial filesystem.
+/// Clones boot the same kernel and initial filesystem, like copies of the
+/// Swift struct.
 impl Clone for VZVirtualMachineManager {
   fn clone(&self) -> Self {
     Self {

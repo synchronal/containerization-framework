@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// The OCI runtime spec's lifecycle hooks, both ways. The Rust side is
+// Conversions for the OCI runtime spec's lifecycle hooks. The Rust side is
 // `bridge::accessors::spec::hooks`.
 //===----------------------------------------------------------------------===//
 

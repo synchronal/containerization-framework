@@ -3,18 +3,18 @@
 import Foundation
 import PackageDescription
 
-// Scoped to this target: a `-Xswiftc` flag would apply to every target, making
-// swift-bridge's regenerated header an input to swift-nio, gRPC and
-// Containerization, so each Rust bridge change costs a minute of rebuilding.
+// The bridging header is set only for this target. With `-Xswiftc`, it would be
+// an input to every target in the graph, including swift-nio, gRPC and
+// Containerization, and each change to the Rust bridge would rebuild them all.
 //
-// Absolute, because the flag reaches the compiler verbatim and its working
-// directory is unspecified.
+// The path is absolute because SwiftPM passes the flag to the compiler
+// unchanged, and the compiler's working directory is unspecified.
 let bridgingHeader =
   "\(URL(fileURLWithPath: #filePath).deletingLastPathComponent().path)/Sources/ContainerizationBridge/bridging-header.h"
 
-// Pinned exactly: the init image that `versions::INIT_IMAGE` names carries a
-// guest agent speaking this release's protocol. Any other library is a
-// runtime mismatch, not a compile error.
+// Pinned to an exact version, because the guest agent in the init image
+// (`versions::INIT_IMAGE`) uses this release's protocol. A mismatch fails at
+// runtime, not at build time.
 let containerization: Version = "0.61.0"
 
 let package = Package(
@@ -29,7 +29,8 @@ let package = Package(
   ],
   dependencies: [
     .package(url: "https://github.com/apple/containerization.git", exact: containerization),
-    // Containerization's own requirements: the bridge imports all three.
+    // The bridge imports these directly. The version requirements match
+    // Containerization's.
     .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"5.0.0"),
     .package(url: "https://github.com/apple/swift-log.git", from: "1.10.1"),
     .package(url: "https://github.com/apple/swift-system.git", from: "1.6.4"),

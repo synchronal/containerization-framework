@@ -1,10 +1,10 @@
-//! `ImageConfig`, `Rootfs`, `History` and the OCI `Image` config, from
-//! Swift's `ImageConfig.swift`.
+//! `ImageConfig`, `Rootfs`, `History` and the OCI `Image`, from Swift's
+//! `ImageConfig.swift`.
 
 use std::collections::BTreeMap;
 
-/// `ImageConfig`. [`Default`] uses Swift's `ImageConfig()`, which holds
-/// nothing.
+/// `ImageConfig`. [`Default`] matches Swift's `ImageConfig()`, with every field
+/// `None`.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ImageConfig {
   pub user: Option<String>,
@@ -33,7 +33,7 @@ impl Rootfs {
   }
 }
 
-/// `History`. [`Default`] uses Swift's `History()`, which holds nothing.
+/// `History`. [`Default`] matches Swift's `History()`, with every field `None`.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct History {
   pub created: Option<String>,
@@ -43,7 +43,7 @@ pub struct History {
   pub empty_layer: Option<bool>,
 }
 
-/// `ContainerizationOCI.Image`, an image's config. It is a different type from
+/// `ContainerizationOCI.Image`, an image's config. It is distinct from
 /// [`crate::containerization::image::Image`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Image {
@@ -60,8 +60,8 @@ pub struct Image {
 }
 
 impl Image {
-  /// `Image(architecture:os:rootfs:)`, its other arguments at their defaults,
-  /// which hold nothing.
+  /// `Image(architecture:os:rootfs:)`. The remaining fields are `None`, Swift's
+  /// default.
   pub fn new(architecture: impl Into<String>, os: impl Into<String>, rootfs: Rootfs) -> Self {
     Self {
       created: None,

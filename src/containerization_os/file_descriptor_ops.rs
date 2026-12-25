@@ -1,18 +1,16 @@
 //! `FileDescriptorOps`, symlink-safe filesystem operations relative to a
 //! directory descriptor.
 //!
-//! Each function borrows the descriptors it is given and never closes them. A
-//! descriptor that a function opens is returned as an [`OwnedFd`], which the
-//! caller owns. A name is one path component, and a relative path must not be
-//! absolute or contain `..`.
+//! Functions borrow their descriptor arguments and never close them. A newly
+//! opened descriptor is returned as an [`OwnedFd`]. A name is a single path
+//! component. A relative path must not be absolute or contain `..`.
 //!
-//! Rust has no overloading, so where Swift overloads a name, the Rust name
-//! adds a suffix for the argument label that tells the overloads apart, as in
-//! [`status_of`] and [`status_relative_path`].
+//! Rust has no overloading, so the name of a Swift overload includes the
+//! argument label that distinguishes it, as in [`status_of`] and
+//! [`status_relative_path`].
 //!
-//! A function that throws a `FileDescriptorOps.Error` in Swift fails with
-//! [`SwiftError::FileDescriptorOps`](error::SwiftError::FileDescriptorOps),
-//! which carries it as an [`Error`].
+//! A `FileDescriptorOps.Error` thrown by Swift is returned as an [`Error`] in
+//! [`SwiftError::FileDescriptorOps`](error::SwiftError::FileDescriptorOps).
 
 use crate::error;
 use crate::platform;
@@ -25,14 +23,14 @@ use std::os::fd::OwnedFd;
 use std::path::Path;
 use std::path::PathBuf;
 
-/// `FileDescriptorOps.maximumSymlinksFollowed`, the most symlinks that
-/// [`SymlinkPolicy::FollowBeneath`] follows while resolving one path.
+/// `FileDescriptorOps.maximumSymlinksFollowed`, the maximum number of symlinks
+/// that [`SymlinkPolicy::FollowBeneath`] follows when resolving a path.
 pub const MAXIMUM_SYMLINKS_FOLLOWED: usize = 40;
 
 /// `FileDescriptorOps.Error`. Its [`fmt::Display`] is Swift's `description`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Error {
-  /// The path is absolute, or contains a `..` component.
+  /// The path is absolute or contains a `..` component.
   InvalidRelativePath,
   /// An intermediate path component is missing or is not a directory.
   InvalidPathComponent,
@@ -42,9 +40,9 @@ pub enum Error {
   NotFound,
   /// The entry already exists.
   AlreadyExists,
-  /// The entry has a type that the operation can't use.
+  /// An existing entry's type is incompatible with the operation.
   Conflict(EntryType),
-  /// A system call failed. It holds what was being done and the `errno`.
+  /// A system call failed. Contains the operation and the `errno`.
   SystemError(String, i32),
 }
 
@@ -72,7 +70,7 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// `FileDescriptorOps.EntryType`, the type of a directory entry. Its
-/// [`fmt::Display`] is the name of Swift's case.
+/// [`fmt::Display`] is the name of the Swift case.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum EntryType {
   Regular,
@@ -117,14 +115,13 @@ pub struct FileStatus {
   pub modification_nanoseconds: i64,
 }
 
-/// `FileDescriptorOps.SymlinkPolicy`, what to do about a symlink found while
-/// resolving a path.
+/// `FileDescriptorOps.SymlinkPolicy`, how path resolution handles symlinks.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum SymlinkPolicy {
-  /// Refuse any symlink in the path, including the last component.
+  /// Fail on any symlink in the path, including the last component.
   Refuse,
-  /// Follow a symlink, but only to a place beneath the directory the walk
-  /// started from, and through at most [`MAXIMUM_SYMLINKS_FOLLOWED`] links.
+  /// Follow symlinks that resolve beneath the starting directory, up to
+  /// [`MAXIMUM_SYMLINKS_FOLLOWED`] links.
   FollowBeneath,
 }
 
@@ -135,8 +132,8 @@ same_variants!(
 
 /// The defaulted arguments of
 /// `FileDescriptorOps.mkdir(_:_:permissions:makeIntermediates:completion:)`.
-/// [`Default`] uses Swift's defaults: no permissions, so 0o755, and no
-/// intermediate directories.
+/// [`Default`] uses Swift's defaults: `nil` permissions, which means 0o755, and
+/// no intermediate directories.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct MkdirOptions {
   /// The permissions of each directory created. `None` uses 0o755.
@@ -272,11 +269,13 @@ pub fn unlink_recursive(fd: BorrowedFd<'_>, filename: &OsStr) -> Result<(), erro
   .map(drop)
 }
 
-/// `FileDescriptorOps.enumerate(_:_:)`. `body` gets each entry's path relative
-/// to `fd`, its type, and the directory that holds it, which stays open only
-/// for the call. An error that `body` returns stops the walk and is returned
-/// as it is. Swift reads the directory through a duplicate of `fd`, which
-/// shares its offset, so enumerating the same descriptor again finds nothing.
+/// `FileDescriptorOps.enumerate(_:_:)`. `body` receives each entry's path
+/// relative to `fd`, its type, and a descriptor for its parent directory, which
+/// is valid only during the call. If `body` returns an error, the enumeration
+/// stops and returns that error.
+///
+/// Swift reads the directory through a duplicate of `fd`, which shares its
+/// offset, so enumerating the same descriptor again yields no entries.
 pub fn enumerate(
   fd: BorrowedFd<'_>,
   body: impl FnMut(&Path, EntryType, BorrowedFd<'_>) -> Result<(), error::Error> + 'static,
@@ -299,9 +298,9 @@ pub fn get_canonical_path(fd: BorrowedFd<'_>) -> Result<PathBuf, error::Error> {
 }
 
 /// `FileDescriptorOps.mkdir(_:_:permissions:makeIntermediates:completion:)`.
-/// `completion` gets the directory, which stays open only for the call. Swift's
-/// default `completion` does nothing, as `|_| Ok(())` does. An error that
-/// `completion` returns is returned as it is.
+/// `completion` receives a descriptor for the directory, which is valid only
+/// during the call. An error from `completion` is returned unchanged. Swift's
+/// default `completion` does nothing. The equivalent is `|_| Ok(())`.
 pub fn mkdir(
   fd: BorrowedFd<'_>,
   relative_path: &Path,
@@ -326,7 +325,8 @@ pub fn mkdir(
   .map(drop)
 }
 
-/// `name` as Swift takes it. Swift refuses a name that isn't one component.
+/// Converts `name` to a string. Swift rejects a name that isn't a single
+/// component.
 fn component(name: &OsStr) -> Result<&str, error::Error> {
   platform::path(Path::new(name))
 }

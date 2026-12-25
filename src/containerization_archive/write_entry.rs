@@ -7,8 +7,7 @@ use std::marker::PhantomData;
 use std::time::SystemTime;
 
 raw_values!(
-  /// Foundation's `URLFileResourceType`, as `WriteEntry.fileType` reads and
-  /// writes it.
+  /// Foundation's `URLFileResourceType`, the type of `WriteEntry.fileType`.
   URLFileResourceType {
     NamedPipe = "NSURLFileResourceTypeNamedPipe",
     CharacterSpecial = "NSURLFileResourceTypeCharacterSpecial",
@@ -21,15 +20,15 @@ raw_values!(
   }
 );
 
-/// `WriteEntry`. Swift's is a class, so each property is read from and
-/// written to Swift.
+/// `WriteEntry`, a handle to an instance of the Swift class. The getters and
+/// setters access the Swift instance directly.
 ///
-/// Swift's date setters drop any fraction of a second, and they move a date
-/// before 1970 one second later.
+/// Swift's date setters truncate fractional seconds, and shift dates before
+/// 1970 one second later.
 ///
-/// Swift's `WriteEntry` is a class that isn't `Sendable`, so Rust's is neither
-/// `Send` nor `Sync`. An entry made with [`WriteEntry::with_archive`] uses its
-/// writer's archive, so it borrows the writer.
+/// The Swift class isn't `Sendable`, so this type is neither `Send` nor `Sync`.
+/// An entry created with [`WriteEntry::with_archive`] uses the writer's
+/// archive, so it borrows the writer.
 ///
 /// ```compile_fail
 /// # use containerization_framework as cfw;
@@ -86,8 +85,8 @@ impl<'a> WriteEntry<'a> {
   }
 
   /// `WriteEntry.owner`, the entry's user id. It is `None` only when the
-  /// stored id doesn't fit in a `u32`, by being negative or above
-  /// `u32::MAX`, and [`Self::set_owner`] never stores such an id.
+  /// stored id is negative or above `u32::MAX`. [`Self::set_owner`] never
+  /// stores such an id.
   pub fn owner(&self) -> Option<u32> {
     self.handle.owner()
   }
@@ -99,8 +98,8 @@ impl<'a> WriteEntry<'a> {
   }
 
   /// `WriteEntry.group`, the entry's group id. It is `None` only when the
-  /// stored id doesn't fit in a `u32`, by being negative or above
-  /// `u32::MAX`, and [`Self::set_group`] never stores such an id.
+  /// stored id is negative or above `u32::MAX`. [`Self::set_group`] never
+  /// stores such an id.
   pub fn group(&self) -> Option<u32> {
     self.handle.group()
   }
@@ -133,8 +132,8 @@ impl<'a> WriteEntry<'a> {
     self.handle.set_hardlink_utf8(hardlink.map(str::to_string));
   }
 
-  /// `WriteEntry.strmode`, the entry's type and permissions as `ls -l`
-  /// shows them, such as `-rw-r--r-- `.
+  /// `WriteEntry.strmode`, the entry's type and permissions in `ls -l` format,
+  /// such as `-rw-r--r-- `.
   pub fn strmode(&self) -> Option<String> {
     self.handle.strmode()
   }
@@ -149,8 +148,8 @@ impl<'a> WriteEntry<'a> {
     self.handle.set_file_type(file_type.raw_value());
   }
 
-  /// `WriteEntry.contentAccessDate`, when the entry was last read. It fails
-  /// for a date `SystemTime` can't hold.
+  /// `WriteEntry.contentAccessDate`, the entry's last access time. It fails if
+  /// `SystemTime` can't represent the date.
   pub fn content_access_date(&self) -> Result<Option<SystemTime>, Error> {
     self
       .handle
@@ -166,7 +165,8 @@ impl<'a> WriteEntry<'a> {
       .set_content_access_date(date.map(platform::seconds));
   }
 
-  /// `WriteEntry.creationDate`. It fails for a date `SystemTime` can't hold.
+  /// `WriteEntry.creationDate`. It fails if `SystemTime` can't represent the
+  /// date.
   pub fn creation_date(&self) -> Result<Option<SystemTime>, Error> {
     self
       .handle
@@ -180,8 +180,8 @@ impl<'a> WriteEntry<'a> {
     self.handle.set_creation_date(date.map(platform::seconds));
   }
 
-  /// `WriteEntry.modificationDate`. It fails for a date `SystemTime` can't
-  /// hold.
+  /// `WriteEntry.modificationDate`. It fails if `SystemTime` can't represent
+  /// the date.
   pub fn modification_date(&self) -> Result<Option<SystemTime>, Error> {
     self
       .handle

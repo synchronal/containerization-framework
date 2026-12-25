@@ -14,7 +14,7 @@ use crate::platform::ffi;
 use std::collections::BTreeMap;
 use std::fmt;
 
-/// `Vminitd.copy(direction:...)`'s defaulted arguments. [`Default`] uses
+/// The defaulted arguments of `Vminitd.copy(direction:...)`. [`Default`] uses
 /// Swift's defaults: mode 0, no parents created, not an archive, and an
 /// `onMetadata` that does nothing.
 ///
@@ -23,26 +23,26 @@ use std::fmt;
 /// [`super::copy_request::Direction::CopyOut`].
 #[derive(Default)]
 pub struct CopyOptions {
-  /// The mode of a file that the guest creates. The guest reads 0 as `0o644`.
+  /// The mode of a file that the guest creates. The guest treats 0 as `0o644`.
   pub mode: u32,
   /// Whether the guest creates a file's missing parent directories. It always
   /// creates the directory that it extracts an archive into.
   pub create_parents: bool,
-  /// Whether the data is a tar archive compressed with gzip, which the guest
-  /// extracts into the directory at the path.
+  /// Whether the data is a gzipped tar archive, which the guest extracts into
+  /// the directory at the path.
   pub is_archive: bool,
-  /// Receives what the guest sends before it connects.
+  /// Called with the metadata that the guest sends before it connects.
   ///
-  /// The closure runs on one of Swift's pool threads, so it must not block on
-  /// a future, for the reason
-  /// [`crate::containerization::container::ContainerManager::create`] gives.
-  /// Swift may hold it for a while after the future is dropped. If it panics,
-  /// it is dropped, and the panic resumes on the thread that polls the future
-  /// once the copy finishes.
+  /// The closure runs on a thread of Swift's cooperative pool, so it must not
+  /// block on a future, as documented on
+  /// [`crate::containerization::container::ContainerManager::create`]. Swift
+  /// may retain the closure for some time after the future is dropped. If the
+  /// closure panics, it is dropped, and the panic resumes on the thread that
+  /// polls the future when the copy finishes.
   pub on_metadata: Option<Box<dyn FnMut(CopyMetadata) + Send>>,
 }
 
-/// Leaves out `on_metadata`, which is a closure.
+/// Omits `on_metadata`, which isn't `Debug`.
 impl fmt::Debug for CopyOptions {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
@@ -55,25 +55,28 @@ impl fmt::Debug for CopyOptions {
 }
 
 /// `Vminitd.CopyMetadata`, which the guest sends when [`Vminitd::copy`] copies
-/// out of it.
+/// data out of it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CopyMetadata {
-  /// Whether the data is a tar archive compressed with gzip, which is how the
-  /// guest sends a directory.
+  /// Whether the data is a gzipped tar archive. The guest sends a directory as
+  /// an archive.
   pub is_archive: bool,
-  /// The data's size in bytes, or 0 if the guest doesn't know it, as for an
-  /// archive.
+  /// The data's size in bytes, or 0 if the guest doesn't know it, for example
+  /// for an archive.
   pub total_size: u64,
 }
 
-/// `Vminitd`, the client of the agent running in the guest.
-/// [`super::VZVirtualMachineInstance::dial_agent`] makes one.
+/// `Vminitd`, a client of the guest agent, returned by
+/// [`super::VZVirtualMachineInstance::dial_agent`].
 ///
-/// Like Swift's, it keeps its connection until [`Vminitd::close`] closes it.
-/// `init(connection:group:)` takes a NIO event loop group and isn't bound;
-/// nor is `grpcClient`, whose type comes from gRPC. Nor is
-/// `writeFile(path:data:flags:mode:)`: `WriteFileFlags` has no public
-/// initializer, so only Containerization itself can make the flags it takes.
+/// As in Swift, the connection stays open until [`Vminitd::close`] is called.
+///
+/// These members aren't bound:
+///
+/// - `init(connection:group:)`, which takes a NIO event loop group.
+/// - `grpcClient`, whose type is from gRPC.
+/// - `writeFile(path:data:flags:mode:)`, because `WriteFileFlags` has no public
+///   initializer.
 pub struct Vminitd {
   pub(crate) handle: ffi::CzVminitd,
 }
@@ -95,9 +98,8 @@ impl Vminitd {
       .await
   }
 
-  /// `Vminitd.close()`, which cancels the connection to the guest agent rather
-  /// than shutting it down gracefully, so any calls still in flight are
-  /// cancelled too.
+  /// `Vminitd.close()`, which cancels the connection to the guest agent instead
+  /// of shutting it down gracefully. Calls in flight are cancelled too.
   pub async fn close(&self) -> Result<(), Error> {
     platform::awaiting(
       |completion| self.handle.close(completion),
@@ -110,8 +112,8 @@ impl Vminitd {
   /// `Vminitd.filesystemOperation(operation:path:containerID:)`. Swift's
   /// `containerID` defaults to `nil`.
   ///
-  /// With a container ID, `path` is inside that container. Without one,
-  /// `path` must be an absolute path in the guest itself.
+  /// With a container ID, `path` is a path in that container. Without one,
+  /// `path` must be an absolute path in the guest.
   pub async fn filesystem_operation(
     &self,
     operation: super::FilesystemOperation,
@@ -180,7 +182,8 @@ impl Vminitd {
     .await
   }
 
-  /// `Vminitd.kill(pid:signal:)`, which returns the guest's result.
+  /// `Vminitd.kill(pid:signal:)`, which returns the result of the guest's
+  /// `kill` call.
   pub async fn kill(&self, pid: i32, signal: i32) -> Result<i32, Error> {
     platform::awaiting(
       |completion| self.handle.kill(pid, signal, completion),
@@ -234,8 +237,7 @@ impl Vminitd {
     .await
   }
 
-  /// `Vminitd.startProcess(id:containerID:)`, which returns the process's
-  /// pid.
+  /// `Vminitd.startProcess(id:containerID:)`, which returns the process's PID.
   pub async fn start_process(&self, id: &str, container_id: Option<&str>) -> Result<i32, Error> {
     platform::awaiting(
       |completion| {
@@ -284,7 +286,7 @@ impl Vminitd {
   }
 
   /// `Vminitd.waitProcess(id:containerID:timeoutInSeconds:)`. A `None`
-  /// timeout, which is Swift's default, waits for as long as it takes.
+  /// timeout, Swift's default, waits indefinitely.
   pub async fn wait_process(
     &self,
     id: &str,
@@ -479,9 +481,9 @@ impl Vminitd {
     .await
   }
 
-  /// `Vminitd.stat(root:path:)`, which returns `path`'s metadata. The guest
-  /// resolves `path` as if `root` were the root directory, and confines it
-  /// there.
+  /// `Vminitd.stat(root:path:)`, which returns the metadata of `path`. The
+  /// guest resolves `path` with `root` as the root directory, so it can't
+  /// escape `root`.
   pub async fn stat(&self, root: &str, path: &str) -> Result<containerization_os::Stat, Error> {
     platform::awaiting(
       |completion| self.handle.stat(root, path, completion),
@@ -493,22 +495,22 @@ impl Vminitd {
 
   /// `Vminitd.copy(direction:root:path:vsockPort:mode:createParents:isArchive:onMetadata:)`,
   /// which copies a file or directory into or out of the guest. The guest
-  /// resolves `path` as if `root` were the root directory, and confines it
-  /// there.
+  /// resolves `path` with `root` as the root directory, so it can't escape
+  /// `root`.
   ///
-  /// The data crosses on a separate vsock connection. Listen on `vsock_port`
+  /// The data is sent over a separate vsock connection. Listen on `vsock_port`
   /// with [`super::VZVirtualMachineInstance::listen`] before the future is
   /// first polled, then accept the guest's connection and transfer the data
-  /// while the copy runs. The copy finishes after the transfer, so a caller
-  /// who awaits it before transferring may wait forever.
+  /// while the copy runs. The copy finishes only after the transfer, so
+  /// awaiting it before transferring the data can wait forever.
   ///
-  /// - To copy in, write the data and close the connection. The guest reads to
-  ///   the end of the data, so the copy doesn't finish until the connection is
+  /// - To copy in, write the data and close the connection. The guest reads
+  ///   until end of file, so the copy doesn't finish until the connection is
   ///   closed.
-  /// - To copy out, read the connection to its end. The guest sends a regular
-  ///   file as it is, and a directory as a tar archive compressed with gzip.
-  ///   Before it connects, [`CopyOptions::on_metadata`] receives the
-  ///   [`CopyMetadata`] that says which one to expect.
+  /// - To copy out, read the connection until end of file. The guest sends a
+  ///   regular file unmodified, and a directory as a gzipped tar archive.
+  ///   Before it connects, [`CopyOptions::on_metadata`] is called with the
+  ///   [`CopyMetadata`], whose `is_archive` distinguishes the two.
   pub async fn copy(
     &self,
     direction: super::copy_request::Direction,
@@ -580,8 +582,8 @@ impl Vminitd {
   }
 }
 
-/// Swift's `Vminitd` is a struct, so a copy shares the connection, and
-/// [`Vminitd::close`] on either closes it for both.
+/// Clones share the connection, like copies of the Swift struct, so
+/// [`Vminitd::close`] closes it for all of them.
 impl Clone for Vminitd {
   fn clone(&self) -> Self {
     Self {

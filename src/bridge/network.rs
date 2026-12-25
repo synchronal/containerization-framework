@@ -1,5 +1,4 @@
-//! The network values a container or VM is configured with, which Swift
-//! reads.
+//! The network configuration types of containers and VMs, which Swift reads.
 
 use crate::containerization::network::DNS as RustDns;
 use crate::containerization::network::Hosts as RustHosts;

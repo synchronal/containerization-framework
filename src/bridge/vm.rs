@@ -1,5 +1,5 @@
-//! The values a VM is configured with, and the emulator its guest agent sets
-//! up, which Swift reads.
+//! The configuration types of VMs, and the `Binfmt.Entry` that the guest agent
+//! registers, which Swift reads.
 
 use crate::containerization::vm::AttachedFilesystem as RustAttachedFilesystem;
 use crate::containerization::vm::BootLog as RustBootLog;
@@ -17,8 +17,8 @@ mod ffi {
   extern "Rust" {
     type RustBootLog;
     fn kind(self: &RustBootLog) -> BootLogKind;
-    // `path` is `None` if the path isn't UTF-8, and Swift throws, naming it
-    // by `lossyPath`.
+    // `path` is `None` if the path isn't UTF-8. Swift then throws an error that
+    // includes `lossyPath`.
     fn path(self: &RustBootLog) -> Option<String>;
     #[swift_bridge(swift_name = "lossyPath")]
     fn lossy_path(self: &RustBootLog) -> String;
@@ -40,8 +40,8 @@ mod ffi {
     fn os(self: &RustSystemPlatform) -> &str;
     fn architecture(self: &RustSystemPlatform) -> &str;
 
-    // The emulator `Vminitd.setupEmulator` registers. Its `type` is read as
-    // `entryType`, because `type` is a Swift keyword.
+    // The emulator that `Vminitd.setupEmulator` registers. Its `type` is read
+    // as `entryType`, because `type` is a Rust keyword.
     type RustBinfmtEntry;
     fn name(self: &RustBinfmtEntry) -> &str;
     #[swift_bridge(swift_name = "entryType")]
@@ -52,8 +52,8 @@ mod ffi {
     fn flags(self: &RustBinfmtEntry) -> &str;
 
     type RustKernel;
-    // `path` is `None` if the path isn't UTF-8, and Swift throws, naming it
-    // by `lossyPath`.
+    // `path` is `None` if the path isn't UTF-8. Swift then throws an error that
+    // includes `lossyPath`.
     fn path(self: &RustKernel) -> Option<String>;
     #[swift_bridge(swift_name = "lossyPath")]
     fn lossy_path(self: &RustKernel) -> String;

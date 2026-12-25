@@ -1,4 +1,4 @@
-//! Stand-ins for `OS.swift`: ContainerizationOS's terminals, capabilities,
+//! Stubs for `OS.swift`: ContainerizationOS's terminals, capabilities,
 //! keychain queries, sysctl, network protocol counters and file information.
 
 use super::CzResult;

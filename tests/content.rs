@@ -1,18 +1,17 @@
 #![cfg(feature = "integration")]
 
-//! `LocalContentStore` and `Content`, over an image the suite pulled, and
-//! `ParsedDigest`.
+//! `LocalContentStore`, `Content`, `ContentWriter` and `ParsedDigest`.
 
 mod support;
 
 use cfw::task::BlockOn;
 use containerization_framework as cfw;
 
-/// Well formed, and the hash of nothing this suite stores.
+/// A well-formed digest that matches no blob in the suite's store.
 const ABSENT: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
 #[test]
-fn gets_each_blob_an_image_is_made_of() {
+fn get_image_blobs() {
   let image = support::store::image(&support::store::image_store());
   let store = support::store::content_store();
 
@@ -45,7 +44,7 @@ fn gets_each_blob_an_image_is_made_of() {
 }
 
 #[test]
-fn reads_part_of_a_blob() {
+fn read_range() {
   let image = support::store::image(&support::store::image_store());
   let content = image
     .get_content(&image.digest())
@@ -60,7 +59,7 @@ fn reads_part_of_a_blob() {
 }
 
 #[test]
-fn refuses_a_length_swifts_int_cannot_hold() {
+fn length_overflow() {
   let image = support::store::image(&support::store::image_store());
   let content = image
     .get_content(&image.digest())
@@ -75,7 +74,7 @@ fn refuses_a_length_swifts_int_cannot_hold() {
 }
 
 #[test]
-fn finds_no_blob_the_store_never_held() {
+fn get_absent_blob() {
   assert!(
     support::store::content_store()
       .get(ABSENT)
@@ -86,7 +85,7 @@ fn finds_no_blob_the_store_never_held() {
 }
 
 #[test]
-fn copies_a_blob_it_has() {
+fn copy_blob() {
   let image = support::store::image(&support::store::image_store());
   let store = support::store::content_store();
   let directory = tempfile::tempdir().expect("a temporary directory");
@@ -118,7 +117,8 @@ fn copies_a_blob_it_has() {
   assert!(!absent.exists(), "nothing is written for a blob the store lacks");
 }
 
-/// A file outside any ingest directory, and a store of its own.
+/// Creates a temporary directory that contains the file `blob`, outside any
+/// ingest directory, and a new content store.
 fn blob_and_store(contents: &str) -> (tempfile::TempDir, cfw::containerization_oci::content::LocalContentStore) {
   let directory = tempfile::tempdir().expect("a temporary directory");
   std::fs::write(directory.path().join("blob"), contents).expect("the blob should write");
@@ -129,7 +129,7 @@ fn blob_and_store(contents: &str) -> (tempfile::TempDir, cfw::containerization_o
 }
 
 #[test]
-fn ingests_what_a_content_writer_wrote() {
+fn ingest_blob() {
   let (directory, store) = blob_and_store("ingested");
   let blob = directory.path().join("blob");
   let (written, writer_saw) = std::sync::mpsc::channel();
@@ -157,7 +157,7 @@ fn ingests_what_a_content_writer_wrote() {
 }
 
 #[test]
-fn returns_the_error_its_body_returned_and_ingests_nothing() {
+fn ingest_error() {
   let (directory, store) = blob_and_store("abandoned");
   let blob = directory.path().join("blob");
   let (written, writer_saw) = std::sync::mpsc::channel();
@@ -177,7 +177,7 @@ fn returns_the_error_its_body_returned_and_ingests_nothing() {
 }
 
 #[test]
-fn runs_a_body_that_calls_back_into_swift() {
+fn reentrant_ingest() {
   let (_directory, store) = blob_and_store("unused");
   let (found, body_saw) = std::sync::mpsc::channel();
 
@@ -196,7 +196,7 @@ fn runs_a_body_that_calls_back_into_swift() {
 }
 
 #[test]
-fn resumes_a_panic_in_its_body_on_the_callers_thread() {
+fn ingest_panic() {
   let (_directory, store) = blob_and_store("unused");
 
   let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -208,7 +208,7 @@ fn resumes_a_panic_in_its_body_on_the_callers_thread() {
 }
 
 #[test]
-fn completes_an_ingest_session() {
+fn complete_session() {
   let (_directory, store) = blob_and_store("unused");
 
   let (id, ingest_directory) = store
@@ -244,7 +244,7 @@ fn completes_an_ingest_session() {
 }
 
 #[test]
-fn cancels_an_ingest_session() {
+fn cancel_session() {
   let (_directory, store) = blob_and_store("unused");
 
   let (id, ingest_directory) = store
@@ -265,7 +265,7 @@ fn cancels_an_ingest_session() {
 }
 
 #[test]
-fn copies_a_file_and_reads_it_without_a_store() {
+fn copy_and_open_file() {
   let (directory, _store) = blob_and_store("copied");
   let destination = directory.path().join("copy");
 
@@ -285,7 +285,7 @@ fn copies_a_file_and_reads_it_without_a_store() {
 }
 
 #[test]
-fn says_which_file_it_could_not_open_as_content() {
+fn open_missing_file() {
   let error = cfw::containerization_oci::content::Content::open("/nowhere/at/all".as_ref())
     .expect_err("a file that doesn't exist");
 
@@ -294,7 +294,7 @@ fn says_which_file_it_could_not_open_as_content() {
 }
 
 #[test]
-fn says_which_directory_a_content_writer_could_not_write_into() {
+fn writer_missing_directory() {
   let error = cfw::containerization_oci::content::ContentWriter::new("/nowhere/at/all".as_ref())
     .expect_err("a directory that doesn't exist");
 
@@ -302,7 +302,7 @@ fn says_which_directory_a_content_writer_could_not_write_into() {
 }
 
 #[test]
-fn says_which_blob_it_could_not_get() {
+fn get_malformed_digest() {
   let error = support::store::content_store()
     .get("not-a-digest")
     .block_on()
@@ -312,7 +312,7 @@ fn says_which_blob_it_could_not_get() {
 }
 
 #[test]
-fn parses_a_digest() {
+fn parse_digest() {
   let encoded = "0123456789abcdef".repeat(4);
   let digest =
     cfw::containerization_oci::content::ParsedDigest::parse(&format!("sha256:{encoded}")).expect("a valid digest");
@@ -338,7 +338,7 @@ fn parses_a_digest() {
 }
 
 #[test]
-fn finds_a_digests_path_in_a_directory() {
+fn digest_path() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   // The path is not canonicalized, because Swift's `resolvingSymlinksInPath`
   // drops macOS's `/private` prefix, which `canonicalize` adds.

@@ -1,7 +1,7 @@
-//! `ContainerManager`, the options for its initializers:
-//! [`ContainerManagerOptions`] and [`WithVmmOptions`], and the options for its
-//! `create`s: [`CreateOptions`], [`CreateWithRootfsOptions`] and
-//! [`CreateWithRootfsAndWritableLayerSizeOptions`].
+//! `ContainerManager`, the options for its initializers
+//! ([`ContainerManagerOptions`] and [`WithVmmOptions`]), and the options for
+//! its `create` methods ([`CreateOptions`], [`CreateWithRootfsOptions`] and
+//! [`CreateWithRootfsAndWritableLayerSizeOptions`]).
 
 use super::LinuxContainer;
 use super::Mount;
@@ -17,13 +17,12 @@ use crate::platform::ffi;
 use std::fmt;
 use std::path::Path;
 
-/// The defaulted arguments of `ContainerManager`'s initializers, after the
-/// image store or root. [`Default`] uses Swift's defaults: no network, no
-/// Rosetta, no nested virtualization, and no snapshots.
+/// The defaulted arguments of the `ContainerManager` initializers that take a
+/// kernel. [`Default`] uses Swift's defaults: no network, no Rosetta, no nested
+/// virtualization, and no snapshots.
 #[derive(Debug, Default)]
 pub struct ContainerManagerOptions {
-  /// Swift's `Network?`, of which `VmnetNetwork` is the conforming type on
-  /// macOS.
+  /// Swift's `Network?`. On macOS, the conforming type is `VmnetNetwork`.
   pub network: Option<network::VmnetNetwork>,
   pub rosetta: bool,
   pub nested_virtualization: bool,
@@ -32,9 +31,9 @@ pub struct ContainerManagerOptions {
   pub snapshots: Option<image::SnapshotManager>,
 }
 
-/// The optional arguments of [`ContainerManager::with_vmm`] and
-/// [`ContainerManager::with_vmm_at_root`]. [`Default`] matches Swift's
-/// defaults: no network and no snapshots.
+/// The defaulted arguments of [`ContainerManager::with_vmm`] and
+/// [`ContainerManager::with_vmm_at_root`]. [`Default`] uses Swift's defaults:
+/// no network and no snapshots.
 #[derive(Debug, Default)]
 pub struct WithVmmOptions {
   /// Swift's `Network?`, as in [`ContainerManagerOptions::network`].
@@ -43,13 +42,12 @@ pub struct WithVmmOptions {
   pub snapshots: Option<image::SnapshotManager>,
 }
 
-/// `ContainerManager.create(_:image:...)`'s defaulted arguments, between the
-/// image and the configuration, which `create(_:reference:...)` shares.
-/// [`Default`] uses Swift's defaults: an 8 GiB root filesystem, no writable
-/// layer, writable, networked, `VMResources.default`, and no progress
-/// handler.
+/// The defaulted arguments of `ContainerManager.create(_:image:...)` and
+/// `create(_:reference:...)`. [`Default`] uses Swift's defaults: an 8 GiB
+/// writable root filesystem, no writable layer, networking enabled,
+/// `VMResources.default`, and no progress handler.
 pub struct CreateOptions {
-  /// Ignored when the manager has snapshots, whose clones keep the
+  /// Ignored when the manager has snapshots, because a clone keeps the
   /// snapshot's capacity.
   pub rootfs_size_in_bytes: u64,
   pub writable_layer_size_in_bytes: Option<u64>,
@@ -72,7 +70,7 @@ impl Default for CreateOptions {
   }
 }
 
-/// Leaves out the progress handler, which is a closure.
+/// Omits the progress handler, which isn't `Debug`.
 impl fmt::Debug for CreateOptions {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
@@ -86,9 +84,9 @@ impl fmt::Debug for CreateOptions {
   }
 }
 
-/// `ContainerManager.create(_:image:rootfs:...)`'s defaulted arguments, between
-/// the rootfs and the configuration. [`Default`] uses Swift's defaults: no
-/// writable layer, networked, and `VMResources.default`.
+/// The defaulted arguments of `ContainerManager.create(_:image:rootfs:...)`.
+/// [`Default`] uses Swift's defaults: no writable layer, networking enabled,
+/// and `VMResources.default`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CreateWithRootfsOptions {
   pub writable_layer: Option<Mount>,
@@ -106,9 +104,9 @@ impl Default for CreateWithRootfsOptions {
   }
 }
 
-/// `ContainerManager.create(_:image:rootfs:writableLayerSizeInBytes:...)`'s
-/// defaulted arguments, between the writable layer's size and the
-/// configuration. [`Default`] uses Swift's defaults: networked, and
+/// The defaulted arguments of
+/// `ContainerManager.create(_:image:rootfs:writableLayerSizeInBytes:...)`.
+/// [`Default`] uses Swift's defaults: networking enabled, and
 /// `VMResources.default`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CreateWithRootfsAndWritableLayerSizeOptions {
@@ -127,18 +125,17 @@ impl Default for CreateWithRootfsAndWritableLayerSizeOptions {
 
 /// `ContainerManager`.
 ///
-/// Swift's is a struct, but it isn't [`Clone`]. A Swift copy keeps its own
-/// copy of the network's allocations while sharing the network's address
-/// allocators, so two copies could each hand out an address and neither
-/// could release the other's.
+/// It isn't [`Clone`], although the Swift type is a struct. Copies share the
+/// network's address allocators but record allocations separately, so neither
+/// copy could release an address that the other allocated.
 pub struct ContainerManager {
   handle: ffi::CzContainerManager,
 }
 
 opaque_debug!(ContainerManager);
 
-// Swift's `ContainerManager` is `Sendable`; `create`, `release_network` and
-// `delete` take `&mut self` as Swift's are `mutating`.
+// `ContainerManager` is `Sendable` in Swift. `create`, `release_network` and
+// `delete` take `&mut self` because the Swift methods are `mutating`.
 unsafe impl Send for ContainerManager {}
 unsafe impl Sync for ContainerManager {}
 
@@ -300,11 +297,10 @@ impl ContainerManager {
   }
 
   /// `ContainerManager.create(_:reference:rootfsSizeInBytes:writableLayerSizeInBytes:readOnly:networking:vm:progress:configuration:)`.
-  /// The manager's store pulls the image if it doesn't have it.
+  /// Pulls the image if the manager's store doesn't contain it.
   ///
-  /// `configuration` runs as [`Self::create`]'s does, and the root filesystem
-  /// comes from the manager's snapshots as it does there. The future borrows
-  /// the manager as [`Self::create`]'s does.
+  /// The snapshots, `configuration` and the future's borrow of the manager
+  /// work as documented on [`Self::create`].
   pub async fn create_with_reference(
     &mut self,
     id: &str,
@@ -339,22 +335,21 @@ impl ContainerManager {
   /// `ContainerManager.create(_:image:rootfsSizeInBytes:writableLayerSizeInBytes:readOnly:networking:vm:progress:configuration:)`.
   ///
   /// If the manager has snapshots, the root filesystem is a clone of the
-  /// image's snapshot, and Swift unpacks the image into the snapshots first if
-  /// it has none. The snapshots' directory must then be on the same APFS
-  /// volume as the image store.
+  /// image's snapshot, which Swift first creates if it doesn't exist. The
+  /// snapshots' directory must then be on the same APFS volume as the image
+  /// store.
   ///
-  /// `configuration` runs on another thread, as Swift's closure does, against
-  /// the configuration the manager seeded. If it returns an error, the method
-  /// returns that error.
+  /// `configuration` modifies the configuration that the manager prepared. If
+  /// it returns an error, this method returns that error.
   ///
-  /// The closure runs on one of Swift's pool threads, so it must not block on
-  /// a future. Blocking holds the thread until Swift's work finishes, and if
-  /// every pool thread is blocked this way, nothing can finish. Synchronous
-  /// calls, such as parsing an address, are fine.
+  /// `configuration` runs on a thread of Swift's cooperative pool, so it must
+  /// not block on a future. Swift needs a pool thread to finish the future's
+  /// call, and deadlocks if every pool thread is blocked. Synchronous calls,
+  /// such as parsing an address, are safe.
   ///
-  /// Swift's `create` is `mutating`, so the future borrows the manager until
-  /// it finishes. Dropping the future after its first poll and before it
-  /// finishes cancels Swift's call and blocks until it returns.
+  /// The future borrows the manager until it finishes, because Swift's
+  /// `create` is `mutating`. Dropping the future after its first poll and
+  /// before it finishes cancels Swift's call and blocks until it returns.
   ///
   /// ```compile_fail,E0499
   /// # use containerization_framework as cfw;
@@ -400,13 +395,12 @@ impl ContainerManager {
 
   /// `ContainerManager.create(_:image:rootfs:writableLayer:networking:vm:configuration:)`.
   ///
-  /// `configuration` runs on another thread, as Swift's closure does, against
-  /// the manager's default configuration, which writes the boot log to the
-  /// container's directory. Swift creates that directory if it is missing,
-  /// and deletes it if the create fails.
+  /// `configuration` modifies the manager's default configuration, which
+  /// writes the boot log to the container's directory. Swift creates that
+  /// directory if it is missing, and deletes it if the create fails.
   ///
-  /// The closure must not block on a future, and the future borrows the
-  /// manager, as [`Self::create`] explains.
+  /// `configuration` must not block on a future, and the returned future
+  /// borrows the manager, as documented on [`Self::create`].
   pub async fn create_with_rootfs(
     &mut self,
     id: &str,
@@ -439,16 +433,16 @@ impl ContainerManager {
 
   /// `ContainerManager.create(_:image:rootfs:writableLayerSizeInBytes:networking:vm:configuration:)`.
   ///
-  /// Swift makes the container's directory, and in it an empty ext4 writable
-  /// layer of `writable_layer_size_in_bytes`. `rootfs` is the read-only lower
-  /// layer of an overlayfs, so it can be a root filesystem outside that
-  /// directory, such as an image's snapshot served over a network block
-  /// device. If the create fails, Swift removes the directory.
+  /// Swift creates the container's directory, containing an empty ext4
+  /// writable layer of `writable_layer_size_in_bytes`, and removes it if the
+  /// create fails. `rootfs` is the read-only lower layer of an overlayfs, so
+  /// it can be outside that directory, for example an image's snapshot served
+  /// over a network block device.
   ///
-  /// `configuration` runs as [`Self::create`]'s does, against the
-  /// configuration the manager seeded, which includes a boot log in the
-  /// container's directory. The closure must not block on a future, and the
-  /// future borrows the manager, as [`Self::create`] explains.
+  /// `configuration` modifies the configuration that the manager prepared,
+  /// which writes the boot log to the container's directory. It must not block
+  /// on a future, and the returned future borrows the manager, as documented
+  /// on [`Self::create`].
   pub async fn create_with_rootfs_and_writable_layer_size(
     &mut self,
     id: &str,
@@ -494,7 +488,7 @@ impl ContainerManager {
   }
 }
 
-/// A `Network?`, as it crosses to Swift.
+/// Converts a `Network?` to its bridge type.
 fn network_crossing(network: Option<network::VmnetNetwork>) -> ffi::CzNetwork {
   match network {
     Some(network) => network.handle.as_network(),
@@ -502,7 +496,7 @@ fn network_crossing(network: Option<network::VmnetNetwork>) -> ffi::CzNetwork {
   }
 }
 
-/// A `SnapshotManager?`, as it crosses to Swift.
+/// Converts a `SnapshotManager?` to its bridge type.
 fn snapshots_crossing(snapshots: Option<image::SnapshotManager>) -> ffi::CzSnapshots {
   match snapshots {
     Some(snapshots) => snapshots.handle.as_snapshots(),

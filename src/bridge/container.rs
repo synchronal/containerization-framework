@@ -1,5 +1,5 @@
-//! The values a container, its processes and its pod's volumes are
-//! configured with, which Swift reads and fills through setters.
+//! The configuration types of containers, processes and pod volumes, which
+//! Swift reads through getters and populates through setters.
 
 use crate::containerization::container::Mount as RustMount;
 use crate::containerization::container::container_manager::CreateOptions as RustCreateOptions;
@@ -151,9 +151,9 @@ mod ffi {
     fn hard(self: &RustLinuxRLimit) -> u64;
     fn soft(self: &RustLinuxRLimit) -> u64;
 
-    // `location` is an `nbd` source's URL, or a `diskImage`'s or `virtiofs`
-    // source's path. It is `None` if the path isn't UTF-8, and Swift throws,
-    // naming it by `lossyLocation`.
+    // `location` is the URL of an `nbd` source, or the path of a `diskImage` or
+    // `virtiofs` source. It is `None` if the path isn't UTF-8. Swift then
+    // throws an error that includes `lossyLocation`.
     type RustPodVolume;
     fn name(self: &RustPodVolume) -> &str;
     fn format(self: &RustPodVolume) -> &str;

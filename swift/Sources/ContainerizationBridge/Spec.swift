@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
-// ContainerizationOCI's runtime spec: the seccomp profiles, `Bundle`, and the
-// conversions Containerization's types make to it.
+// ContainerizationOCI's runtime spec: seccomp profiles, `Bundle`, and
+// conversions from Containerization's types.
 //===----------------------------------------------------------------------===//
 
 import Containerization
@@ -73,7 +73,7 @@ func systemPlatformLinuxHost() -> CzResult {
   CzResult { SystemPlatform.linuxHost }
 }
 
-// Splits a `SystemPlatform` into the raw values that Rust reads.
+// `SystemPlatform`, as its raw values.
 extension CzResult {
   func systemPlatformOs() -> String {
     (taken() as SystemPlatform).os.rawValue
@@ -184,7 +184,7 @@ func seccompFdName() -> String {
   ContainerizationOCI.seccompFdName
 }
 
-/// What the initializer of the Swift type `name` makes with no arguments.
+/// The Swift type `name`, initialized with no arguments.
 func defaultValue(name: RustStr) -> CzResult {
   let name = name.toString()
   let value: Any =

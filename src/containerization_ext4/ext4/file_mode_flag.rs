@@ -1,7 +1,7 @@
 use std::ops::BitOr;
 
-/// `EXT4.FileModeFlag`. Like Swift's, its raw value is private: pass it to
-/// [`Inode::mode`](super::Inode::mode).
+/// `EXT4.FileModeFlag`. The raw value is private, as in Swift. Pass the flag to
+/// [`Inode::mode`](super::Inode::mode) to build a mode.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct FileModeFlag(pub(crate) u16);
 
@@ -29,7 +29,7 @@ impl FileModeFlag {
   /// `TypeMask`.
   pub const TYPE_MASK: Self = Self(0xF000);
 
-  /// Every flag, in the order the bridge lists Swift's.
+  /// Every flag, in the order of the bridge's `ext4FileModeFlags()`.
   #[cfg(all(test, target_os = "macos"))]
   pub(crate) const ALL: &[Self] = &[
     Self::S_IXOTH,
@@ -55,7 +55,8 @@ impl FileModeFlag {
   ];
 }
 
-/// `|`. Swift's other `|`, returning a `UInt16`, is `Inode::mode(lhs | rhs, 0)`.
+/// `|`. The equivalent of Swift's `|` overload that returns a `UInt16` is
+/// `Inode::mode(lhs | rhs, 0)`.
 impl BitOr for FileModeFlag {
   type Output = Self;
 

@@ -1,4 +1,4 @@
-//! Stand-ins for `Extras.swift`: `ProgressEvent` and `ProxyUtils`.
+//! Stubs for `Extras.swift`: `ProgressEvent` and `ProxyUtils`.
 
 use super::CzResult;
 use super::ProgressEventKind;

@@ -5,8 +5,8 @@ use std::fmt;
 
 macro_rules! capability_names {
   ($($case:ident = $description:literal),* $(,)?) => {
-    /// `CapabilityName`. Each case is one of Swift's static properties, and
-    /// its discriminant is its `capValue`.
+    /// `CapabilityName`. Each variant corresponds to a Swift static property,
+    /// and its discriminant is its `capValue`.
     #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
     pub enum CapabilityName {
       $(#[doc = concat!("`", $description, "`.")] $case),*
@@ -86,7 +86,8 @@ impl CapabilityName {
     self as u32
   }
 
-  /// The case Swift described. It panics if Swift has a case Rust lacks.
+  /// Returns the variant with this Swift `description`. It panics if there is
+  /// no such variant.
   pub(crate) fn from_description(description: &str) -> Self {
     Self::ALL_CASES
       .iter()

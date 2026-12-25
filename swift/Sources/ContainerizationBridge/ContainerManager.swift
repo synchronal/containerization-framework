@@ -6,8 +6,8 @@ import Containerization
 import ContainerizationExtras
 import Foundation
 
-// The inits that take a store are methods on it, because swift-bridge can't
-// pass a borrowed Swift type as an argument.
+// The initializers that take an image store are methods on the store, because
+// swift-bridge can't pass a borrowed Swift type as an argument.
 extension CzImageStore {
   func containerManager(
     kernel: RustKernel,
@@ -84,7 +84,7 @@ extension CzImageStore {
   }
 }
 
-/// When `root` is `nil`, the manager uses `ImageStore.default`.
+/// If `root` is `nil`, the manager uses `ImageStore.default`.
 func containerManagerAtRoot(
   kernel: RustKernel,
   initfs: RustMount,
@@ -164,7 +164,7 @@ func containerManagerAtRoot(
   }
 }
 
-/// The manager's configuration closure, as `configuring` makes it.
+/// The configuration closure for `ContainerManager.create`.
 private func configuredContainer(
   _ seed: RustLinuxContainerConfiguration,
   by configuration: RustConfigureContainer
@@ -177,8 +177,8 @@ private func configuredContainer(
   )
 }
 
-/// What `create` and `createFromReference` read from Rust before they await
-/// the manager.
+/// The arguments that `create` and `createFromReference` read from Rust before
+/// they await the manager.
 private struct Creation: Sendable {
   let rootfsSizeInBytes: UInt64
   let writableLayerSizeInBytes: UInt64?
@@ -204,9 +204,9 @@ private struct Creation: Sendable {
   }
 }
 
-/// Unchecked: `create`, `releaseNetwork` and `delete` mutate `manager`, and
-/// Rust's `&mut self` lets only one run at a time. A `create` future holds
-/// that borrow until Swift returns, even when Rust drops it early.
+/// Unchecked: `create`, `releaseNetwork` and `delete` mutate `manager`, but
+/// they take `&mut self` in Rust, so calls never overlap. A `create` future
+/// keeps the borrow until Swift returns, even if Rust drops the future early.
 final class CzContainerManager: @unchecked Sendable {
   var manager: ContainerManager
 
@@ -218,13 +218,12 @@ final class CzContainerManager: @unchecked Sendable {
     CzImageStore(manager.imageStore)
   }
 
-  /// Holds a `CzSnapshotManager`, or `Absent` for `nil`.
+  /// Returns a `CzSnapshotManager`, or `Absent` for `nil`.
   func snapshots() -> CzResult {
     CzResult.holding(manager.snapshots.map(CzSnapshotManager.init))
   }
 
-  /// `create(_:reference:...)`, with `seed` and `configuration` as in
-  /// `create`.
+  /// `create(_:reference:...)`. See `create` for `seed` and `configuration`.
   func createFromReference(
     id: RustStr,
     reference: RustStr,
@@ -255,11 +254,12 @@ final class CzContainerManager: @unchecked Sendable {
     }
   }
 
-  /// `configuration` is Rust's closure. It runs inside the manager's closure,
-  /// so on a thread of Swift's cooperative pool.
+  /// `configuration` is a Rust closure. The manager's configuration closure
+  /// calls it on a thread of Swift's cooperative pool.
   ///
-  /// `seed` is Rust's to fill with what the manager seeded, for `configuration`
-  /// to change: Swift never makes a Rust value.
+  /// `seed` is an empty Rust configuration, because Swift can't create a Rust
+  /// value. The bridge fills it with the manager's initial configuration, and
+  /// then `configuration` modifies it.
   func create(
     id: RustStr,
     image: CzImage,
@@ -290,8 +290,8 @@ final class CzContainerManager: @unchecked Sendable {
     }
   }
 
-  /// `create(_:image:rootfs:writableLayer:networking:vm:configuration:)`, with
-  /// `seed` and `configuration` as in `create`.
+  /// `create(_:image:rootfs:writableLayer:networking:vm:configuration:)`. See
+  /// `create` for `seed` and `configuration`.
   func createWithRootfs(
     id: RustStr,
     image: CzImage,
@@ -324,8 +324,8 @@ final class CzContainerManager: @unchecked Sendable {
     }
   }
 
-  /// `create(_:image:rootfs:writableLayerSizeInBytes:networking:vm:configuration:)`,
-  /// with `seed` and `configuration` as in `create`.
+  /// `create(_:image:rootfs:writableLayerSizeInBytes:networking:vm:configuration:)`.
+  /// See `create` for `seed` and `configuration`.
   func createWithRootfsAndWritableLayerSize(
     id: RustStr,
     image: CzImage,

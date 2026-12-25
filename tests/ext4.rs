@@ -13,7 +13,7 @@ use std::path::Path;
 const CAPACITY_IN_BYTES: u64 = 512 * 1024 * 1024;
 
 #[test]
-fn unpacks_an_image_and_reports_its_progress() {
+fn unpack_image() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let at = directory.path().join("rootfs.ext4");
   let image = support::store::image(&support::store::image_store());
@@ -40,11 +40,11 @@ fn unpacks_an_image_and_reports_its_progress() {
 }
 
 /// Swift awaits the progress handler, so a handler may call back into Swift.
-/// With more unpacks at once than Swift has pool threads, every pool thread
-/// may be inside a handler at the same time, and the calls they make still
-/// have to finish.
+/// With more concurrent unpacks than pool threads, every pool thread can be
+/// running a handler at the same time, and the handlers' calls must still
+/// complete.
 #[test]
-fn unpacks_with_handlers_that_call_back_into_swift_while_the_pool_is_full() {
+fn reentrant_progress_handlers() {
   let store = std::sync::Arc::new(support::store::image_store());
   let image = std::sync::Arc::new(support::store::image(&store));
   let unpacks = 2
@@ -86,7 +86,7 @@ fn unpacks_with_handlers_that_call_back_into_swift_while_the_pool_is_full() {
 }
 
 #[test]
-fn finishes_unpacking_then_resumes_a_panic_in_its_progress_handler() {
+fn progress_handler_panic() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let at = directory.path().join("panics.ext4");
   let image = support::store::image(&support::store::image_store());
@@ -114,7 +114,7 @@ fn finishes_unpacking_then_resumes_a_panic_in_its_progress_handler() {
 }
 
 #[test]
-fn unpacks_with_a_journal() {
+fn unpack_with_journal() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let at = directory.path().join("journaled.ext4");
   let image = support::store::image(&support::store::image_store());
@@ -137,7 +137,7 @@ fn unpacks_with_a_journal() {
 }
 
 #[test]
-fn exports_an_unpacked_filesystem_as_a_tar() {
+fn export_tar() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let at = directory.path().join("rootfs.ext4");
   let archive = directory.path().join("rootfs.tar");
@@ -164,7 +164,7 @@ fn exports_an_unpacked_filesystem_as_a_tar() {
 }
 
 #[test]
-fn says_which_block_device_it_could_not_read() {
+fn open_missing_device() {
   let error = cfw::containerization_ext4::ext4::EXT4Reader::new("/nowhere/rootfs.ext4".as_ref())
     .expect_err("a filesystem that doesn't exist");
 
@@ -180,7 +180,7 @@ fn says_which_block_device_it_could_not_read() {
 }
 
 #[test]
-fn unpacks_an_archive_into_a_filesystem() {
+fn unpack_archive() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let archive = archive(directory.path());
   let at = directory.path().join("unpacked.ext4");
@@ -194,7 +194,7 @@ fn unpacks_an_archive_into_a_filesystem() {
 }
 
 #[test]
-fn splits_timestamps_into_ext4_fields() {
+fn timestamp_fields() {
   let date = |milliseconds| std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_millis(milliseconds);
   let timestamps = cfw::containerization_ext4::FileTimestamps {
     access: date(1_500),
@@ -214,8 +214,8 @@ fn splits_timestamps_into_ext4_fields() {
   ]
   .map(|field| field.expect("a field"));
 
-  // The high field holds the nanoseconds above two bits counting how often
-  // the seconds wrapped.
+  // The high field stores the nanoseconds above two bits that count how often
+  // the 32-bit seconds wrapped.
   assert_eq!(fields, [1, 500_000_000 << 2, 2, 250_000_000 << 2, 0, 1, 7, 0]);
 }
 
@@ -223,8 +223,8 @@ fn mode(flag: cfw::containerization_ext4::ext4::FileModeFlag, perm: u16) -> u16 
   cfw::containerization_ext4::ext4::Inode::mode(flag, perm)
 }
 
-/// A filesystem holding a directory, a file with an extended attribute, a
-/// hard link to it, and a symlink to it.
+/// Formats a filesystem at `at` that contains a directory, a file with an
+/// extended attribute, and a hard link and a symlink to that file.
 fn format(at: &Path) {
   let formatter = cfw::containerization_ext4::ext4::Formatter::new(at, Default::default()).expect("a formatter");
   formatter
@@ -263,7 +263,7 @@ fn format(at: &Path) {
   formatter.close().expect("the filesystem should close");
 }
 
-/// A [`support::archive::tree`], archived as a gzipped tar.
+/// Archives a [`support::archive::tree`] as a gzipped tar.
 fn archive(directory: &Path) -> std::path::PathBuf {
   support::archive::archive_tree(
     directory,
@@ -274,7 +274,7 @@ fn archive(directory: &Path) -> std::path::PathBuf {
   )
 }
 
-/// What `archive` holds, read back from a filesystem it was unpacked into.
+/// Checks that the filesystem at `at` contains the files from [`archive`].
 fn assert_unpacked(at: &Path) {
   let reader = cfw::containerization_ext4::ext4::EXT4Reader::new(at).expect("the filesystem should read");
 
@@ -299,7 +299,7 @@ fn assert_unpacked(at: &Path) {
 }
 
 #[test]
-fn formats_a_filesystem_and_reads_it_back() {
+fn format_and_read() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let at = directory.path().join("formatted.ext4");
   format(&at);
@@ -343,7 +343,7 @@ fn formats_a_filesystem_and_reads_it_back() {
 }
 
 #[test]
-fn stats_files_links_and_symlinks() {
+fn stat_and_xattrs() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let at = directory.path().join("formatted.ext4");
   format(&at);
@@ -398,7 +398,7 @@ fn stats_files_links_and_symlinks() {
 }
 
 #[test]
-fn refuses_a_count_swifts_int_cannot_hold() {
+fn count_overflow() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let at = directory.path().join("formatted.ext4");
   format(&at);
@@ -418,7 +418,7 @@ fn refuses_a_count_swifts_int_cannot_hold() {
 }
 
 #[test]
-fn says_which_path_it_could_not_read() {
+fn read_missing_path() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let at = directory.path().join("formatted.ext4");
   format(&at);
@@ -442,7 +442,7 @@ fn says_which_path_it_could_not_read() {
 }
 
 #[test]
-fn unlinks_a_file() {
+fn unlink_file() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let at = directory.path().join("unlinked.ext4");
   let formatter = cfw::containerization_ext4::ext4::Formatter::new(&at, Default::default()).expect("a formatter");
@@ -471,7 +471,7 @@ fn unlinks_a_file() {
 }
 
 #[test]
-fn rejects_a_block_size_it_cannot_format() {
+fn invalid_block_size() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let options = cfw::containerization_ext4::ext4::formatter::FormatterOptions {
     block_size: 3000,
@@ -493,7 +493,7 @@ fn rejects_a_block_size_it_cannot_format() {
 }
 
 #[test]
-fn formats_with_a_journal() {
+fn format_with_journal() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let at = directory.path().join("journaled.ext4");
   let options = cfw::containerization_ext4::ext4::formatter::FormatterOptions {
@@ -518,7 +518,7 @@ fn formats_with_a_journal() {
 }
 
 #[test]
-fn unpacks_an_archive_and_reports_its_progress() {
+fn formatter_unpack() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let archive = archive(directory.path());
   let at = directory.path().join("unpacked.ext4");
@@ -558,7 +558,7 @@ fn unpacks_an_archive_and_reports_its_progress() {
 }
 
 #[test]
-fn unpacks_an_archive_from_a_reader() {
+fn formatter_unpack_reader() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let archive = archive(directory.path());
   let at = directory.path().join("unpacked.ext4");
@@ -575,7 +575,7 @@ fn unpacks_an_archive_from_a_reader() {
 }
 
 #[test]
-fn makes_a_root_inode() {
+fn root_inode() {
   let root = cfw::containerization_ext4::ext4::Inode::root().expect("a root inode");
 
   assert_eq!(
@@ -587,7 +587,7 @@ fn makes_a_root_inode() {
 }
 
 #[test]
-fn compresses_extended_attribute_names() {
+fn compress_xattr_names() {
   assert_eq!(
     cfw::containerization_ext4::ext4::ExtendedAttribute::compress_name("user.mime_type").expect("a name"),
     (1, "mime_type".to_string())
@@ -608,7 +608,7 @@ fn compresses_extended_attribute_names() {
 }
 
 #[test]
-fn rejects_extended_attributes_without_a_header() {
+fn missing_xattr_header() {
   let error = cfw::containerization_ext4::ext4::EXT4Reader::read_block_extended_attributes(&[0; 32])
     .expect_err("a buffer with no header");
 

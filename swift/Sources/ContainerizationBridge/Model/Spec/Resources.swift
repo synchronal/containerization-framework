@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
-// The OCI runtime spec's cgroup resources, both ways: memory, CPU, block I/O,
-// device rules and the rest. The Rust side is
+// Conversions for the OCI runtime spec's cgroup resources, such as memory, CPU,
+// block I/O and device rules. The Rust side is
 // `bridge::accessors::spec::resources`.
 //===----------------------------------------------------------------------===//
 
@@ -44,7 +44,7 @@ extension LinuxResources {
           uniquingKeysWith: { _, last in last }
         ) : nil
     )
-    // The initializer can't make `unified` nil.
+    // The initializer can't set `unified` to `nil`.
     unified =
       resources.hasUnified()
       ? dictionary(resources.unifiedLen(), resources.unifiedKeyAt, resources.unifiedValueAt) : nil
@@ -167,7 +167,7 @@ extension CzResult {
     CzResult.holding((taken() as LinuxResources).unified)
   }
 
-  // The types only `LinuxResources` holds.
+  // The types of `LinuxResources`' fields.
 
   func memoryLimit() -> Int64? {
     (taken() as LinuxMemory).limit

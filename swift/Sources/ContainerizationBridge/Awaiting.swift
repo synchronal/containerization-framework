@@ -1,17 +1,17 @@
 //===----------------------------------------------------------------------===//
 // How Rust awaits an async Swift call.
 //
-// An async method takes Rust's completion and returns a `CzTask`. The task
-// runs the call detached, on Swift's cooperative pool, and hands the
-// completion the call's result, which wakes Rust. Rust holds the `CzTask` to
-// cancel the task if it stops waiting before the task finishes.
+// An async method takes Rust's completion and returns a `CzTask`. The call runs
+// in a detached task on Swift's cooperative pool, which passes the result to
+// the completion and so wakes Rust. If the Rust future is dropped before the
+// task finishes, Rust cancels the task through the `CzTask`.
 //===----------------------------------------------------------------------===//
 
 /// A task that Rust awaits.
 final class CzTask: Sendable {
   private let task: Task<Void, Never>?
 
-  /// The task is `nil` for a call that failed before it started one.
+  /// `task` is `nil` if the call failed before starting one.
   init(_ task: Task<Void, Never>?) {
     self.task = task
   }
@@ -20,12 +20,12 @@ final class CzTask: Sendable {
     task?.cancel()
   }
 
-  /// Runs an async `body` in a detached task, and hands `completion` what it
-  /// returns or throws. A wrapper's `body` may capture `self`, because each
-  /// wrapper is a `Sendable` final class.
+  /// Runs `body` in a detached task and passes its result to `completion`. A
+  /// wrapper's `body` may capture `self`, because every wrapper is a `Sendable`
+  /// final class.
   static func awaiting<T>(_ completion: RustCompletion, _ body: @escaping @Sendable () async throws -> T) -> CzTask {
-    // Not `Sendable`, but only the task uses it, once, and Rust's completion
-    // may be called from any thread.
+    // `RustCompletion` isn't `Sendable`, but Rust allows the completion to be
+    // called from any thread, and only the task uses it, once.
     nonisolated(unsafe) let completion = completion
 
     return CzTask(
@@ -35,10 +35,11 @@ final class CzTask: Sendable {
     )
   }
 
-  /// `awaiting`, for a call that converts or checks Rust's arguments first.
-  /// `prepare` does that before this returns, while what Rust lent, such as a
-  /// descriptor, is still open, and returns the body to await. If it throws,
-  /// `completion` gets what it threw at once, and no task starts.
+  /// Like `awaiting`, for a call that first converts or checks its arguments.
+  /// `prepare` runs synchronously, while anything borrowed from Rust, such as a
+  /// descriptor, is still valid, and returns the body to await. If `prepare`
+  /// throws, the error is passed to `completion` immediately and no task
+  /// starts.
   static func preparing<T>(
     _ completion: RustCompletion,
     _ prepare: () throws -> @Sendable () async throws -> T

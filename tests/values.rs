@@ -1,9 +1,9 @@
 #![cfg(feature = "integration")]
 
-//! What Swift computes for Containerization's configuration types, without a
-//! VM: command lines, mounts and their cloud-hypervisor disks, DNS, hosts,
-//! exit statuses, resource limits, capabilities, process configurations and
-//! signals.
+//! Containerization's configuration types, tested without a VM: kernel command
+//! lines, mounts and their cloud-hypervisor disks, sockets, DNS, hosts, exit
+//! statuses, resource limits, capabilities, process configurations, signals and
+//! system platforms.
 
 mod support;
 
@@ -14,7 +14,7 @@ use std::time::SystemTime;
 use support::strings;
 
 #[test]
-fn edits_a_kernel_command_line() {
+fn edit_kernel_command_line() {
   let mut command_line = cfw::containerization::vm::kernel::CommandLine::new(false, 0, Vec::new());
 
   command_line.add_debug().expect("debug");
@@ -31,7 +31,7 @@ fn edits_a_kernel_command_line() {
 }
 
 #[test]
-fn reads_a_kernels_arguments_from_its_command_line() {
+fn kernel_arguments() {
   let mut kernel =
     cfw::containerization::vm::Kernel::new("/vmlinux", cfw::containerization::vm::SystemPlatform::LINUX_ARM);
   kernel.command_line.init_args = strings(&["--debug"]);
@@ -41,7 +41,7 @@ fn reads_a_kernels_arguments_from_its_command_line() {
 }
 
 #[test]
-fn copies_a_mounts_source() {
+fn clone_mount() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let source = directory.path().join("disk.img");
   let copy = directory.path().join("copy.img");
@@ -69,7 +69,7 @@ fn copies_a_mounts_source() {
 }
 
 #[test]
-fn keeps_a_shared_mounts_subpath_through_swift() {
+fn clone_shared_mount_subpath() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let source = directory.path().join("volume");
   std::fs::write(&source, b"volume").expect("a file");
@@ -95,7 +95,7 @@ fn keeps_a_shared_mounts_subpath_through_swift() {
 }
 
 #[test]
-fn says_which_mount_it_could_not_copy() {
+fn clone_missing_mount() {
   let mount = cfw::containerization::container::Mount::block("ext4", "/nowhere/disk.img", "/data", Default::default());
 
   let error = mount
@@ -106,7 +106,7 @@ fn says_which_mount_it_could_not_copy() {
 }
 
 #[test]
-fn hashes_a_mounts_source_through_symlinks() {
+fn tag_hash_resolves_symlinks() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let shared = directory.path().join("shared");
   let link = directory.path().join("link");
@@ -124,7 +124,7 @@ fn hashes_a_mounts_source_through_symlinks() {
 }
 
 #[test]
-fn makes_a_socket_configuration_with_its_options() {
+fn socket_configuration() {
   let socket = cfw::containerization::container::UnixSocketConfiguration::new(
     std::path::Path::new("/guest.sock"),
     std::path::Path::new("/host.sock"),
@@ -143,7 +143,7 @@ fn makes_a_socket_configuration_with_its_options() {
 }
 
 #[test]
-fn tells_block_mounts_from_others() {
+fn shared_and_block_mounts() {
   let shared = cfw::containerization::container::Mount::shared_mount(
     "cache",
     "/cache",
@@ -164,7 +164,7 @@ fn tells_block_mounts_from_others() {
 }
 
 #[test]
-fn describes_a_block_mount_as_a_cloud_hypervisor_disk() {
+fn cloud_hypervisor_disk() {
   let disk = |options: &[&str], runtime_options: &[&str]| {
     cfw::containerization::container::Mount::block(
       "ext4",
@@ -206,7 +206,7 @@ fn describes_a_block_mount_as_a_cloud_hypervisor_disk() {
 }
 
 #[test]
-fn renders_and_validates_dns() {
+fn render_and_validate_dns() {
   let dns = cfw::containerization::network::DNS {
     nameservers: strings(&["1.1.1.1", "2606:4700:4700::1111"]),
     domain: Some("example.com".into()),
@@ -229,7 +229,7 @@ fn renders_and_validates_dns() {
 }
 
 #[test]
-fn renders_hosts() {
+fn render_hosts() {
   let hosts = cfw::containerization::network::Hosts {
     entries: vec![
       cfw::containerization::network::hosts::Entry::local_host_ipv4(Some("loopback")).expect("an entry"),
@@ -246,7 +246,7 @@ fn renders_hosts() {
 }
 
 #[test]
-fn makes_the_default_hosts_entries() {
+fn default_hosts_entries() {
   let entry = cfw::containerization::network::hosts::Entry::ipv6_all_routers(Some("routers")).expect("an entry");
   assert_eq!(entry.comment.as_deref(), Some("routers"));
 
@@ -266,7 +266,7 @@ fn makes_the_default_hosts_entries() {
 }
 
 #[test]
-fn dates_a_new_exit_status_now() {
+fn exit_status_date() {
   let before = SystemTime::now();
   let status = cfw::containerization::process::ExitStatus::new(3).expect("an exit status");
 
@@ -279,7 +279,7 @@ fn dates_a_new_exit_status_now() {
 }
 
 #[test]
-fn parses_rlimit_kinds_by_their_oci_names() {
+fn parse_rlimit_kind() {
   let kind = cfw::containerization::process::linux_rlimit::Kind::parse("RLIMIT_NOFILE").expect("a kind");
 
   assert_eq!(kind, cfw::containerization::process::linux_rlimit::Kind::OpenFiles);
@@ -291,7 +291,7 @@ fn parses_rlimit_kinds_by_their_oci_names() {
 }
 
 #[test]
-fn makes_capability_sets() {
+fn capability_sets() {
   let chown = cfw::containerization_os::linux::CapabilityName::Chown;
   let capabilities = cfw::containerization::process::LinuxCapabilities::with_capabilities(vec![chown]);
 
@@ -310,7 +310,7 @@ fn makes_capability_sets() {
 }
 
 #[test]
-fn configures_a_process_from_an_image() {
+fn process_from_image() {
   let config = cfw::containerization_oci::image::ImageConfig {
     user: Some("nobody".into()),
     env: Some(strings(&["PATH=/bin", "LANG=C"])),
@@ -334,7 +334,7 @@ fn configures_a_process_from_an_image() {
 }
 
 #[test]
-fn configures_a_process_from_an_image_whose_labels_swift_considers_equal() {
+fn canonically_equivalent_labels() {
   let config = cfw::containerization_oci::image::ImageConfig {
     labels: Some(BTreeMap::from([
       ("caf\u{e9}".to_string(), "composed".to_string()),
@@ -347,7 +347,7 @@ fn configures_a_process_from_an_image_whose_labels_swift_considers_equal() {
 }
 
 #[test]
-fn configures_a_process_from_an_empty_image() {
+fn process_from_empty_image() {
   let process = cfw::containerization::process::LinuxProcessConfiguration::from_image_config(&Default::default())
     .expect("a process");
 
@@ -358,7 +358,7 @@ fn configures_a_process_from_an_empty_image() {
 }
 
 #[test]
-fn sets_a_processs_terminal() {
+fn process_terminal_io() {
   let (parent, _child) = cfw::containerization_os::Terminal::create(None).expect("a pty");
   let mut process = cfw::containerization::process::LinuxProcessConfiguration {
     stderr: Some(2),
@@ -385,7 +385,7 @@ fn sets_a_processs_terminal() {
 }
 
 #[test]
-fn parses_signals_as_swift_does() {
+fn parse_signal() {
   let parse = |name| cfw::containerization::process::Signal::parse(name, None);
 
   assert_eq!(
@@ -419,7 +419,7 @@ fn parses_signals_as_swift_does() {
 }
 
 #[test]
-fn parses_signals_from_a_map() {
+fn parse_signal_with_map() {
   let darwin = cfw::containerization::process::Signal::platform().expect("the host's signals");
 
   assert_eq!(
@@ -430,7 +430,7 @@ fn parses_signals_from_a_map() {
 }
 
 #[test]
-fn lists_and_names_signals() {
+fn signal_names() {
   let linux = cfw::containerization::process::Signal::linux().expect("Linux's signals");
   assert_eq!(linux.get("STKFLT"), Some(&16));
 
@@ -451,7 +451,7 @@ fn lists_and_names_signals() {
 }
 
 #[test]
-fn converts_host_signals_to_linuxs() {
+fn host_signal_to_linux() {
   assert_eq!(
     cfw::containerization::process::signal::darwin::USR1
       .linux_signal()
@@ -472,7 +472,7 @@ fn converts_host_signals_to_linuxs() {
 }
 
 #[test]
-fn renders_system_platforms_as_swift_does() {
+fn system_platform() {
   let platform = cfw::containerization::vm::SystemPlatform::LINUX_AMD;
 
   assert_eq!(platform.os.raw_value(), "linux");

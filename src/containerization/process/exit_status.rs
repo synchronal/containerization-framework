@@ -11,13 +11,13 @@ pub struct ExitStatus {
 }
 
 impl ExitStatus {
-  /// `ExitStatus(exitCode:)`, which Swift stamps with the current time.
+  /// `ExitStatus(exitCode:)`, which sets `exited_at` to the current time.
   pub fn new(exit_code: i32) -> Result<Self, Error> {
     platform::get(ffi::cz_exit_status_new(exit_code), "make an exit status")
       .and_then(|result| Self::from_result(&result))
   }
 
-  /// The `ExitStatus` a result holds, whose `exitedAt` crosses as seconds
+  /// Converts a result's `ExitStatus`. Its `exitedAt` is returned as seconds
   /// since 1970.
   pub(crate) fn from_result(result: &ffi::CzResult) -> Result<Self, Error> {
     Ok(Self {

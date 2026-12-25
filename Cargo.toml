@@ -10,10 +10,9 @@ repository = "https://github.com/synchronal/containerization-framework"
 rust-version = "1.98"
 version = "0.19.0"
 
-# The Swift package is an input to the build script, not a cargo target, so it
-# ships whole. Naming the sources keeps the tarball the same whatever else is
-# lying around a working tree, such as a `.build` left by running SwiftPM in
-# `swift/`.
+# The build script compiles the Swift package, so its sources are packaged with
+# the crate. Listing them explicitly excludes untracked files, such as the
+# `.build` directory that SwiftPM creates in `swift/`.
 include = [
   "/README.md",
   "/build.rs",

@@ -8,14 +8,12 @@ use crate::containerization::network::vmnet_network;
 use crate::containerization_extras::address;
 
 impl ffi::CzResult {
-  /// The `VmnetNetwork.Interface?` a result holds.
   pub(crate) fn optional_vmnet_interface(&self) -> Option<vmnet_network::Interface> {
     self.optional(|interface| vmnet_network::Interface {
       handle: interface.vmnet_interface(),
     })
   }
 
-  /// The `Hosts.Entry` a result holds, read field by field.
   pub(crate) fn hosts_entry(&self) -> hosts::Entry {
     hosts::Entry {
       ip_address: self.hosts_entry_ip_address(),
@@ -93,8 +91,8 @@ impl network::Hosts {
   }
 }
 
-// What the container, pod and VM configurations share, read and filled the
-// same way. The macros in `container/mod.rs` call these.
+// Helpers for the macros in `container/mod.rs`, which the container, pod and VM
+// configurations share.
 
 pub(super) fn interface_type(interface: &network::Interface) -> ffi::InterfaceType {
   match interface {
@@ -110,7 +108,7 @@ pub(super) fn nat_interface(interface: &network::Interface) -> &network::NATInte
   }
 }
 
-/// A handle on a vmnet interface for Swift to keep.
+/// Returns a duplicate of a vmnet interface's handle, owned by Swift.
 pub(super) fn vmnet_interface(interface: &network::Interface) -> ffi::CzVmnetInterface {
   match interface {
     network::Interface::Vmnet(interface) => interface.handle.duplicate(),
@@ -118,7 +116,7 @@ pub(super) fn vmnet_interface(interface: &network::Interface) -> ffi::CzVmnetInt
   }
 }
 
-/// A `NATInterface` built from its IPv4 fields. Swift sets its IPv6 ones
+/// Builds a `NATInterface` without its IPv6 fields, which Swift sets
 /// afterwards.
 pub(super) fn nat(
   ipv4_address: u32,

@@ -1,5 +1,5 @@
-//! `UnixType`'s [`Error`]. `UnixType` itself isn't bound: Containerization
-//! throws its error when a Unix socket relay's path is too long.
+//! `UnixType`'s [`Error`], thrown when the path of a Unix socket relay is too
+//! long. `UnixType` itself isn't bound.
 
 use std::fmt;
 

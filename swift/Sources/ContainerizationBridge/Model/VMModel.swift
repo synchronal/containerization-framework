@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
-// Rust's virtual machine values read into Containerization's: the VM's
-// configuration, boot log, kernel, platform and attached filesystems, and a
+// Conversions from Rust's virtual machine types to Containerization's: the VM
+// configuration, boot log, kernel, platform and attached filesystems, and
 // `Binfmt.Entry`. The Rust side is `bridge::vm` and
 // `bridge::accessors::container::vm`.
 //===----------------------------------------------------------------------===//
@@ -22,7 +22,6 @@ extension BootLog {
 }
 
 extension VMResources {
-  /// The resources Rust passes as a vCPU count and a memory size.
   init(_ cpus: UInt32, _ memoryInBytes: UInt64) {
     self.init(cpus: Int(cpus), memoryInBytes: memoryInBytes)
   }
@@ -68,7 +67,8 @@ extension AttachedFilesystem {
 }
 
 extension SystemPlatform {
-  /// Decoded, since its memberwise init is internal.
+  /// Decodes the platform from JSON, because `SystemPlatform`'s memberwise
+  /// initializer is internal.
   init(_ platform: RustSystemPlatformRef) throws {
     self = try JSONDecoder().decode(
       SystemPlatform.self,
@@ -108,8 +108,8 @@ extension Binfmt.Entry {
 
 // MARK: Swift to Rust
 
-/// What a `BootLog` writes to. Containerization keeps it internal, so it is
-/// read by reflection.
+/// The destination of a `BootLog`. The property is internal to
+/// Containerization, so the bridge reads it by reflection.
 enum BootLogRepresentation {
   case file(URL, Bool)
   case fileHandle(FileHandle)
@@ -129,7 +129,7 @@ func representation(of bootLog: BootLog) -> BootLogRepresentation {
   }
 }
 
-// An `AttachedFilesystem`, field by field: Rust builds its own.
+// `AttachedFilesystem`, field by field.
 extension CzResult {
   func attachedFilesystemType() -> String {
     (taken() as AttachedFilesystem).type

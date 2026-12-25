@@ -5,9 +5,9 @@ use crate::platform;
 use crate::platform::ffi;
 use std::marker::PhantomData;
 
-/// `ArchiveWriterTransaction`. It writes through its writer's archive, so it
-/// borrows the writer. Swift's is a class that isn't `Sendable`, so Rust's is
-/// neither `Send` nor `Sync`.
+/// `ArchiveWriterTransaction`. It writes to the archive of the
+/// [`ArchiveWriter`] that created it, so it borrows the writer. The Swift class
+/// isn't `Sendable`, so this type is neither `Send` nor `Sync`.
 ///
 /// ```compile_fail
 /// # use containerization_framework as cfw;

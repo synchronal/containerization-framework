@@ -1,5 +1,4 @@
-//! Stand-ins for `Model/AddressModel.swift`: the address types, read field by
-//! field.
+//! Stubs for `Model/AddressModel.swift`: the address readers.
 
 use super::CzResult;
 use crate::containerization_extras::address;

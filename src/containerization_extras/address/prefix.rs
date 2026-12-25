@@ -3,7 +3,7 @@ use crate::error::Error;
 use crate::platform;
 use crate::platform::ffi;
 
-/// `Prefix`. Only Swift makes one, so its length is one Swift accepted.
+/// `Prefix`. Constructed only by Swift, so its length is always valid.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct Prefix {
   pub(crate) length: u8,

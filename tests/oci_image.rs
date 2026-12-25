@@ -1,7 +1,7 @@
 #![cfg(feature = "integration")]
 
-//! `ContainerizationOCI`'s image values and references, each asked of Swift.
-//! None needs a store, so the suite reaches no registry.
+//! `ContainerizationOCI`'s image values and references. These tests use no
+//! image store and no registry.
 
 mod support;
 
@@ -10,7 +10,7 @@ use containerization_framework as cfw;
 use support::platform;
 
 #[test]
-fn parses_a_platform() {
+fn parse_platform() {
   assert_eq!(
     platform("linux/arm64"),
     oci::image::Platform {
@@ -26,7 +26,7 @@ fn parses_a_platform() {
 }
 
 #[test]
-fn rejects_a_malformed_platform() {
+fn malformed_platform() {
   let error = oci::image::Platform::parse("plan9/amd64").expect_err("an unknown OS");
   assert!(error.is_code(cfw::containerization_error::Code::InvalidArgument));
   assert!(oci::image::Platform::parse("linux").is_err());
@@ -34,7 +34,7 @@ fn rejects_a_malformed_platform() {
 }
 
 #[test]
-fn describes_a_platform() {
+fn describe_platform() {
   assert_eq!(
     platform("linux/arm/v7")
       .description()
@@ -50,7 +50,7 @@ fn describes_a_platform() {
 }
 
 #[test]
-fn compares_platforms_as_swift_does() {
+fn platform_equality() {
   let arm64 = |variant: Option<&str>, os_version: Option<&str>| oci::image::Platform {
     architecture: "arm64".to_string(),
     os: "linux".to_string(),
@@ -69,7 +69,7 @@ fn compares_platforms_as_swift_does() {
 }
 
 #[test]
-fn matches_platforms_as_swift_does() {
+fn platform_matching() {
   let matches = |lhs: &str, rhs: &str| platform(lhs).matches(&platform(rhs)).expect("an answer");
 
   assert!(matches("linux/arm/v6", "linux/arm/v7"));
@@ -79,7 +79,7 @@ fn matches_platforms_as_swift_does() {
 }
 
 #[test]
-fn reads_the_current_platform() {
+fn current_platform() {
   let platform = oci::image::Platform::current().expect("the current platform");
 
   assert_eq!(platform.os, "linux");
@@ -87,7 +87,7 @@ fn reads_the_current_platform() {
 }
 
 #[test]
-fn parses_and_normalizes_a_reference() {
+fn parse_and_normalize_reference() {
   let mut reference = oci::image::Reference::parse("docker.io/alpine").expect("a valid reference");
 
   assert_eq!(reference.domain().as_deref(), Some("docker.io"));
@@ -114,7 +114,7 @@ fn parses_and_normalizes_a_reference() {
 }
 
 #[test]
-fn makes_a_reference_from_its_parts() {
+fn reference_from_parts() {
   let reference = oci::image::Reference::new(
     "library/alpine",
     oci::image::reference::ReferenceOptions {
@@ -133,7 +133,7 @@ fn makes_a_reference_from_its_parts() {
 }
 
 #[test]
-fn rejects_a_malformed_reference() {
+fn malformed_reference() {
   let error = oci::image::Reference::parse("Alpine").expect_err("an uppercase path");
   assert!(error.is_code(cfw::containerization_error::Code::InvalidArgument));
   assert!(
@@ -144,10 +144,10 @@ fn rejects_a_malformed_reference() {
   );
 }
 
-/// The index's own annotations, subject and artifact type don't change its
-/// platforms. They are set so that every field crosses to Swift.
+/// The index's annotations, subject and artifact type don't affect its
+/// platforms. They are set so that every field is passed to Swift.
 #[test]
-fn lists_an_indexs_runnable_platforms() {
+fn runnable_platforms() {
   let manifest_for = |platform: oci::image::Platform| oci::image::Descriptor {
     platform: Some(platform),
     ..oci::image::Descriptor::new(oci::image::MediaTypes::IMAGE_MANIFEST, "sha256:00", 2)
@@ -192,7 +192,7 @@ fn lists_an_indexs_runnable_platforms() {
 }
 
 #[test]
-fn makes_values_with_swifts_defaults() {
+fn index_and_manifest_defaults() {
   let config = oci::image::Descriptor::new(oci::image::MediaTypes::IMAGE_CONFIG, "sha256:00", 2);
 
   let index = oci::image::Index::new(vec![config.clone()]);

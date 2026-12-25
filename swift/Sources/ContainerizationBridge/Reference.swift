@@ -1,8 +1,8 @@
 //===----------------------------------------------------------------------===//
 // ContainerizationOCI's `Reference` and `ParsedDigest`.
 //
-// `Reference` is a class, so Rust holds a handle on it. A `ParsedDigest`
-// crosses as its validated `encoded` string.
+// `Reference` is a class, so Rust stores a handle to it. A `ParsedDigest` is
+// passed as its validated `encoded` string.
 //===----------------------------------------------------------------------===//
 
 import ContainerizationOCI
@@ -96,9 +96,8 @@ func referenceResolveDomain(domain: RustStr) -> CzResult {
 // MARK: ParsedDigest
 
 extension ParsedDigest {
-  /// The `encoded` Rust holds. Swift validated it when Rust made it, and
-  /// validates it again here, since `ParsedDigest` has no init that trusts a
-  /// string.
+  /// Swift has already validated Rust's `encoded` string. It is validated again
+  /// here, because `ParsedDigest` has no unchecked initializer.
   init(bridged encoded: String) throws {
     try self.init(parsingPathComponent: encoded)
   }

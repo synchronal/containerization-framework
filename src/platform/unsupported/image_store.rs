@@ -1,4 +1,4 @@
-//! Stand-ins for `ImageStore.swift`: `ImageStore`, `Image`, `InitImage` and
+//! Stubs for `ImageStore.swift`: `ImageStore`, `Image`, `InitImage` and
 //! `KernelImage`.
 
 use super::CzAuthentication;

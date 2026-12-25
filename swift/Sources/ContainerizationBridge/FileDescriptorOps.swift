@@ -1,9 +1,9 @@
 //===----------------------------------------------------------------------===//
-// ContainerizationOS: `FileDescriptorOps`.
+// ContainerizationOS' `FileDescriptorOps`.
 //
-// Rust passes each descriptor as its number and keeps it, so Swift wraps it
-// without closing it. A descriptor Swift opens crosses back as an `Int32`,
-// which Rust owns. A `FilePermissions?` crosses as its raw value.
+// Rust keeps ownership of every descriptor that it passes, so Swift doesn't
+// close it. A descriptor that Swift opens is returned as an `Int32`, and Rust
+// takes ownership. A `FilePermissions?` is passed as its raw value.
 //===----------------------------------------------------------------------===//
 
 import ContainerizationOS
@@ -99,7 +99,8 @@ func fileDescriptorOpsUnlinkRecursive(fd: Int32, filename: RustStr) -> CzResult 
   CzResult { try FileDescriptorOps.unlinkRecursive(FileDescriptor(rawValue: fd), filename: try component(filename)) }
 }
 
-/// `body` runs on this thread, once for each entry, and says whether it threw.
+/// `body` runs on this thread, once for each entry, and returns whether it
+/// failed.
 func fileDescriptorOpsEnumerate(fd: Int32, body: RustEnumerate) -> CzResult {
   CzResult {
     try FileDescriptorOps.enumerate(FileDescriptor(rawValue: fd)) { path, type, parent in
@@ -114,7 +115,8 @@ func fileDescriptorOpsGetCanonicalPath(fd: Int32) -> CzResult {
   CzResult { try FileDescriptorOps.getCanonicalPath(FileDescriptor(rawValue: fd)).string }
 }
 
-/// `completion` runs on this thread, at most once, and says whether it threw.
+/// `completion` runs on this thread, at most once, and returns whether it
+/// failed.
 func fileDescriptorOpsMkdir(
   fd: Int32,
   relativePath: RustStr,
@@ -138,12 +140,12 @@ func fileDescriptorOpsMkdir(
   }
 }
 
-/// For a unit test: `FileDescriptorOps.maximumSymlinksFollowed`.
+/// Test only.
 func fileDescriptorOpsMaximumSymlinksFollowed() -> UInt {
   UInt(FileDescriptorOps.maximumSymlinksFollowed)
 }
 
-/// The one path component Rust passed as `name`.
+/// Parses `name` as a single path component.
 private func component(_ name: RustStr) throws -> FilePath.Component {
   let name = name.toString()
   guard let component = FilePath.Component(name) else {
@@ -177,7 +179,7 @@ extension CzResult {
     (taken() as FileDescriptorOps.EntryType).kind
   }
 
-  // A held `FileStatus`, field by field: Rust builds its own.
+  // `FileStatus`, field by field.
 
   func statusType() -> FileDescriptorOpsEntryType {
     (taken() as FileDescriptorOps.FileStatus).type.kind
@@ -207,7 +209,7 @@ extension CzResult {
     Int64((taken() as FileDescriptorOps.FileStatus).modificationNanoseconds)
   }
 
-  // A `FileDescriptorOps.Error`: its case, and what the case carries.
+  // `FileDescriptorOps.Error`: the case and its associated values.
 
   func fileDescriptorOpsErrorKind() -> FileDescriptorOpsErrorKind {
     switch taken() as FileDescriptorOps.Error {
@@ -221,7 +223,7 @@ extension CzResult {
     }
   }
 
-  /// A `conflict`'s entry type.
+  /// The entry type of a `conflict`.
   func fileDescriptorOpsErrorEntryType() -> FileDescriptorOpsEntryType {
     guard case .conflict(let type) = taken() as FileDescriptorOps.Error else {
       preconditionFailure("Rust asks for the entry type only of a conflict")
@@ -229,7 +231,7 @@ extension CzResult {
     return type.kind
   }
 
-  /// A `systemError`'s operation.
+  /// The operation of a `systemError`.
   func fileDescriptorOpsErrorOperation() -> String {
     guard case .systemError(let operation, _) = taken() as FileDescriptorOps.Error else {
       preconditionFailure("Rust asks for the operation only of a system error")
@@ -237,7 +239,7 @@ extension CzResult {
     return operation
   }
 
-  /// A `systemError`'s `errno`.
+  /// The `errno` of a `systemError`.
   func fileDescriptorOpsErrorNumber() -> Int32 {
     guard case .systemError(_, let number) = taken() as FileDescriptorOps.Error else {
       preconditionFailure("Rust asks for the number only of a system error")

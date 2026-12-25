@@ -10,8 +10,8 @@ mod ffi {
   enum ArchiveOptionsKind {}
 
   extern "Rust" {
-    // Its enums are their `rawValue`s. An option's level and format are
-    // read only for the kinds that have them.
+    // Enums are passed as their `rawValue`s. An option's compression level or
+    // xattr format is read only for the kinds that have one.
     type RustArchiveWriterConfiguration;
     fn format(self: &RustArchiveWriterConfiguration) -> &str;
     fn filter(self: &RustArchiveWriterConfiguration) -> &str;

@@ -1,6 +1,5 @@
 //===----------------------------------------------------------------------===//
-// ContainerizationIO's `ReadStream`, and its `dataStream`, which Rust reads
-// as a stream.
+// ContainerizationIO's `ReadStream` and its `dataStream`.
 //===----------------------------------------------------------------------===//
 
 import ContainerizationIO
@@ -22,12 +21,12 @@ func readStreamWithData(data: RustVec<UInt8>, bufferSize: UInt) -> CzResult {
   return CzResult { CzReadStream(ReadStream(data: data, bufferSize: try int(bufferSize, "buffer size"))) }
 }
 
-/// For a test that compares Rust's copy with it.
+/// Test only: compared with Rust's copy.
 func readStreamBufferSize() -> Int {
   ReadStream.bufferSize
 }
 
-/// Unchecked: Rust's `ReadStream` isn't `Sync`, so one call runs at a time.
+/// Unchecked: Rust's `ReadStream` isn't `Sync`, so calls never overlap.
 final class CzReadStream: @unchecked Sendable {
   let stream: ReadStream
 
@@ -48,7 +47,7 @@ extension CzResult {
   func readStream() -> CzReadStream { taken() }
 }
 
-/// Unchecked: Rust's stream keeps at most one `next` in flight, so only one
+/// Unchecked: Rust's stream has at most one `next` call in flight, so only one
 /// task uses `iterator` at a time.
 final class CzDataStream: @unchecked Sendable {
   private var iterator: AsyncStream<Data>.Iterator
@@ -57,9 +56,9 @@ final class CzDataStream: @unchecked Sendable {
     iterator = stream.makeAsyncIterator()
   }
 
-  /// The result holds the next chunk, or `Absent` at the end. The task puts
-  /// the iterator back before it completes, so the following `next` call
-  /// starts where this one left off.
+  /// Returns the next chunk, or `Absent` at the end of the stream. The task
+  /// stores the advanced iterator before it completes, so the following `next`
+  /// call continues from there.
   func next(completion: RustCompletion) -> CzTask {
     .awaiting(completion) {
       var iterator = self.iterator
@@ -71,7 +70,7 @@ final class CzDataStream: @unchecked Sendable {
 }
 
 extension CzResult {
-  // A `ReadStream.Error`: its case, and a `noSuchFileOrDirectory`'s path.
+  // `ReadStream.Error`: the case, and the path of a `noSuchFileOrDirectory`.
 
   func readStreamErrorKind() -> ReadStreamErrorKind {
     switch taken() as ReadStream.Error {

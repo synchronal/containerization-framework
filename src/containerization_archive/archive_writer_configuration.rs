@@ -26,7 +26,6 @@ impl ArchiveWriterConfiguration {
     }
   }
 
-  /// [`Self::DEFAULT_LOCALES`], owned.
   pub(super) fn default_locales() -> Vec<String> {
     Self::DEFAULT_LOCALES
       .iter()

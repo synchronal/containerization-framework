@@ -10,8 +10,8 @@ use crate::platform;
 use crate::platform::ffi;
 use std::fmt;
 
-/// `CIDR.Error`. Swift's type isn't `CustomStringConvertible`, so its
-/// [`fmt::Display`] is the case as Swift prints it.
+/// `CIDR.Error`. The Swift type isn't `CustomStringConvertible`, so
+/// [`fmt::Display`] matches the default string that Swift prints for the case.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Error {
   InvalidCIDR { cidr: String },
@@ -34,8 +34,8 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// `CIDR`. As in Swift, a case can be made directly with any prefix, and only
-/// the initializers check it against the address family.
+/// `CIDR`. As in Swift, only the initializers validate the prefix against the
+/// address family. A variant constructed directly accepts any prefix.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum CIDR {
   V4(IPv4Address, Prefix),
@@ -114,7 +114,7 @@ impl CIDR {
     description(ffi::cz_cidr_description(address, length), "describe a CIDR block")
   }
 
-  /// The case's address and prefix length, as they cross to Swift.
+  /// The address and prefix length, in the form that the bridge accepts.
   fn parts(&self) -> (IPAddress, u8) {
     match self {
       Self::V4(address, prefix) => (IPAddress::V4(*address), prefix.length),

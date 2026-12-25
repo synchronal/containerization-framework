@@ -18,8 +18,8 @@ pub struct Index {
 }
 
 impl Index {
-  /// `Index(manifests:)`, its other arguments at their defaults: schema
-  /// version 2, `MediaTypes.index`, and nothing else.
+  /// `Index(manifests:)`, with Swift's defaults: schema version 2,
+  /// [`MediaTypes::INDEX`], and `None` for the remaining fields.
   pub fn new(manifests: Vec<Descriptor>) -> Self {
     Self {
       schema_version: 2,
@@ -31,8 +31,8 @@ impl Index {
     }
   }
 
-  /// `Index.runnablePlatforms`: the platforms of the image manifests, leaving
-  /// out attestations and `unknown/unknown` entries.
+  /// `Index.runnablePlatforms`, the platforms of the image manifests, excluding
+  /// attestations and `unknown/unknown` entries.
   pub fn runnable_platforms(&self) -> Result<Vec<Platform>, Error> {
     platform::get(
       ffi::cz_index_runnable_platforms(self.clone()),

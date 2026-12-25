@@ -3,25 +3,24 @@
 //! Rust bindings for Apple's [Containerization] framework, which runs each
 //! Linux container in its own lightweight VM, in-process and with no daemon.
 //!
-//! # Shape
+//! # API layout
 //!
-//! The Rust API mirrors Containerization's Swift API as closely as it can.
-//! Modules are named after the Swift modules, types after the Swift types, and
-//! methods after the Swift methods, in snake case. Within a module, the types
-//! are grouped by what they work on, so `ImageStore` is in
-//! `containerization::image` and `LinuxContainer` is in
-//! `containerization::container`. A Swift type nested in another, like
-//! `LinuxContainer.Configuration`, is in a module named after its parent, in
-//! the parent's group: `container::linux_container::Configuration`. When the
-//! parent has the same name as its group, the parent and its nested types are
-//! in the group's module, as `Image` and `Image.Description` are in
-//! `containerization::image`.
+//! The Rust API mirrors the Swift API. Modules, types and methods keep their
+//! Swift names, with modules and methods in snake case. Types are grouped into
+//! submodules by concern: `ImageStore` is in `containerization::image`, and
+//! `LinuxContainer` is in `containerization::container`. A nested Swift type,
+//! such as `LinuxContainer.Configuration`, is in a module named after its
+//! parent: `container::linux_container::Configuration`. If the parent has the
+//! same name as its submodule, its nested types are in that submodule: `Image`
+//! and `Image.Description` are both in `containerization::image`.
 //!
-//! Swift's `async` methods are `async fn`s, which any executor can `.await`
-//! and [`task::block_on`] waits for on the calling thread, as described in
-//! [`task`]. Errors they throw are returned as [`Error`]. What Swift threw is
-//! in [`Error::Swift`], as an [`error::SwiftError`] with a case for each Swift
-//! error type.
+//! Swift's `async` methods are bound as `async fn`s, which work with any
+//! executor. [`task::block_on`] waits for one synchronously. See [`task`] for
+//! laziness and cancellation.
+//!
+//! Fallible calls return [`Error`]. An error thrown by Swift is
+//! [`Error::Swift`], which contains an [`error::SwiftError`] with a variant for
+//! each bound Swift error type.
 //!
 //! ```no_run
 //! use containerization_framework as cfw;
@@ -63,7 +62,7 @@
 //! # }
 //! ```
 //!
-//! The same calls can be awaited instead, on any executor:
+//! In async code, await the futures instead:
 //!
 //! ```no_run
 //! # use containerization_framework as cfw;
@@ -78,31 +77,30 @@
 //!
 //! # Requirements
 //!
-//! macOS 26 on Apple silicon, with Xcode 26 to build. The Swift package is
-//! compiled by this crate's build script, which resolves Containerization and
-//! its dependencies from the network on a first build.
+//! macOS 26 on Apple silicon, and Xcode 26 to build. The build script compiles
+//! the bundled Swift package, and fetches Containerization and its dependencies
+//! from the network on the first build.
 //!
-//! **A binary using this crate must be codesigned with the
-//! `com.apple.security.virtualization` entitlement** to create a container. A
-//! rebuild drops the signature, so after every build, sign the binary again
-//! and pass this crate's `containerization.entitlements` to
-//! `codesign --entitlements`.
+//! **To create a container, a binary must be codesigned with the
+//! `com.apple.security.virtualization` entitlement.** Rebuilding the binary
+//! discards its signature, so sign it after every build, passing this crate's
+//! `containerization.entitlements` to `codesign --entitlements`.
 //!
-//! Elsewhere this crate compiles, so a cross-platform workspace builds, but
-//! every call that would reach Swift fails with [`Error::Unavailable`]. Values
-//! built purely in Rust work as usual.
+//! The crate compiles on other platforms, where every call into Swift returns
+//! [`Error::Unavailable`]. Constructors implemented in Rust work on every
+//! platform.
 //!
 //! [Containerization]: https://github.com/apple/containerization
 
 #![warn(missing_debug_implementations)]
 
-/// A Swift enum backed by strings: Rust's cases, each with its `rawValue`.
+/// Defines an enum that mirrors a Swift enum with `String` raw values.
 macro_rules! raw_values {
   ($(#[$meta:meta])* $name:ident { $($case:ident = $raw:literal),* $(,)? }) => {
     raw_values!(@enum $(#[$meta])* $name { $($case = $raw),* });
 
     impl $name {
-      /// Every case, in the order the bridge lists Swift's raw values.
+      /// Every variant, in the order of the bridge's list of raw values.
       #[cfg(all(test, target_os = "macos"))]
       pub(crate) const ALL: &[Self] = &[$(Self::$case),*];
     }
@@ -130,7 +128,7 @@ macro_rules! raw_values {
         }
       }
 
-      /// A raw value from Swift. It panics if Swift has a case Rust lacks.
+      /// Converts a raw value returned by Swift. Panics if no variant matches.
       /// Not every enum uses it.
       #[allow(dead_code)]
       pub(crate) fn from_swift(raw_value: &str) -> Self {
@@ -139,15 +137,15 @@ macro_rules! raw_values {
       }
     }
 
-    /// The `rawValue`, as [`Self::raw_value`] returns it.
+    /// Returns [`Self::raw_value`].
     impl AsRef<str> for $name {
       fn as_ref(&self) -> &str {
         self.raw_value()
       }
     }
 
-    /// `init?(rawValue:)`, as [`Self::from_raw_value`] is, failing for a raw
-    /// value Swift lacks.
+    /// Like [`Self::from_raw_value`], but returns an error for an unknown raw
+    /// value.
     impl std::str::FromStr for $name {
       type Err = $crate::Error;
 
@@ -163,9 +161,9 @@ macro_rules! raw_values {
   };
 }
 
-/// A `Debug` that prints only the type's name, for a handle on a Swift value
-/// whose fields Rust can't read. A lifetime follows the name of a type that
-/// borrows, as in `opaque_debug!(ArchiveEntryReader<'_>)`.
+/// Implements `Debug` for an opaque Swift handle by printing only the type's
+/// name. A type with a lifetime includes it, as in
+/// `opaque_debug!(ArchiveEntryReader<'_>)`.
 macro_rules! opaque_debug {
   ($(#[$meta:meta])* $name:ident $(<$lifetime:lifetime>)?) => {
     $(#[$meta])*
@@ -177,9 +175,10 @@ macro_rules! opaque_debug {
   };
 }
 
-/// The two `From`s between a fieldless Rust enum and the bridge's enum for it,
-/// as in `same_variants!(Mode, ffi::VmnetMode { Shared, Host, Bridged })`. A
-/// variant the bridge names differently is written `Rust => Bridge`.
+/// Implements `From` in both directions between a fieldless enum and its bridge
+/// counterpart, as in
+/// `same_variants!(Mode, ffi::VmnetMode { Shared, Host, Bridged })`. A variant
+/// with a different name in the bridge is written `Rust => Bridge`.
 macro_rules! same_variants {
   ($rust:ty, $bridge:ty { $($variant:ident $(=> $renamed:ident)?),* $(,)? }) => {
     impl From<$rust> for $bridge {
@@ -224,14 +223,14 @@ pub mod versions;
 pub mod error;
 mod platform;
 
-// The bridge's functions take Swift's arguments, however many there are.
+// The bridge functions mirror the parameter lists of the Swift methods.
 #[cfg(target_os = "macos")]
 #[allow(clippy::too_many_arguments)]
 mod bridge;
 
 pub use crate::error::Error;
 
-// Compiles the README's example as a doctest, so it can't drift from the API.
+// Compiles the README's examples as doctests.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;

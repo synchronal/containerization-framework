@@ -37,7 +37,7 @@ mod ffi {
     #[swift_bridge(already_declared)]
     type RustUser;
 
-    // The OCI runtime spec. An enum is its `rawValue`.
+    // Enums are passed as their `rawValue`s.
     type RustSpec;
     fn version(self: &RustSpec) -> &str;
     #[swift_bridge(swift_name = "hasHooks")]

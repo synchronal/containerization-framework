@@ -1,5 +1,5 @@
-//! `ContainerizationExtras`' address types, which Swift reads, and the
-//! interface addresses and routes made of them.
+//! ContainerizationExtras' address, interface address and route types, which
+//! Swift reads.
 
 use crate::containerization_extras::DefaultRoute as RustDefaultRoute;
 use crate::containerization_extras::InterfaceAddress as RustInterfaceAddress;
@@ -10,7 +10,7 @@ use crate::containerization_extras::address::IPv6Address as RustIPv6Address;
 #[swift_bridge::bridge]
 mod ffi {
   extern "Rust" {
-    // Its `UInt128` value crosses as two halves.
+    // The `UInt128` value is read as two `UInt64` halves.
     type RustIPv6Address;
     #[swift_bridge(swift_name = "valueHigh")]
     fn value_high(self: &RustIPv6Address) -> u64;
@@ -25,7 +25,7 @@ mod ffi {
     fn v4_value(self: &RustIpAddress) -> u32;
     fn v6(self: &RustIpAddress) -> &RustIPv6Address;
 
-    // Each CIDR block crosses as its address and its prefix's length.
+    // Each CIDR block is read as its address and prefix length.
     type RustInterfaceAddress;
     #[swift_bridge(swift_name = "ipv4AddressValue")]
     fn ipv4_address_value(self: &RustInterfaceAddress) -> u32;

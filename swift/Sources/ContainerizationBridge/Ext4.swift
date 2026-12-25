@@ -1,9 +1,9 @@
 //===----------------------------------------------------------------------===//
-// ContainerizationEXT4: `EXT4.EXT4Reader`, `EXT4.Formatter` and the values
-// they take and return, and `EXT4Unpacker`, from Containerization.
+// ContainerizationEXT4's `EXT4.EXT4Reader`, `EXT4.Formatter` and the values
+// they take and return, and Containerization's `EXT4Unpacker`.
 //
-// A `SuperBlock` or an `Inode` crosses as its bytes, and an archive's format
-// and filter as their `rawValue`s.
+// A `SuperBlock` or an `Inode` is returned as its bytes. An archive's format
+// and filter are passed as their `rawValue`s.
 //===----------------------------------------------------------------------===//
 
 import Containerization
@@ -19,7 +19,7 @@ func openExt4Reader(blockDevice: RustStr) -> CzResult {
   return CzResult { CzExt4Reader(try EXT4.EXT4Reader(blockDevice: blockDevice)) }
 }
 
-/// Unchecked: Rust's `Ext4Reader` isn't `Sync`, so one call runs at a time.
+/// Unchecked: Rust's `Ext4Reader` isn't `Sync`, so calls never overlap.
 final class CzExt4Reader: @unchecked Sendable {
   let reader: EXT4.EXT4Reader
 
@@ -35,13 +35,13 @@ final class CzExt4Reader: @unchecked Sendable {
     reader.exists(FilePath(path.toString()), followSymlinks: followSymlinks)
   }
 
-  /// The result holds the inode's number and the inode.
+  /// Returns the inode number and the inode.
   func stat(path: RustStr, followSymlinks: Bool) -> CzResult {
     let path = FilePath(path.toString())
 
     return CzResult {
-      // Rebuilt without its labels, as the exact unlabeled tuple that
-      // `inodeNumber` and `inodeBytes` cast to.
+      // Rebuilt without labels to match the tuple type that `inodeNumber` and
+      // `inodeBytes` cast to.
       let (number, inode) = try reader.stat(path, followSymlinks: followSymlinks)
       return (number, inode)
     }
@@ -125,7 +125,7 @@ func newExt4Formatter(devicePath: RustStr, options: RustFormatterOptions) -> CzR
   }
 }
 
-/// The result holds the size and the number of items.
+/// Returns the size and the number of items.
 func scanArchiveHeaders(format: RustStr, filter: RustStr, file: RustStr) -> CzResult {
   let format = format.toString()
   let filter = filter.toString()
@@ -141,7 +141,7 @@ func scanArchiveHeaders(format: RustStr, filter: RustStr, file: RustStr) -> CzRe
   }
 }
 
-/// Unchecked: Rust's `Formatter` isn't `Sync`, so one call runs at a time.
+/// Unchecked: Rust's `Formatter` isn't `Sync`, so calls never overlap.
 final class CzExt4Formatter: @unchecked Sendable {
   let formatter: EXT4.Formatter
 
@@ -162,8 +162,8 @@ final class CzExt4Formatter: @unchecked Sendable {
     return CzResult { try formatter.unlink(path: path, directoryWhiteout: directoryWhiteout) }
   }
 
-  /// The dates are seconds since 1970. `buf` stands for `nil` when `hasBuf` is
-  /// false, and the xattrs do when `hasXattrs` is false.
+  /// Dates are seconds since 1970. `buf` is ignored unless `hasBuf` is true,
+  /// and the xattrs are ignored unless `hasXattrs` is true.
   func create(
     path: RustStr,
     link: RustString?,
@@ -215,8 +215,8 @@ final class CzExt4Formatter: @unchecked Sendable {
     CzResult { try formatter.close() }
   }
 
-  /// Rust's future borrows the formatter until Swift returns, so only the
-  /// task below uses it meanwhile.
+  /// Rust's future borrows the formatter until Swift returns, so nothing else
+  /// uses it while the task runs.
   func unpack(
     source: RustStr,
     format: RustStr,
@@ -224,7 +224,7 @@ final class CzExt4Formatter: @unchecked Sendable {
     progress: RustProgressHandler,
     completion: RustCompletion
   ) -> CzTask {
-    // Not `Sendable`, but a class only the task below uses.
+    // `EXT4.Formatter` isn't `Sendable`, but only the task below uses it.
     nonisolated(unsafe) let formatter = formatter
     let source = URL(filePath: source.toString())
     let format = format.toString()
@@ -241,10 +241,10 @@ final class CzExt4Formatter: @unchecked Sendable {
     }
   }
 
-  /// Rust's future borrows the formatter and the reader until Swift returns,
-  /// as `unpack`'s does.
+  /// Rust's future borrows the formatter and the reader until Swift returns, so
+  /// nothing else uses them while the task runs.
   func unpackReader(reader: CzArchiveReader, progress: RustProgressHandler, completion: RustCompletion) -> CzTask {
-    // Not `Sendable`, but classes only the task below uses.
+    // These classes aren't `Sendable`, but only the task below uses them.
     nonisolated(unsafe) let formatter = formatter
     nonisolated(unsafe) let reader = reader.reader
     let progress = progressHandler(progress)
@@ -261,7 +261,7 @@ extension CzResult {
     (taken() as (EXT4.InodeNumber, EXT4.Inode)).0
   }
 
-  /// An inode, alone or with its number.
+  /// The bytes of an `Inode`, either alone or paired with its number.
   func inodeBytes() -> RustVec<UInt8> {
     let inode = held((EXT4.InodeNumber, EXT4.Inode).self)?.1 ?? taken()
     return rustVec(memoryBytes(of: inode))
@@ -284,7 +284,7 @@ extension CzResult {
   }
 }
 
-/// A value's bytes, as it is laid out in memory.
+/// The in-memory representation of `value`.
 private func memoryBytes<T>(of value: T) -> Data {
   withUnsafeBytes(of: value) { Data($0) }
 }
@@ -297,7 +297,7 @@ func unpackExt4(
   progress: RustProgressHandler,
   completion: RustCompletion
 ) -> CzTask {
-  // Not `Sendable`, but a value only the task below uses.
+  // `EXT4Unpacker` isn't `Sendable`, but only the task below uses this value.
   nonisolated(unsafe) let unpacker = EXT4Unpacker(unpacker)
   let image = image.image
   let platform = Platform(platform)
@@ -307,7 +307,8 @@ func unpackExt4(
   return .awaiting(completion) { try await unpacker.unpack(image, for: platform, at: at, progress: progress) }
 }
 
-// For unit tests that compare Rust's copies with Swift's values.
+// The `ext4` functions below are test only. They return Swift's values, which
+// unit tests compare with Rust's copies.
 
 func ext4FileModeFlags() -> RustVec<UInt16> {
   let flags: [EXT4.FileModeFlag] = [
@@ -330,7 +331,7 @@ func ext4SuperBlockMagic() -> UInt16 {
 }
 
 /// The sizes of `SuperBlock` and `Inode`, each followed by the offsets of the
-/// fields Rust's test names.
+/// fields that the Rust test checks.
 func ext4Layout() -> RustVec<UInt64> {
   let superBlock: [PartialKeyPath<EXT4.SuperBlock>] = [
     \.magic, \.mmpBlock, \.lastErrorBlock, \.reserved, \.checksum,
@@ -363,8 +364,8 @@ func fileTimestampsFields(access: Double, modification: Double, creation: Double
   )
 }
 
-// Each error's case, and a list of what the case carries. A number crosses as
-// a `UInt64`, or an `Int64` where Swift's is signed, and a path as its string.
+// Each error's case and its associated values. Unsigned integers are returned
+// as `UInt64`, signed integers as `Int64`, and paths as strings.
 
 extension CzResult {
   func ext4ErrorKind() -> EXT4ErrorKind {

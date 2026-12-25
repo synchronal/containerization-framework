@@ -1,6 +1,6 @@
-//! The OCI image format: indexes, manifests, image configs, the descriptors
-//! that point at them, and the references and platforms that pick them.
-//! [`Image`] is an image's config, not `containerization::image::Image`.
+//! The OCI image format: indexes, manifests, image configs, descriptors,
+//! references and platforms. [`Image`] is an image's config, which is distinct
+//! from `containerization::image::Image`.
 
 mod annotation_keys;
 mod descriptor;

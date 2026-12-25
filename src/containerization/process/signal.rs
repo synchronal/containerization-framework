@@ -30,9 +30,9 @@ impl Signal {
     Self { raw_value }
   }
 
-  /// `Signal(_:from:)`, from a name such as `SIGKILL` or `kill`, or a number
-  /// such as `9`, looked up in `map`. `None` uses Swift's default,
-  /// `Signal.linux`.
+  /// `Signal(_:from:)`, which parses a name such as `SIGKILL` or `kill`, or a
+  /// number such as `9`, using the signals in `map`. A `None` map uses Swift's
+  /// default, `Signal.linux`.
   pub fn parse(name: &str, map: Option<&BTreeMap<String, i32>>) -> Result<Self, Error> {
     let result = match map {
       Some(map) => ffi::cz_signal_parse_from(name, map.keys().cloned().collect(), map.values().copied().collect()),
@@ -42,14 +42,13 @@ impl Signal {
     platform::get(result, format!("parse the signal {name}")).map(|result| Self::new(result.int32()))
   }
 
-  /// `Signal.linux`, which maps the name of each Linux signal, without the
-  /// `SIG` prefix, to its number. It includes the real-time signals.
+  /// `Signal.linux`, a map from Linux signal names, without the `SIG` prefix,
+  /// to numbers. It includes the real-time signals.
   pub fn linux() -> Result<BTreeMap<String, i32>, Error> {
     platform::get(ffi::cz_signal_linux(), "list Linux's signals").map(|result| result.int32_map())
   }
 
-  /// `Signal.platform`, which maps the name of each of the host's signals to
-  /// its number.
+  /// `Signal.platform`, a map from the host's signal names to numbers.
   pub fn platform() -> Result<BTreeMap<String, i32>, Error> {
     platform::get(ffi::cz_signal_platform(), "list the host's signals").map(|result| result.int32_map())
   }
@@ -59,8 +58,8 @@ impl Signal {
     Self::platform_name_of(self.raw_value)
   }
 
-  /// `Signal.platformName(_:)`, which returns a signal number's name on the
-  /// host.
+  /// `Signal.platformName(_:)`, which returns the host's name for a signal
+  /// number.
   pub fn platform_name_of(signal: i32) -> Result<Option<String>, Error> {
     platform::get(
       ffi::cz_signal_platform_name(signal),
@@ -69,8 +68,8 @@ impl Signal {
     .map(|result| result.optional_text())
   }
 
-  /// `Signal.linuxSignal()`, which returns the Linux signal that has the same
-  /// name as this host signal.
+  /// `Signal.linuxSignal()`, which returns the Linux signal with the same name
+  /// as this host signal.
   pub fn linux_signal(self) -> Result<Option<Self>, Error> {
     platform::get(
       ffi::cz_signal_linux_signal(self.raw_value),
@@ -91,7 +90,7 @@ macro_rules! signals {
   ($($name:ident = $value:literal),* $(,)?) => {
     $(#[doc = concat!("`SIG", stringify!($name), "`.")] pub const $name: super::Signal = super::Signal::new($value);)*
 
-    /// Each signal, in the order Swift declares them.
+    /// Every signal, in Swift's declaration order.
     #[cfg(all(test, target_os = "macos"))]
     pub(crate) const ALL: &[super::Signal] = &[$($name),*];
   };
@@ -135,8 +134,8 @@ pub mod linux {
     RTMAX = 64,
   );
 
-  /// `Signal.Linux.rtmin(offset:)`, the real-time signal `offset` places past
-  /// the first. Swift's `offset` defaults to 0.
+  /// `Signal.Linux.rtmin(offset:)`, the signal `SIGRTMIN` + `offset`. Swift's
+  /// `offset` defaults to 0.
   pub const fn rtmin(offset: i32) -> super::Signal {
     super::Signal::new(34 + offset)
   }

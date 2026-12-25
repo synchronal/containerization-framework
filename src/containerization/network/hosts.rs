@@ -64,7 +64,7 @@ impl Entry {
     Self::named(ffi::HostsEntryName::Ipv6AllRouters, comment)
   }
 
-  /// The entry one of Swift's static constructors makes.
+  /// Calls the static constructor that `name` identifies.
   fn named(name: ffi::HostsEntryName, comment: Option<&str>) -> Result<Self, Error> {
     platform::get(
       ffi::cz_hosts_entry_named(name, comment.map(str::to_string)),

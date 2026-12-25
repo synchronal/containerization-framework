@@ -1,44 +1,43 @@
-//! The releases this crate is built to run with.
+//! The kernel and init image releases that are compatible with this crate.
 //!
-//! Containerization's Swift API names neither a kernel nor an init image. It
-//! pulls an init image from the reference a caller gives it, but never
-//! fetches a kernel. These constants say which releases to use.
+//! Containerization doesn't provide defaults for either. It pulls the init
+//! image from a reference supplied by the caller, and never downloads a kernel.
 
-/// The init image Apple publishes for the Containerization release this
-/// crate builds against, which `swift/Package.swift` pins.
+/// The init image that Apple publishes for the Containerization release pinned
+/// in `swift/Package.swift`.
 ///
-/// Its `vminitd` shares a protocol with the library, so an init image from
-/// another release fails at runtime rather than at build time.
+/// Its `vminitd` and the library share a protocol, so an init image from
+/// another release fails at runtime, not at build time.
 pub const INIT_IMAGE: &str = concat!(
   "ghcr.io/apple/containerization/vminit:",
   env!("CFW_CONTAINERIZATION_VERSION")
 );
 
-/// The archive of Kata Containers' static build for arm64, whose kernel
-/// Containerization's Makefile uses.
+/// The Kata Containers static build for arm64. Containerization's Makefile
+/// downloads its kernel from the same archive.
 pub const KERNEL_ARCHIVE_URL: &str =
   "https://github.com/kata-containers/kata-containers/releases/download/3.17.0/kata-static-3.17.0-arm64.tar.xz";
 
-/// The SHA256 digest of the archive at [`KERNEL_ARCHIVE_URL`], which
-/// Containerization's Makefile pins as `KATA_SHA256`.
+/// The SHA256 digest of the archive at [`KERNEL_ARCHIVE_URL`], pinned as
+/// `KATA_SHA256` in Containerization's Makefile.
 pub const KERNEL_ARCHIVE_SHA256: &str = "647c7612e6edf789d5e14698c48c99d8bac15ad139ffaa1c8bb7d229f748d181";
 
-/// The kernel's path in [`KERNEL_ARCHIVE_URL`]. It is a symlink to the
-/// versioned kernel in the same directory.
+/// The path of the kernel in the archive at [`KERNEL_ARCHIVE_URL`]. It is a
+/// symlink to the versioned kernel in the same directory.
 pub const KERNEL_IN_ARCHIVE: &str = "opt/kata/share/kata-containers/vmlinux.container";
 
 #[cfg(test)]
 mod tests {
   #[test]
-  fn names_the_init_image_for_the_pinned_release() {
+  fn init_image() {
     assert_eq!(super::INIT_IMAGE, "ghcr.io/apple/containerization/vminit:0.61.0");
   }
 
-  /// Containerization's Makefile is the kernel's only pin, so a Containerization
-  /// update that moves it fails here.
+  /// Fails when a Containerization update changes the kernel, which only its
+  /// Makefile pins.
   #[cfg(target_os = "macos")]
   #[test]
-  fn downloads_the_kernel_containerizations_makefile_pins() {
+  fn kernel_matches_makefile() {
     let makefile = std::path::Path::new(env!("CFW_CONTAINERIZATION_CHECKOUT")).join("Makefile");
     let makefile = std::fs::read_to_string(&makefile)
       .unwrap_or_else(|error| panic!("{} should be readable: {error}", makefile.display()));
@@ -54,10 +53,9 @@ mod tests {
     assert_eq!(pinned("KATA_SHA256"), super::KERNEL_ARCHIVE_SHA256);
   }
 
-  /// The integration suites' setup script downloads the kernel itself, so it
-  /// keeps its own copy of the pin.
+  /// The setup script for the integration tests has its own copy of the pin.
   #[test]
-  fn integration_setup_downloads_the_same_kernel() {
+  fn kernel_matches_setup_script() {
     let script = include_str!("../bin/dev/prepare-integration");
 
     assert!(

@@ -2,9 +2,9 @@
 
 use super::ImageType;
 
-/// `CloudHypervisor.DiskConfig`, a virtio-blk disk, which
-/// [`crate::containerization::container::Mount::ch_disk_config`] describes a
-/// block mount as.
+/// `CloudHypervisor.DiskConfig`, a virtio-blk disk.
+/// [`crate::containerization::container::Mount::ch_disk_config`] returns one
+/// for a block mount.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DiskConfig {
   /// The path of the disk image file.
@@ -19,8 +19,8 @@ pub struct DiskConfig {
 }
 
 impl DiskConfig {
-  /// `CloudHypervisor.DiskConfig(path:)`, its other arguments at their
-  /// default, `nil`.
+  /// `CloudHypervisor.DiskConfig(path:)`, with every other argument `nil`,
+  /// which is Swift's default.
   pub fn new(path: impl Into<String>) -> Self {
     Self {
       path: path.into(),

@@ -1,5 +1,5 @@
-//! Networks, the interfaces a VM is given on them, and the DNS and hosts
-//! configuration a container is given.
+//! Networks, VM network interfaces, and a container's DNS and hosts
+//! configuration.
 
 mod dns;
 pub mod hosts;

@@ -31,7 +31,7 @@ fn entry(
 }
 
 #[test]
-fn archives_a_directory_and_reads_it_back() {
+fn directory_round_trip() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let archive = support::archive::archive_tree(
     directory.path(),
@@ -78,7 +78,7 @@ fn archives_a_directory_and_reads_it_back() {
 }
 
 #[test]
-fn archives_paths_under_a_base() {
+fn paths_relative_to_base() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let root = directory.path().join("root");
   let archive = directory.path().join("some.tar");
@@ -105,7 +105,7 @@ fn archives_paths_under_a_base() {
 }
 
 #[test]
-fn writes_entries_whole_and_in_chunks() {
+fn whole_and_chunked_entries() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let archive = directory.path().join("entries.tar");
   let modified = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
@@ -166,7 +166,7 @@ fn writes_entries_whole_and_in_chunks() {
 }
 
 #[test]
-fn reads_and_writes_an_entrys_properties() {
+fn entry_properties() {
   let mut entry = cfw::containerization_archive::WriteEntry::new().expect("an entry");
 
   assert_eq!(entry.path(), None);
@@ -238,7 +238,7 @@ fn reads_and_writes_an_entrys_properties() {
 }
 
 #[test]
-fn streams_each_entrys_data() {
+fn stream_entries() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let archive = support::archive::archive_tree(
     directory.path(),
@@ -264,7 +264,7 @@ fn streams_each_entrys_data() {
 }
 
 #[test]
-fn extracts_an_archive_and_rejects_paths_that_escape_it() {
+fn extract_rejects_escaping_paths() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let archive = directory.path().join("escape.tar");
   let into = directory.path().join("into");
@@ -293,7 +293,7 @@ fn extracts_an_archive_and_rejects_paths_that_escape_it() {
 }
 
 #[test]
-fn extracts_a_member_with_an_absolute_name_beneath_the_target() {
+fn extract_absolute_path() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let archive = directory.path().join("absolute.tar");
   let into = directory.path().join("into");
@@ -325,7 +325,7 @@ fn extracts_a_member_with_an_absolute_name_beneath_the_target() {
 }
 
 #[test]
-fn reads_from_a_file_handle_it_owns() {
+fn read_from_file_handle() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let root = directory.path().join("root");
   let archive = directory.path().join("root.tar");
@@ -357,7 +357,7 @@ fn reads_from_a_file_handle_it_owns() {
 }
 
 #[test]
-fn reads_a_bundled_zip() {
+fn bundled_zip() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let archive = support::archive::archive_tree(
     directory.path(),
@@ -383,7 +383,7 @@ fn reads_a_bundled_zip() {
 }
 
 #[test]
-fn writes_with_an_extended_attribute_format() {
+fn xattr_format() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let archive = directory.path().join("xattrs.tar");
   let configuration = cfw::containerization_archive::ArchiveWriterConfiguration {
@@ -415,7 +415,7 @@ fn writes_with_an_extended_attribute_format() {
 }
 
 #[test]
-fn describes_an_extended_attribute_format() {
+fn xattr_format_description() {
   assert_eq!(
     cfw::containerization_archive::options::XattrFormat::Schily
       .description()
@@ -425,7 +425,7 @@ fn describes_an_extended_attribute_format() {
 }
 
 #[test]
-fn says_which_archive_it_could_not_open() {
+fn open_missing_archive() {
   let error = cfw::containerization_archive::ArchiveReader::new("/nowhere/archive.tar".as_ref())
     .expect_err("an archive that doesn't exist");
 
@@ -433,7 +433,7 @@ fn says_which_archive_it_could_not_open() {
 }
 
 #[test]
-fn refuses_a_path_that_isnt_utf8_without_asking_swift() {
+fn non_utf8_path() {
   use std::os::unix::ffi::OsStrExt;
 
   let directory = tempfile::tempdir().expect("a temporary directory");
@@ -461,7 +461,7 @@ fn refuses_a_path_that_isnt_utf8_without_asking_swift() {
 }
 
 #[test]
-fn says_which_file_is_not_in_an_archive() {
+fn extract_missing_file() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let archive = directory.path().join("one.tar");
   let mut writer = cfw::containerization_archive::ArchiveWriter::with_file(

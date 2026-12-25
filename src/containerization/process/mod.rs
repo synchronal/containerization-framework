@@ -1,5 +1,4 @@
-//! Processes run in a container, what they are configured with, the signals
-//! they are sent, and how they exit.
+//! Container processes, their configuration, signals and exit status.
 
 mod exit_status;
 mod linux_capabilities;

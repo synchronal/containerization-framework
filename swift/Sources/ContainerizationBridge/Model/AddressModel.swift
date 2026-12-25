@@ -1,10 +1,10 @@
 //===----------------------------------------------------------------------===//
-// The address types: Rust's read into ContainerizationExtras' and
-// Containerization's, and Swift's read back by Rust field by field. The Rust
-// side is `bridge::accessors::addresses`.
+// Conversions between Rust's address types and those of ContainerizationExtras
+// and Containerization. The Rust side is `bridge::accessors::addresses`.
 //
-// IPv4 and MAC addresses cross as their values, and a prefix as its length.
-// IPv6 and IP addresses cross as opaque Rust types.
+// IPv4 and MAC addresses are passed as their integer values, and a prefix as
+// its length. IPv6 and IP addresses are passed to Swift as opaque Rust types,
+// and Rust reads Swift's field by field.
 //===----------------------------------------------------------------------===//
 
 import Containerization
@@ -26,7 +26,7 @@ extension IPAddress {
 }
 
 extension Prefix {
-  /// A length Rust holds, which Swift made.
+  /// `length` comes from a Rust `Prefix`, which Swift has already validated.
   init(bridged length: UInt8) throws {
     guard let prefix = Prefix(length: length) else {
       throw BridgeError.malformed("prefix length", String(length))
@@ -48,7 +48,8 @@ extension CIDRv6 {
 }
 
 extension CIDR {
-  /// The case Rust holds, made directly as Rust's was.
+  /// Constructs the case directly, like the Rust variant, so the prefix isn't
+  /// checked against the address family.
   init(bridged address: RustIpAddressRef, prefix: UInt8) throws {
     let prefix = try Prefix(bridged: prefix)
     self =
@@ -93,7 +94,7 @@ extension DefaultRoute {
 // MARK: Swift to Rust
 
 extension CzResult {
-  /// Whether the address held, alone or in a CIDR block, is IPv6.
+  /// Whether the address, or the address of a CIDR block, is IPv6.
   func isIPv6() -> Bool {
     address() is IPv6Address
   }
@@ -127,8 +128,8 @@ extension CzResult {
     (taken() as MACAddress).value
   }
 
-  /// The `IPv4Address` or `IPv6Address` held, alone or in an `IPAddress`, a
-  /// CIDR block or a `CIDR`.
+  /// The `IPv4Address` or `IPv6Address`, unwrapped from an `IPAddress`,
+  /// `CIDRv4`, `CIDRv6` or `CIDR` if necessary.
   private func address() -> Any? {
     switch value {
     case let cidr as CIDRv4: cidr.address

@@ -18,7 +18,8 @@ final class CzLocalContentStore: Sendable {
     self.store = store
   }
 
-  /// Another handle on the same store, to pass where Rust would lend one.
+  /// Another handle to the same store. Rust passes it where it would pass a
+  /// reference, which swift-bridge doesn't support.
   func duplicate() -> CzLocalContentStore {
     CzLocalContentStore(store)
   }
@@ -68,13 +69,13 @@ final class CzLocalContentStore: Sendable {
     .awaiting(completion) { try await self.store.totalAllocatedSize() }
   }
 
-  /// `body` is Rust's: it gets the ingest directory, and returns whether it
-  /// threw. Rust keeps its own error, and the call fails with that in place
-  /// of the one thrown here. Swift's closure is `async`, so `body` runs off
-  /// the cooperative pool and may block on a Rust future.
+  /// `body` is a Rust closure that takes the ingest directory and returns
+  /// whether it failed. Rust stores the closure's error and returns it in place
+  /// of the `BridgeError` thrown here. `body` runs outside the cooperative
+  /// pool, so it may block on a Rust future.
   func ingest(body: RustIngest, completion: RustCompletion) -> CzTask {
-    // Not `Sendable`, but Swift calls the closure once, and Rust's body may be
-    // called from any thread.
+    // `RustIngest` isn't `Sendable`, but Swift calls the closure once, and Rust
+    // allows `body` to be called from any thread.
     nonisolated(unsafe) let body = body
 
     return .awaiting(completion) {
@@ -94,7 +95,7 @@ extension CzResult {
   func localContentStore() -> CzLocalContentStore { taken() }
   func content() -> CzContent { taken() }
 
-  // What `newIngestSession` returned.
+  // The tuple that `newIngestSession` returns.
 
   func ingestSessionId() -> String {
     (taken() as (id: String, ingestDir: URL)).id
@@ -115,7 +116,7 @@ func localContentMaxDecodedSize() -> Int {
   LocalContent.maxDecodedSize
 }
 
-/// A `Content?`: Rust asks `isSome` before anything else.
+/// A `Content?`. Rust checks `isSome` before it calls any other method.
 final class CzContent: Sendable {
   let content: (any Content)?
 

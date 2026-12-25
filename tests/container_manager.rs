@@ -1,10 +1,10 @@
 #![cfg(feature = "integration")]
 
-//! The container manager's store and network, and the vmnet network that hands
-//! out interfaces.
+//! `ContainerManager`'s image store, snapshots and network, and
+//! `VmnetNetwork`'s interface allocation.
 //!
-//! vmnet may refuse a process that lacks its entitlement. The tests that need
-//! a network say so and pass rather than fail on such a host.
+//! vmnet can reject a process that lacks its entitlement. The tests that need
+//! a network then print the reason and pass.
 
 mod support;
 
@@ -12,7 +12,8 @@ use cfw::task::BlockOn;
 use containerization_framework as cfw;
 use support::container::Container;
 
-/// A shared network, or `None` with the reason printed when vmnet refuses.
+/// Creates a shared network, or prints the reason and returns `None` if vmnet
+/// rejects it.
 fn vmnet_network(test: &str) -> Option<cfw::containerization::network::VmnetNetwork> {
   cfw::containerization::network::VmnetNetwork::new(Default::default())
     .inspect_err(|error| eprintln!("skipping {test}: vmnet made no network: {error}"))
@@ -20,8 +21,8 @@ fn vmnet_network(test: &str) -> Option<cfw::containerization::network::VmnetNetw
 }
 
 #[test]
-fn hands_out_interfaces_from_its_subnet() {
-  let Some(mut network) = vmnet_network("hands_out_interfaces_from_its_subnet") else {
+fn allocate_interfaces() {
+  let Some(mut network) = vmnet_network("allocate_interfaces") else {
     return;
   };
   let subnet = network.subnet();
@@ -81,8 +82,8 @@ fn hands_out_interfaces_from_its_subnet() {
 }
 
 #[test]
-fn routes_a_container_through_its_network() {
-  let Some(network) = vmnet_network("routes_a_container_through_its_network") else {
+fn route_through_gateway() {
+  let Some(network) = vmnet_network("route_through_gateway") else {
     return;
   };
   let gateway = network.ipv4_gateway();
@@ -109,7 +110,7 @@ fn routes_a_container_through_its_network() {
 }
 
 #[test]
-fn reaches_its_store_and_creates_from_a_reference() {
+fn create_from_reference() {
   let store = support::store::image_store();
   let _ = support::store::image(&store);
   let mut manager = support::store::manager(&store);
@@ -117,7 +118,7 @@ fn reaches_its_store_and_creates_from_a_reference() {
 
   assert_eq!(manager.image_store().path(), store.path());
 
-  // A run that died before deleting its container may have left it behind.
+  // An earlier run may have exited before deleting its container.
   let _ = manager.delete(name);
 
   let (events, handler) = support::recorded();
@@ -145,10 +146,10 @@ fn reaches_its_store_and_creates_from_a_reference() {
 }
 
 #[test]
-fn creates_a_container_from_its_snapshots() {
+fn create_from_snapshot() {
   let store = support::store::image_store();
   let image = support::store::image(&store);
-  // Clones need the snapshots on the store's volume, so they go in the store.
+  // Cloning requires the snapshots to be on the same volume as the store.
   let path = support::store::root().join("snapshots-test-manager");
   let _ = std::fs::remove_dir_all(&path);
   let snapshots = cfw::containerization::image::SnapshotManager::new(&path, support::TEST_ROOTFS_SIZE_IN_BYTES)
@@ -174,7 +175,7 @@ fn creates_a_container_from_its_snapshots() {
     "a manager has no snapshots by default"
   );
 
-  // A run that died before deleting its container may have left it behind.
+  // An earlier run may have exited before deleting its container.
   let _ = manager.delete(name);
 
   let container = manager
@@ -204,7 +205,7 @@ fn creates_a_container_from_its_snapshots() {
 }
 
 #[test]
-fn creates_a_container_on_a_served_snapshot_beneath_a_writable_layer() {
+fn nbd_rootfs_writable_layer() {
   let image = support::store::image(&support::store::image_store());
   let path = support::store::root().join("snapshots-test-manager-served");
   let _ = std::fs::remove_dir_all(&path);
@@ -248,7 +249,7 @@ fn creates_a_container_on_a_served_snapshot_beneath_a_writable_layer() {
 }
 
 #[test]
-fn removes_the_directory_of_a_container_it_failed_to_create() {
+fn writable_layer_failure_cleanup() {
   let store = support::store::image_store();
   let image = support::store::image(&store);
   let mut manager = support::store::manager(&store);
@@ -260,7 +261,7 @@ fn removes_the_directory_of_a_container_it_failed_to_create() {
   let seen = writable_layer.clone();
   let (made, configuration_saw) = std::sync::mpsc::channel();
 
-  // A run that died before deleting its container may have left it behind.
+  // An earlier run may have exited before deleting its container.
   let _ = manager.delete(name);
 
   let error = manager
@@ -292,7 +293,7 @@ fn removes_the_directory_of_a_container_it_failed_to_create() {
   );
 }
 
-/// Whether the directory for the configuration's boot log exists.
+/// Returns whether the directory of the configured boot log exists.
 fn boot_log_directory_exists(config: &cfw::containerization::container::linux_container::Configuration) -> bool {
   match &config.boot_log {
     Some(cfw::containerization::vm::BootLog::File { path, .. }) => {
@@ -303,14 +304,14 @@ fn boot_log_directory_exists(config: &cfw::containerization::container::linux_co
 }
 
 #[test]
-fn makes_the_directory_of_a_container_on_a_rootfs() {
+fn rootfs_creates_directory() {
   let store = support::store::image_store();
   let image = support::store::image(&store);
   let mut manager = support::store::manager(&store);
   let name = "cfw-test-manager-rootfs";
   let (made, configuration_saw) = std::sync::mpsc::channel();
 
-  // A run that died before deleting its container may have left it behind.
+  // An earlier run may have exited before deleting its container.
   let _ = manager.delete(name);
 
   let container = manager
@@ -338,14 +339,14 @@ fn makes_the_directory_of_a_container_on_a_rootfs() {
 }
 
 #[test]
-fn removes_the_directory_it_made_for_a_container_on_a_rootfs() {
+fn rootfs_failure_cleanup() {
   let store = support::store::image_store();
   let image = support::store::image(&store);
   let mut manager = support::store::manager(&store);
   let name = "cfw-test-manager-rootfs-failed";
   let directory = support::store::root().join("containers").join(name);
 
-  // A run that died before deleting its container may have left it behind.
+  // An earlier run may have exited before deleting its container.
   let _ = manager.delete(name);
 
   let error = manager
@@ -364,7 +365,7 @@ fn removes_the_directory_it_made_for_a_container_on_a_rootfs() {
 }
 
 #[test]
-fn opens_a_store_at_its_root() {
+fn open_at_root() {
   let kernel = support::store::kernel();
   let _lock = support::store::initfs_lock();
 
@@ -381,7 +382,7 @@ fn opens_a_store_at_its_root() {
 }
 
 #[test]
-fn makes_a_manager_on_a_vm_manager_and_a_store() {
+fn create_with_vmm() {
   let vmm = support::store::vmm();
   let store = support::store::image_store();
   let manager = cfw::containerization::container::ContainerManager::with_vmm(&vmm, &store, Default::default())
@@ -400,7 +401,7 @@ fn makes_a_manager_on_a_vm_manager_and_a_store() {
 }
 
 #[test]
-fn makes_a_manager_on_the_default_store() {
+fn vmm_with_default_store() {
   let vmm = support::store::vmm();
   let manager = cfw::containerization::container::ContainerManager::with_vmm_at_root(&vmm, None, Default::default())
     .expect("a manager should be made on the VM manager");

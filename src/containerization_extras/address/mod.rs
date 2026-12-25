@@ -1,7 +1,7 @@
 //! Network addresses: IP and MAC addresses, prefixes, and CIDR blocks.
 //!
-//! What Swift computes, from parsing to an address's `isLoopback`, is asked of
-//! Swift, so each of those returns [`Error::Unavailable`] off macOS.
+//! Parsing, formatting and computed properties such as `isLoopback` call Swift,
+//! so they return [`Error::Unavailable`] off macOS.
 
 mod address_error;
 pub mod cidr;
@@ -28,19 +28,17 @@ use crate::platform;
 use crate::platform::ffi;
 use std::cmp::Ordering;
 
-/// A Swift `Bool`.
 fn boolean(result: ffi::CzResult, action: &str) -> Result<bool, Error> {
   platform::get(result, action).map(|result| result.boolean())
 }
 
-/// A Swift `description`.
 fn description(result: ffi::CzResult, action: &str) -> Result<String, Error> {
   platform::get(result, action).map(|result| result.text())
 }
 
-/// Swift's `<`, asked both ways, as Rust's partial order. It returns `None`
-/// when neither is less but the two differ. Off macOS, where Swift can't be
-/// asked, it panics.
+/// Derives a partial order by evaluating Swift's `<` in both directions.
+/// Returns `None` when neither value is less but the two differ. It panics off
+/// macOS, where Swift is unavailable.
 fn ordering<T: PartialEq>(lhs: &T, rhs: &T, less: impl Fn(&T, &T) -> Result<bool, Error>) -> Option<Ordering> {
   let less = |lhs, rhs| less(lhs, rhs).unwrap_or_else(|error| panic!("{error}"));
 

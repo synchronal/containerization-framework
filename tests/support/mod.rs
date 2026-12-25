@@ -1,10 +1,11 @@
-//! What the integration tests share: a store to boot from, and the guards that
-//! keep concurrent tests apart.
+//! Support for the integration tests: the image store they boot from,
+//! containers, and the locks between concurrent tests.
 //!
-//! The store is filled once and kept between runs. What a test owns is its
-//! container, which goes when the test does.
+//! The store is populated once and kept between runs. Each test creates its own
+//! containers and deletes them when it finishes.
 //!
-//! The entitlement these need is `bin/dev/test-integration`'s business.
+//! `bin/dev/test-integration` signs the test binaries with the virtualization
+//! entitlement that booting a VM requires.
 
 #![allow(dead_code)]
 
@@ -19,15 +20,16 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::Mutex;
 
-/// Enough to run a shell; `.config/nextest.toml` caps how many run at once.
+/// Enough to run a shell. `.config/nextest.toml` limits how many VMs run at
+/// once.
 pub const TEST_CPUS: u32 = 1;
 pub const TEST_MEMORY_IN_BYTES: u64 = 512 * 1024 * 1024;
 
-/// The rootfs ceiling, against Containerization's 8 GiB default: nothing here
-/// writes more than a marker file.
+/// Smaller than Containerization's 8 GiB default, because the tests write only
+/// small files to the rootfs.
 pub const TEST_ROOTFS_SIZE_IN_BYTES: u64 = 1024 * 1024 * 1024;
 
-/// A VM for the test limits plus guest overhead.
+/// The test limits, plus the guest's memory overhead.
 pub fn vm() -> cfw::containerization::vm::VMResources {
   cfw::containerization::vm::VMResources {
     cpus: TEST_CPUS,
@@ -62,7 +64,7 @@ pub fn platform(string: &str) -> cfw::containerization_oci::image::Platform {
   cfw::containerization_oci::image::Platform::parse(string).expect("a valid platform")
 }
 
-/// The items that `events` report done, and the total items they announce.
+/// The completed and total item counts that `events` report.
 pub fn item_totals(events: &[cfw::containerization_extras::ProgressEvent]) -> (isize, isize) {
   events
     .iter()
@@ -73,7 +75,7 @@ pub fn item_totals(events: &[cfw::containerization_extras::ProgressEvent]) -> (i
     })
 }
 
-/// A progress handler, and every event it is called with, in order.
+/// A list of progress events, and a handler that appends each event to it.
 pub fn recorded() -> (
   Arc<Mutex<Vec<cfw::containerization_extras::ProgressEvent>>>,
   cfw::containerization_extras::ProgressHandler,

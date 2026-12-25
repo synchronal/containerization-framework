@@ -6,8 +6,8 @@ import Containerization
 import ContainerizationOS
 import Foundation
 
-/// `configuration` is what Rust's closure made of `LinuxPod.Configuration()`,
-/// which Swift's closure takes.
+/// Rust has already applied its closure to `configuration`, so the Swift
+/// closure only assigns it.
 func linuxPod(
   id: RustStr,
   vmm: CzVirtualMachineManager,
@@ -41,8 +41,8 @@ final class CzLinuxPod: Sendable {
 
   func config(seed: RustPodConfiguration, receive: RustConfigurePod) {
     fill(seed, from: pod.config)
-    // `receive` is from Rust's `platform::filled`, which only keeps the value
-    // and so never fails.
+    // `receive` comes from `platform::filled`, which only stores the value, so
+    // it never fails.
     _ = receive.call(seed)
   }
 
@@ -54,9 +54,9 @@ final class CzLinuxPod: Sendable {
     pod.vm.memoryInBytes
   }
 
-  /// `seed` is Rust's `ContainerConfiguration()`, for `configuration` to
-  /// change. Swift doesn't fill it, because the pod seeds Swift's default,
-  /// which Rust's matches.
+  /// `seed` is Rust's default `ContainerConfiguration`, which `configuration`
+  /// modifies. The bridge doesn't fill it, because the pod's initial value is
+  /// Swift's default, and Rust's default matches it.
   func addContainer(
     id: RustStr,
     rootfs: RustMount,
@@ -115,7 +115,7 @@ final class CzLinuxPod: Sendable {
     }
   }
 
-  /// `seed` and `configuration` as in a container's `execWith`.
+  /// See `CzContainerManager.create` for `seed` and `configuration`.
   func execInContainer(
     id: RustStr,
     processID: RustStr,
@@ -136,7 +136,7 @@ final class CzLinuxPod: Sendable {
     }
   }
 
-  /// The result holds a `[String]`.
+  /// Returns a `[String]`.
   func listContainers(completion: RustCompletion) -> CzTask {
     .awaiting(completion) { await self.pod.listContainers() }
   }
@@ -155,13 +155,14 @@ final class CzLinuxPod: Sendable {
     }
   }
 
-  /// The dialed handle doesn't close its descriptor, so Rust takes it.
+  /// Rust takes ownership of the descriptor, because the `FileHandle` doesn't
+  /// close it.
   func dialVsock(port: UInt32, completion: RustCompletion) -> CzTask {
     .awaiting(completion) { try await self.pod.dialVsock(port: port).fileDescriptor }
   }
 
-  /// What `withVirtualMachineInstance` hands its closure, for Rust's closure
-  /// to use.
+  /// Returns the instance that `withVirtualMachineInstance` passes to its
+  /// closure. Rust then calls its own closure with the instance.
   func virtualMachineInstance(completion: RustCompletion) -> CzTask {
     .awaiting(completion) { CzVirtualMachineInstance(try await self.pod.withVirtualMachineInstance { $0 }) }
   }

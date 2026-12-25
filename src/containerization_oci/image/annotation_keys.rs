@@ -1,4 +1,4 @@
-/// `AnnotationKeys`: Swift's static strings, as associated constants.
+/// `AnnotationKeys`. Swift's static strings are associated constants.
 #[derive(Clone, Copy, Debug)]
 pub struct AnnotationKeys;
 
@@ -12,8 +12,7 @@ impl AnnotationKeys {
   /// `AnnotationKeys.openContainersImageName`.
   pub const OPEN_CONTAINERS_IMAGE_NAME: &str = "org.opencontainers.image.ref.name";
 
-  /// Every constant, in the order `annotationKeys()` in the bridge lists
-  /// Swift's.
+  /// Every constant, in the order of the bridge's `annotationKeys()`.
   #[cfg(all(test, target_os = "macos"))]
   pub(crate) const ALL: [&str; 4] = [
     Self::CONTAINERIZATION_INDEX_INDIRECT,

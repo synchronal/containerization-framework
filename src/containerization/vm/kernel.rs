@@ -7,8 +7,8 @@ use crate::platform;
 use crate::platform::ffi;
 use std::path::PathBuf;
 
-/// swift-log's `Logger.Level`, which `CommandLine::set_agent_log_level`
-/// takes. Like Swift's, it orders from `Trace` to `Critical`.
+/// swift-log's `Logger.Level`, for [`CommandLine::set_agent_log_level`]. As in
+/// Swift, levels are ordered from `Trace` to `Critical`.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum LogLevel {
   Trace,
@@ -88,7 +88,7 @@ impl CommandLine {
     )
   }
 
-  /// Takes the command line Swift changed.
+  /// Replaces both argument lists with those in `result`.
   fn edit(&mut self, result: ffi::CzResult, action: &str) -> Result<(), Error> {
     let result = platform::get(result, action)?;
     self.kernel_args = result.command_line_kernel_args();
@@ -116,12 +116,12 @@ impl Kernel {
     }
   }
 
-  /// `Kernel.kernelArgs`, which reads them from the command line.
+  /// `Kernel.kernelArgs`, the command line's `kernel_args`.
   pub fn kernel_args(&self) -> &[String] {
     &self.command_line.kernel_args
   }
 
-  /// `Kernel.initArgs`, which reads them from the command line.
+  /// `Kernel.initArgs`, the command line's `init_args`.
   pub fn init_args(&self) -> &[String] {
     &self.command_line.init_args
   }
@@ -132,7 +132,7 @@ mod tests {
   use super::*;
 
   #[test]
-  fn defaults_the_command_line_as_containerization_does() {
+  fn default_command_line() {
     let kernel = Kernel::new("/vmlinux", SystemPlatform::LINUX_ARM);
 
     assert_eq!(

@@ -1,4 +1,4 @@
-//! Stand-ins for `VmnetNetwork.swift`: a `Network?`, `VmnetNetwork` and its
+//! Stubs for `VmnetNetwork.swift`: `Network?`, `VmnetNetwork` and its
 //! interfaces.
 
 use super::CzResult;
@@ -7,7 +7,7 @@ use crate::containerization::network;
 use crate::containerization_extras;
 use std::convert::Infallible;
 
-/// A `Network?`, which is only ever `nil` here.
+/// A `Network?` that is always `nil`.
 pub(crate) struct CzNetwork;
 
 pub(crate) fn cz_no_network() -> CzNetwork {

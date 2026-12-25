@@ -1,6 +1,6 @@
 //! Containerization's `ContainerizationError` module.
 //!
-//! A thrown `ContainerizationError` reaches Rust as
+//! A thrown `ContainerizationError` is returned as
 //! [`SwiftError::Containerization`](crate::error::SwiftError::Containerization).
 
 use crate::error::SwiftError;
@@ -14,7 +14,7 @@ use std::hash;
 pub struct ContainerizationError {
   pub code: Code,
   pub message: String,
-  /// The error that led to this one.
+  /// The underlying error.
   pub cause: Option<Box<SwiftError>>,
 }
 

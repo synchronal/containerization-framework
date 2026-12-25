@@ -21,9 +21,8 @@ impl From<&mount::RuntimeOptions> for ffi::RuntimeOptionsKind {
   }
 }
 
-/// The `RuntimeOptions` of a kind, carrying `options`. A `Shared` mount's
-/// subpath, if any, is its only option. Unlike the other direction this isn't
-/// a `From`, since the kind alone doesn't hold the options.
+/// Builds the `RuntimeOptions` variant for `kind`. A `Shared` mount's subpath,
+/// if any, is its only option.
 fn runtime_options_of(kind: ffi::RuntimeOptionsKind, options: Vec<String>) -> mount::RuntimeOptions {
   match kind {
     ffi::RuntimeOptionsKind::Virtioblk => mount::RuntimeOptions::Virtioblk(options),
@@ -34,7 +33,6 @@ fn runtime_options_of(kind: ffi::RuntimeOptionsKind, options: Vec<String>) -> mo
 }
 
 impl ffi::CzResult {
-  /// The `Mount` a result holds, read field by field.
   pub(crate) fn mount(&self) -> container::Mount {
     container::Mount {
       r#type: self.mount_type(),
@@ -45,12 +43,10 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `Mount?` a result holds.
   pub(crate) fn optional_mount(&self) -> Option<container::Mount> {
     self.optional(Self::mount)
   }
 
-  /// The `[Mount]` a result holds.
   pub(crate) fn mounts(&self) -> Vec<container::Mount> {
     self.list(Self::mount)
   }
@@ -76,8 +72,8 @@ impl container::Mount {
     &self.runtime_option_values()[index]
   }
 
-  /// What the runtime options carry, whatever their kind. A `Shared` mount's
-  /// subpath is its only option.
+  /// Returns the runtime options of any variant. A `Shared` mount's subpath, if
+  /// any, is its only option.
   fn runtime_option_values(&self) -> &[String] {
     match &self.runtime_options {
       mount::RuntimeOptions::Virtioblk(options)
@@ -205,7 +201,7 @@ impl linux_container::Configuration {
   }
 }
 
-/// `profile` holds the `LinuxSeccomp` of a `Profile`, or `Absent`.
+/// `profile` contains the `LinuxSeccomp` of a `Profile`, or `Absent`.
 pub(super) fn seccomp_profile(
   kind: ffi::SeccompProfileKind,
   profile: ffi::CzResult,
@@ -227,8 +223,8 @@ pub(super) fn seccomp_profile_kind(
   }
 }
 
-/// The `LinuxSeccomp` that a `Profile` holds, which Swift reads to rebuild
-/// the profile after [`seccomp_profile_kind`] names its case.
+/// Returns the `LinuxSeccomp` of a `Profile`. Swift calls this only when
+/// [`seccomp_profile_kind`] is `Profile`.
 pub(super) fn linux_seccomp(profile: &linux_container::configuration::SeccompProfile) -> &runtime::LinuxSeccomp {
   match profile {
     linux_container::configuration::SeccompProfile::Profile(profile) => profile,
@@ -247,7 +243,7 @@ mod tests {
   use std::path::Path;
 
   #[test]
-  fn reads_swifts_default_mounts() {
+  fn default_mounts() {
     let destinations = |mounts: Vec<container::Mount>| {
       mounts
         .into_iter()
@@ -282,7 +278,7 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_default_copy_chunk_size() {
+  fn chunk_size_matches_swift() {
     assert_eq!(
       ffi::cz_linux_container_default_copy_chunk_size(),
       container::LinuxContainer::DEFAULT_COPY_CHUNK_SIZE
@@ -290,7 +286,7 @@ mod tests {
   }
 
   #[test]
-  fn reads_an_absent_option_as_absent() {
+  fn absent_options() {
     let configuration = linux_container::Configuration::default();
 
     assert!(!configuration.has_dns());
@@ -304,7 +300,7 @@ mod tests {
   }
 
   #[test]
-  fn reads_a_list_as_its_length_and_each_element() {
+  fn list_getters() {
     let process = process::LinuxProcessConfiguration::new(&["/bin/echo", "hello"]);
 
     assert_eq!(process.arguments_len(), 2);
@@ -326,7 +322,7 @@ mod tests {
   }
 
   #[test]
-  fn reads_a_map_as_its_length_and_each_entry() {
+  fn map_getters() {
     let configuration = linux_container::Configuration {
       sysctl: [
         ("vm.swappiness".to_string(), "10".to_string()),
@@ -344,7 +340,7 @@ mod tests {
   }
 
   #[test]
-  fn reads_an_enum_as_its_case_and_what_it_carries() {
+  fn enum_getters() {
     let profile = runtime::LinuxSeccomp::new(
       runtime::LinuxSeccompAction::ActErrno,
       None,
@@ -374,7 +370,7 @@ mod tests {
   }
 
   #[test]
-  fn fills_what_it_reads() {
+  fn setters_round_trip() {
     let mut configuration = linux_container::Configuration::default();
     configuration.clear_mounts();
     configuration.push_mount(

@@ -1,11 +1,13 @@
-//! `VolumeSubpath`, which carries a subpath mount's subpath to the guest as a
-//! mount option. A subpath mount binds a path within a volume rather than the
-//! whole volume, as Kubernetes' `subPath` does: mounting volume `A`, which
-//! holds `foo/bar`, with the subpath `foo` at `/mnt` shows the container only
-//! `bar` in `/mnt`.
+//! `VolumeSubpath`, which encodes the subpath of a subpath mount as a mount
+//! option for the guest.
 //!
-//! Swift's `VolumeSubpath.open(beneath:subpath:)` exists only on Linux, so it
-//! isn't bound.
+//! A subpath mount binds a path within a volume rather than the whole volume,
+//! like Kubernetes' `subPath`. For example, if a volume contains `foo/bar` and
+//! is mounted at `/mnt` with the subpath `foo`, the container sees only `bar`
+//! in `/mnt`.
+//!
+//! Swift's `VolumeSubpath.open(beneath:subpath:)` is available only on Linux,
+//! so it isn't bound.
 
 use crate::containerization::strings;
 use crate::platform;
@@ -13,12 +15,11 @@ use crate::platform::ffi;
 use std::fmt;
 use std::io;
 
-/// `VolumeSubpath.Error`. Its [`fmt::Display`] is Swift's `description`,
-/// except that [`Error::Resolve`] describes its `errno` as [`io::Error`]
-/// does.
+/// `VolumeSubpath.Error`. Its [`fmt::Display`] is Swift's `description`, except
+/// that [`Error::Resolve`] formats its `errno` with [`io::Error`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Error {
-  /// The subpath is not a relative path of plain names.
+  /// The subpath is not a relative path of ordinary components.
   Invalid { subpath: String, reason: String },
   /// A mount has no subpath option.
   Missing { options: Vec<String> },
@@ -45,8 +46,8 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// `VolumeSubpath.toMountOption(_:)`, the mount option that carries
-/// `subpath` to the guest.
+/// `VolumeSubpath.toMountOption(_:)`, which encodes `subpath` as a mount
+/// option.
 pub fn to_mount_option(subpath: &str) -> Result<String, crate::error::Error> {
   platform::get(
     ffi::cz_volume_subpath_to_mount_option(subpath),
@@ -55,10 +56,10 @@ pub fn to_mount_option(subpath: &str) -> Result<String, crate::error::Error> {
   .map(|result| result.text())
 }
 
-/// `VolumeSubpath.isSubpathMount(options:)`: whether `options` carry a
-/// subpath. It fails with [`Error::NotBind`] when they do but don't make a
-/// non-recursive bind mount, since only a bind has a source to resolve the
-/// subpath beneath.
+/// `VolumeSubpath.isSubpathMount(options:)`. Returns whether `options` contain
+/// a subpath option. It fails with [`Error::NotBind`] if they do but the mount
+/// isn't a non-recursive bind, because only a bind mount has a source directory
+/// in which to resolve the subpath.
 pub fn is_subpath_mount(options: &[&str]) -> Result<bool, crate::error::Error> {
   platform::get(
     ffi::cz_volume_subpath_is_subpath_mount(strings(options)),
@@ -67,9 +68,9 @@ pub fn is_subpath_mount(options: &[&str]) -> Result<bool, crate::error::Error> {
   .map(|result| result.boolean())
 }
 
-/// `VolumeSubpath.extract(from:)`: the subpath `options` carry, and the
-/// other options in order. It fails with [`Error::Missing`] when there is no
-/// subpath, and with [`Error::Invalid`] when there is more than one.
+/// `VolumeSubpath.extract(from:)`. Returns the subpath in `options` and the
+/// remaining options in order. It fails with [`Error::Missing`] if there is no
+/// subpath, and with [`Error::Invalid`] if there is more than one.
 pub fn extract(options: &[&str]) -> Result<(String, Vec<String>), crate::error::Error> {
   platform::get(
     ffi::cz_volume_subpath_extract(strings(options)),
@@ -83,7 +84,7 @@ mod tests {
   use super::*;
 
   #[test]
-  fn says_what_swift_says() {
+  fn display_matches_swift() {
     assert_eq!(
       Error::Invalid {
         subpath: "/abs".into(),
@@ -103,7 +104,7 @@ mod tests {
   }
 
   #[test]
-  fn carries_a_subpath_as_a_mount_option() {
+  fn encodes_mount_option() {
     assert_eq!(
       to_mount_option("data/cache").expect("an option"),
       "x-containerization.subpath=data/cache"

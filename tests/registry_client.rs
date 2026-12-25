@@ -1,10 +1,10 @@
 #![cfg(feature = "integration")]
 
-//! A registry client, the authentication it takes, and the credentials the
-//! keychain keeps for registries.
+//! `RegistryClient`, `Authentication` and `KeychainHelper`.
 //!
-//! The client talks to the registry the suite pulls its image from, which
-//! lets nothing be written and lists no catalog.
+//! The client connects to the registry that the suite's image is pulled from.
+//! That registry rejects anonymous writes and doesn't list its catalog, so
+//! neither is tested.
 
 mod support;
 
@@ -16,7 +16,7 @@ const NAME: &str = "library/alpine";
 const TAG: &str = "3";
 
 #[test]
-fn resolves_and_fetches_an_index() {
+fn resolve_and_fetch_index() {
   let client = cfw::containerization_oci::client::RegistryClient::new(support::store::IMAGE, Default::default())
     .expect("a client for the suite's registry");
   let directory = tempfile::tempdir().expect("a temporary directory");
@@ -59,7 +59,7 @@ fn resolves_and_fetches_an_index() {
 }
 
 #[test]
-fn makes_a_client_for_a_host() {
+fn client_with_host() {
   let client = cfw::containerization_oci::client::RegistryClient::with_host(
     "registry-1.docker.io",
     cfw::containerization_oci::client::registry_client::WithHostOptions {
@@ -73,7 +73,7 @@ fn makes_a_client_for_a_host() {
 }
 
 #[test]
-fn lists_a_repositorys_tags() {
+fn list_tags() {
   let client = cfw::containerization_oci::client::RegistryClient::new(support::store::IMAGE, Default::default())
     .expect("a client for the suite's registry");
 
@@ -94,18 +94,18 @@ fn lists_a_repositorys_tags() {
 }
 
 #[test]
-fn says_which_reference_it_could_not_make_a_client_for() {
+fn malformed_reference() {
   let error = cfw::containerization_oci::client::RegistryClient::new("Not A Reference", Default::default())
     .expect_err("a malformed reference");
 
   assert!(error.to_string().contains("Not A Reference"), "{error}");
 }
 
-/// Kept apart from any domain a real tool saves credentials under.
+/// Separate from any domain that a real tool saves credentials under.
 const SECURITY_DOMAIN: &str = "dev.reflective.containerization-framework.tests";
 
 #[test]
-fn makes_a_basic_token() {
+fn basic_token() {
   let auth = cfw::containerization_oci::client::Authentication::basic("user", "password").expect("an authentication");
 
   assert_eq!(
@@ -119,10 +119,10 @@ fn makes_a_basic_token() {
   );
 }
 
-/// Writes to the login keychain, under a domain of its own, and removes what
-/// it wrote.
+/// Writes to the login keychain under a test-only security domain, and deletes
+/// the credentials afterward.
 #[test]
-fn saves_looks_up_lists_and_deletes_credentials() {
+fn credential_lifecycle() {
   let helper = cfw::containerization_oci::client::KeychainHelper::new(SECURITY_DOMAIN, None);
   let hostname = "registry.example.test";
 

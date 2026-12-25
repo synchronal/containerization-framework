@@ -14,25 +14,26 @@ use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
 
-/// `VsockListener`, made by [`super::VZVirtualMachineInstance::listen`].
-/// Swift's listener is an `AsyncSequence` of connections. This one is a
-/// [`Stream`] of connection descriptors that ends when [`Self::finish`] is
-/// called. `&VsockListener` also implements `Stream`, so one task can wait for
-/// connections while another finishes the listener, as in Swift. For blocking
-/// use, [`Self::blocking_iter`] returns an iterator.
+/// `VsockListener`, returned by [`super::VZVirtualMachineInstance::listen`].
 ///
-/// The listener has at most one Swift `next` call in flight. If a pending
-/// `StreamExt::next` future is dropped, the call stays in flight and the next
-/// poll returns its connection, so nothing is lost. Poll it from one task at
-/// a time: concurrent pollers share the in-flight call, and only the last one
-/// to poll is woken.
+/// Swift's `AsyncSequence` of connections is a [`Stream`] of connection
+/// descriptors here. It ends when [`Self::finish`] is called. `&VsockListener`
+/// also implements `Stream`, so one task can wait for connections while another
+/// finishes the listener, as in Swift. For blocking use,
+/// [`Self::blocking_iter`] returns an iterator.
+///
+/// At most one Swift `next` call is in flight. If a pending `StreamExt::next`
+/// future is dropped, the call stays in flight and the next poll returns its
+/// connection, so no connection is lost. Poll the listener from one task at a
+/// time: concurrent pollers share the call in flight, and only the last one to
+/// poll is woken.
 pub struct VsockListener {
   handle: ffi::CzVsockListener,
   next: Mutex<Option<task::Call<'static, Option<OwnedFd>>>>,
 }
 
-// Swift's `VsockListener` is `Sendable`, and the mutex keeps one `next` in
-// flight at a time.
+// `VsockListener` is `Sendable` in Swift, and the mutex limits it to one `next`
+// call in flight.
 unsafe impl Send for VsockListener {}
 unsafe impl Sync for VsockListener {}
 
@@ -58,17 +59,17 @@ impl VsockListener {
     .map(drop)
   }
 
-  /// An iterator that blocks the calling thread until each connection
+  /// Returns an iterator that blocks the calling thread until each connection
   /// arrives, using [`task::block_on`]. It ends when [`Self::finish`] is
-  /// called, which another thread may do.
+  /// called, for example from another thread.
   pub fn blocking_iter(&self) -> impl Iterator<Item = OwnedFd> + '_ {
     std::iter::from_fn(move || task::block_on(std::future::poll_fn(|context| self.poll_connection(context))))
   }
 
-  /// Swift's sequence can't throw, so the stream yields descriptors rather
-  /// than `Result`s. It panics only if the bridge fails to run Swift's
-  /// `next`, which is a bug in this crate. Panicking keeps that bug from
-  /// looking like the end of the stream.
+  /// Yields descriptors instead of `Result`s, because Swift's sequence can't
+  /// throw. An error means that the bridge failed to run Swift's `next`, which
+  /// is a bug in this crate. It panics, because ending the stream would hide
+  /// the bug.
   fn poll_connection(&self, context: &mut Context<'_>) -> Poll<Option<OwnedFd>> {
     let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
     let call = next.get_or_insert_with(|| {
@@ -80,7 +81,7 @@ impl VsockListener {
         result
           .optional_int32()
           // SAFETY: Swift's handle for a connection doesn't close its
-          // descriptor, and forgets it once it crosses.
+          // descriptor, and no longer uses it after returning it.
           .map(|descriptor| unsafe { OwnedFd::from_raw_fd(descriptor) })
       })
     });
@@ -107,9 +108,9 @@ impl Stream for VsockListener {
   }
 }
 
-/// Closes the connection that a pending `next` call already received, and
-/// cancels one that is still waiting. Connections that Swift accepted but no
-/// `next` call took stay open, as they do in Swift.
+/// Cancels a pending `next` call, or closes its connection if it already
+/// received one. Connections that Swift accepted but no `next` call received
+/// stay open, as in Swift.
 impl Drop for VsockListener {
   fn drop(&mut self) {
     let next = self

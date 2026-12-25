@@ -30,14 +30,14 @@ impl StatCategory {
     Self { raw_value }
   }
 
-  /// `StatCategory.contains(_:)`, which is true when every category in
-  /// `member` is in this one.
+  /// `StatCategory.contains(_:)`, which returns whether `self` includes every
+  /// category in `member`.
   pub const fn contains(self, member: Self) -> bool {
     self.raw_value & member.raw_value == member.raw_value
   }
 }
 
-/// `StatCategory.union(_:)`, the categories in either.
+/// `StatCategory.union(_:)`.
 impl BitOr for StatCategory {
   type Output = Self;
 
@@ -51,7 +51,7 @@ mod tests {
   use super::*;
 
   #[test]
-  fn all_is_every_category() {
+  fn all_categories() {
     let every = StatCategory::PROCESS
       | StatCategory::MEMORY
       | StatCategory::CPU

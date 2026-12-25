@@ -1,5 +1,4 @@
-//! `ImageStore`, and the options for its `pull`, `platforms`, `push`es,
-//! `getInitImage` and `load(from:as:...)`: [`PullOptions`],
+//! `ImageStore`, and the options for its methods: [`PullOptions`],
 //! [`PlatformsOptions`], [`PushOptions`], [`PushReferencesOptions`],
 //! [`GetInitImageOptions`] and [`LoadAsOptions`].
 
@@ -16,9 +15,9 @@ use std::fmt;
 use std::path::Path;
 use std::path::PathBuf;
 
-/// `ImageStore.pull(reference:...)`'s defaulted arguments. [`Default`] uses
-/// Swift's defaults: three concurrent downloads, not insecure, and every
-/// other argument `nil`.
+/// The defaulted arguments of `ImageStore.pull(reference:...)`. [`Default`]
+/// uses Swift's defaults: three concurrent downloads, not insecure, and `nil`
+/// for every other argument.
 pub struct PullOptions {
   pub platform: Option<containerization_oci::image::Platform>,
   pub insecure: bool,
@@ -39,7 +38,7 @@ impl Default for PullOptions {
   }
 }
 
-/// Leaves out the progress handler, which is a closure.
+/// Omits the progress handler, which isn't `Debug`.
 impl fmt::Debug for PullOptions {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
@@ -52,16 +51,16 @@ impl fmt::Debug for PullOptions {
   }
 }
 
-/// `ImageStore.platforms(reference:...)`'s defaulted arguments. [`Default`]
-/// uses Swift's defaults: not insecure, and no `auth`.
+/// The defaulted arguments of `ImageStore.platforms(reference:...)`.
+/// [`Default`] uses Swift's defaults: not insecure, and no `auth`.
 #[derive(Debug, Default)]
 pub struct PlatformsOptions {
   pub insecure: bool,
   pub auth: Option<containerization_oci::client::Authentication>,
 }
 
-/// `ImageStore.push(reference:...)`'s defaulted arguments. [`Default`] uses
-/// Swift's defaults: not insecure, and every other argument `nil`.
+/// The defaulted arguments of `ImageStore.push(reference:...)`. [`Default`]
+/// uses Swift's defaults: not insecure, and `nil` for every other argument.
 #[derive(Default)]
 pub struct PushOptions {
   pub platform: Option<containerization_oci::image::Platform>,
@@ -70,7 +69,7 @@ pub struct PushOptions {
   pub progress: Option<containerization_extras::ProgressHandler>,
 }
 
-/// Leaves out the progress handler, which is a closure.
+/// Omits the progress handler, which isn't `Debug`.
 impl fmt::Debug for PushOptions {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
@@ -82,9 +81,9 @@ impl fmt::Debug for PushOptions {
   }
 }
 
-/// `ImageStore.push(references:...)`'s defaulted arguments. [`Default`] uses
-/// Swift's defaults: three concurrent uploads, not insecure, and every other
-/// argument `nil`.
+/// The defaulted arguments of `ImageStore.push(references:...)`. [`Default`]
+/// uses Swift's defaults: three concurrent uploads, not insecure, and `nil`
+/// for every other argument.
 pub struct PushReferencesOptions {
   pub platform: Option<containerization_oci::image::Platform>,
   pub insecure: bool,
@@ -105,7 +104,7 @@ impl Default for PushReferencesOptions {
   }
 }
 
-/// Leaves out the progress handler, which is a closure.
+/// Omits the progress handler, which isn't `Debug`.
 impl fmt::Debug for PushReferencesOptions {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
@@ -118,7 +117,7 @@ impl fmt::Debug for PushReferencesOptions {
   }
 }
 
-/// `ImageStore.getInitImage(reference:...)`'s defaulted arguments.
+/// The defaulted arguments of `ImageStore.getInitImage(reference:...)`.
 /// [`Default`] uses Swift's defaults: no `auth` and no `progress`.
 #[derive(Default)]
 pub struct GetInitImageOptions {
@@ -126,7 +125,7 @@ pub struct GetInitImageOptions {
   pub progress: Option<containerization_extras::ProgressHandler>,
 }
 
-/// Leaves out the progress handler, which is a closure.
+/// Omits the progress handler, which isn't `Debug`.
 impl fmt::Debug for GetInitImageOptions {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
@@ -136,16 +135,16 @@ impl fmt::Debug for GetInitImageOptions {
   }
 }
 
-/// `ImageStore.load(from:as:...)`'s defaulted arguments. [`Default`] uses
-/// Swift's defaults: no `platform`, which imports every platform in the
-/// layout, and no `progress`.
+/// The defaulted arguments of `ImageStore.load(from:as:...)`. [`Default`] uses
+/// Swift's defaults: no `platform` and no `progress`. Without a `platform`,
+/// Swift imports every platform in the layout.
 #[derive(Default)]
 pub struct LoadAsOptions {
   pub platform: Option<containerization_oci::image::Platform>,
   pub progress: Option<containerization_extras::ProgressHandler>,
 }
 
-/// Leaves out the progress handler, which is a closure.
+/// Omits the progress handler, which isn't `Debug`.
 impl fmt::Debug for LoadAsOptions {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
@@ -167,8 +166,8 @@ unsafe impl Send for ImageStore {}
 unsafe impl Sync for ImageStore {}
 
 impl ImageStore {
-  /// `ImageStore(path:)`, with Swift's default `contentStore` of `nil`, which
-  /// makes a content store in `path`'s `content` directory.
+  /// `ImageStore(path:)`, which creates a content store in the `content`
+  /// directory of `path`.
   pub fn new(path: &Path) -> Result<Self, Error> {
     let result = platform::get(
       ffi::cz_image_store_new(platform::path(path)?),
@@ -180,9 +179,9 @@ impl ImageStore {
     })
   }
 
-  /// `ImageStore.default`, which lives in the user's Application Support
-  /// directory. If Swift can't make it, Swift crashes the process instead of
-  /// throwing.
+  /// `ImageStore.default`, in the user's Application Support directory. If
+  /// Swift can't create it, the process crashes instead of returning an
+  /// error.
   pub fn default_store() -> Result<Self, Error> {
     platform::get(ffi::cz_image_store_default(), "open the default image store").map(|result| Self {
       handle: result.image_store(),
@@ -219,8 +218,8 @@ impl ImageStore {
     .await
   }
 
-  /// `ImageStore.getOrNil(reference:)`: the image, or `None` if the store
-  /// has no image by that reference.
+  /// `ImageStore.getOrNil(reference:)`, which returns `None` if the store has
+  /// no image with that reference.
   pub async fn get_or_nil(&self, reference: &str) -> Result<Option<Image>, Error> {
     platform::awaiting(
       |completion| self.handle.get_or_nil(reference, completion),
@@ -284,9 +283,9 @@ impl ImageStore {
     .await
   }
 
-  /// `ImageStore.platforms(reference:insecure:auth:)`: the platforms an image
-  /// runs on, read from the store's index when it has the image and from the
-  /// registry otherwise, without pulling layers.
+  /// `ImageStore.platforms(reference:insecure:auth:)`, which returns the
+  /// platforms an image supports without pulling its layers. Swift reads them
+  /// from the store if it contains the image, and from the registry otherwise.
   pub async fn platforms(
     &self,
     reference: &str,
@@ -332,8 +331,7 @@ impl ImageStore {
   }
 
   /// `ImageStore.push(references:platform:insecure:auth:maxConcurrentUploads:progress:)`.
-  /// Rust has no overloading, and the suffix tells it apart from
-  /// [`Self::push`].
+  /// The suffix distinguishes it from [`Self::push`], an overload in Swift.
   pub async fn push_references(&self, references: &[&str], options: PushReferencesOptions) -> Result<(), Error> {
     let (has_platform, platform) = containerization_oci::image::Platform::crossing(options.platform.as_ref());
     let auth = containerization_oci::client::Authentication::crossing(options.auth.as_ref())?;
@@ -431,15 +429,15 @@ impl ImageStore {
     .await
   }
 
-  /// `ImageStore.load(from:as:platform:progress:)`, which imports the one
-  /// image in an OCI Image Layout directory and stores it under `reference`,
-  /// replacing any image already stored there.
+  /// `ImageStore.load(from:as:platform:progress:)`, which imports the only
+  /// image in an OCI Image Layout directory and stores it as `reference`,
+  /// replacing any existing image with that reference.
   ///
-  /// Unlike [`Self::load`], it ignores the names in the layout and takes
-  /// every blob from the layout, never from the content store, so an
-  /// untrusted layout can't replace another image or use another image's
-  /// layers. Swift throws a `ContainerizationError` with code
-  /// `invalidArgument` if the layout doesn't hold exactly one image.
+  /// Unlike [`Self::load`], it ignores the names in the layout and reads every
+  /// blob from the layout, never from the content store. An untrusted layout
+  /// therefore can't replace another image or use another image's layers. It
+  /// fails with a `ContainerizationError` whose code is `invalidArgument` if
+  /// the layout doesn't contain exactly one image.
   pub async fn load_as(&self, directory: &Path, reference: &str, options: LoadAsOptions) -> Result<Image, Error> {
     let path = platform::path(directory)?;
     let (has_platform, platform) = containerization_oci::image::Platform::crossing(options.platform.as_ref());
@@ -458,8 +456,8 @@ impl ImageStore {
     .await
   }
 
-  /// `ImageStore.cleanUpOrphanedBlobs()`, which returns the names of the blobs it
-  /// deleted and the bytes it freed.
+  /// `ImageStore.cleanUpOrphanedBlobs()`, which returns the names of the
+  /// deleted blobs and the number of bytes freed.
   pub async fn clean_up_orphaned_blobs(&self) -> Result<(Vec<String>, u64), Error> {
     platform::awaiting(
       |completion| self.handle.clean_up_orphaned_blobs(completion),
@@ -480,7 +478,7 @@ impl ImageStore {
   }
 }
 
-/// Returns the `[Image]` that a result holds.
+/// Converts a result's `[Image]`.
 fn images(result: &ffi::CzResult) -> Vec<Image> {
   let images = result.images();
 

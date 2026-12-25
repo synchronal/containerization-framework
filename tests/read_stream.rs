@@ -7,7 +7,7 @@ use futures::FutureExt;
 use futures::StreamExt;
 
 #[test]
-fn streams_data_in_chunks_of_its_buffer_size() {
+fn chunk_by_buffer_size() {
   let stream = cfw::containerization_io::ReadStream::with_data(b"abcdefghij", 4).expect("a stream");
 
   assert_eq!(
@@ -17,7 +17,7 @@ fn streams_data_in_chunks_of_its_buffer_size() {
 }
 
 #[test]
-fn awaits_each_chunk() {
+fn await_chunks() {
   let stream = cfw::containerization_io::ReadStream::with_data(b"abcdefghij", 4).expect("a stream");
 
   assert_eq!(
@@ -27,12 +27,12 @@ fn awaits_each_chunk() {
 }
 
 #[test]
-fn loses_no_chunk_to_a_next_dropped_before_it_finishes() {
+fn drop_pending_next() {
   let stream = cfw::containerization_io::ReadStream::with_data(b"abcdefghij", 4).expect("a stream");
   let mut data_stream = stream.data_stream();
 
-  // One poll starts Swift's `next`, which may or may not finish by then.
-  // Either way the chunk it reads comes out first.
+  // One poll starts Swift's `next`, which may or may not finish during the
+  // poll. Either way, the chunk it reads is returned first.
   let first = data_stream.next().now_or_never().flatten();
   let rest = data_stream.blocking_iter().collect::<Vec<_>>();
 
@@ -43,7 +43,7 @@ fn loses_no_chunk_to_a_next_dropped_before_it_finishes() {
 }
 
 #[test]
-fn streams_a_file() {
+fn stream_file() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let file = directory.path().join("data.bin");
   let data: Vec<u8> = (0..=255).cycle().take(3000).collect();
@@ -62,14 +62,14 @@ fn streams_a_file() {
 }
 
 #[test]
-fn streams_nothing_when_empty() {
+fn empty_stream() {
   let stream = cfw::containerization_io::ReadStream::new().expect("a stream");
 
   assert_eq!(stream.data_stream().blocking_iter().count(), 0);
 }
 
 #[test]
-fn streams_again_only_after_a_reset() {
+fn reset_stream() {
   let stream = cfw::containerization_io::ReadStream::with_data(b"once", 2).expect("a stream");
 
   assert_eq!(stream.data_stream().blocking_iter().count(), 2);
@@ -88,7 +88,7 @@ fn streams_again_only_after_a_reset() {
 }
 
 #[test]
-fn says_which_file_it_could_not_stream() {
+fn open_missing_file() {
   let error = cfw::containerization_io::ReadStream::with_url(
     "/nowhere/data.bin".as_ref(),
     cfw::containerization_io::ReadStream::BUFFER_SIZE,

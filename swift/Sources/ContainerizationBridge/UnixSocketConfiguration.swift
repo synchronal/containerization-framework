@@ -1,7 +1,7 @@
 //===----------------------------------------------------------------------===//
-// `UnixSocketConfiguration`, from Containerization. It crosses whole, not
-// field by field, because Swift gives each one a private `id` when it is made
-// and stops a relay by that `id`.
+// Containerization's `UnixSocketConfiguration`. It is passed as a handle, not
+// field by field, because Swift assigns each one a private `id` at
+// initialization and uses the `id` to stop its relay.
 //===----------------------------------------------------------------------===//
 
 import Containerization
@@ -9,9 +9,11 @@ import Foundation
 // For `FilePermissions`.
 import SystemPackage
 
-/// Unchecked: the setters mutate `configuration`, and Rust's `&mut self` lets
-/// only one run at a time. Public because swift-bridge's glue for a Rust
-/// method that takes one is.
+/// Unchecked: the setters mutate `configuration`, but they take `&mut self` in
+/// Rust, so calls never overlap.
+///
+/// Public because swift-bridge generates public glue for the Rust methods that
+/// take a `CzUnixSocketConfiguration`.
 public final class CzUnixSocketConfiguration: @unchecked Sendable {
   var configuration: UnixSocketConfiguration
 
@@ -19,7 +21,7 @@ public final class CzUnixSocketConfiguration: @unchecked Sendable {
     self.configuration = configuration
   }
 
-  /// A copy, which keeps the `id`, as a copy of Swift's struct does.
+  /// Another handle, with a copy of the struct. The copy has the same `id`.
   func duplicate() -> CzUnixSocketConfiguration {
     CzUnixSocketConfiguration(configuration)
   }
@@ -73,8 +75,9 @@ extension SocketDirection {
   }
 }
 
-/// `UnixSocketConfiguration(source:destination:permissions:direction:)`. It
-/// can't fail, but returns a result so that Rust's stand-in elsewhere can.
+/// `UnixSocketConfiguration(source:destination:permissions:direction:)`. This
+/// can't fail on macOS. It returns a `CzResult` because the stub on other
+/// platforms does fail.
 func unixSocketConfiguration(
   source: RustStr,
   destination: RustStr,

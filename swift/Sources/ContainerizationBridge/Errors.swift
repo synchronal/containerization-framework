@@ -1,10 +1,10 @@
 //===----------------------------------------------------------------------===//
-// What a throwing call threw, read from a result that holds it.
+// Getters for the errors that Containerization throws.
 //
-// Rust asks for the error's Swift type, then reads that type's fields. Each
-// type's getters are in the file that binds its module, except
-// `ContainerizationError`'s, which are here. An error whose type Rust doesn't
-// bind crosses as its description.
+// Rust reads the error's Swift type with `errorType`, and then that type's
+// fields. The getters for each type are in the file that binds its module,
+// except `ContainerizationError`'s, which are here. An error of any other type
+// is passed as its description.
 //===----------------------------------------------------------------------===//
 
 import Containerization
@@ -57,7 +57,7 @@ extension CzResult {
     (taken() as POSIXError).code.rawValue
   }
 
-  // A `ContainerizationError`, field by field.
+  // `ContainerizationError`, field by field.
 
   func containerizationErrorCode() -> ContainerizationErrorCode {
     let code = (taken() as ContainerizationError).code
@@ -82,7 +82,7 @@ extension CzResult {
     (taken() as ContainerizationError).message
   }
 
-  /// The `cause`, or `Absent`.
+  /// Returns the `cause`, or `Absent` for `nil`.
   func containerizationErrorCause() -> CzResult {
     CzResult.holding((taken() as ContainerizationError).cause)
   }

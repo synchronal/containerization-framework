@@ -8,14 +8,14 @@ use std::fmt;
 
 macro_rules! kinds {
   ($($case:ident = $description:literal),* $(,)?) => {
-    /// `LinuxRLimit.Kind`. Each case is one of Swift's static properties.
+    /// `LinuxRLimit.Kind`. Each variant is a static property in Swift.
     #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
     pub enum Kind {
       $(#[doc = concat!("`", $description, "`.")] $case),*
     }
 
     impl Kind {
-      /// Every case, in the order Swift declares them.
+      /// Every variant, in Swift's declaration order.
       pub(crate) const ALL: &[Self] = &[$(Self::$case),*];
 
       /// `description`, the kind's OCI name, such as `RLIMIT_NOFILE`.
@@ -58,8 +58,8 @@ impl Kind {
     .map(|result| Self::from_description(&result.text()))
   }
 
-  /// Returns the case Swift described. It panics if Swift has a case Rust
-  /// lacks.
+  /// Returns the variant with this description. Panics if Swift has a kind that
+  /// this enum lacks.
   fn from_description(description: &str) -> Self {
     Self::ALL
       .iter()

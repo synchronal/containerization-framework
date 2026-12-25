@@ -1,4 +1,4 @@
-//! Stand-ins for `ContainerManager.swift`.
+//! Stubs for `ContainerManager.swift`.
 
 use super::CzImage;
 use super::CzImageStore;

@@ -1,5 +1,5 @@
-//! Stand-ins for `Model/SpecModel.swift` and `Model/Spec/`: the OCI runtime
-//! spec's types.
+//! Stubs for `Model/SpecModel.swift` and `Model/Spec/`: the OCI runtime spec
+//! readers.
 
 use super::CzResult;
 use crate::containerization_oci;

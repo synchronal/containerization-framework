@@ -1,11 +1,10 @@
 //===----------------------------------------------------------------------===//
-// What Containerization's value types compute: `Kernel.CommandLine`'s edits,
-// `Mount`'s copy, hash and cloud-hypervisor disk, `DNS`, `Hosts`,
-// `ExitStatus`, `LinuxRLimit.Kind`, `LinuxProcessConfiguration` and `Signal`.
-// How each type crosses is in `Model/`.
+// The methods of Containerization's value types: `Kernel.CommandLine`, `Mount`,
+// `DNS`, `Hosts`, `ExitStatus`, `LinuxRLimit.Kind`, `LinuxProcessConfiguration`
+// and `Signal`. Their conversions to and from Rust are in `Model/`.
 //
-// A process configuration crosses back the way the manager's configuration
-// does: Swift fills a Rust value with it and hands that to a Rust closure.
+// To return a process configuration, Swift fills a Rust value and passes it to
+// a Rust closure.
 //===----------------------------------------------------------------------===//
 
 import Containerization
@@ -146,8 +145,8 @@ func linuxProcessConfigurationFromImageConfig(
 
   return CzResult {
     fill(seed, from: LinuxProcessConfiguration(from: config))
-    // `receive` is from Rust's `platform::filled`, which only keeps the value
-    // and so never fails.
+    // `receive` comes from `platform::filled_process`, which only stores the
+    // value, so it never fails.
     _ = receive.call(seed)
     return ()
   }
@@ -162,8 +161,8 @@ func linuxProcessConfigurationSetTerminalIO(
     var configuration = try LinuxProcessConfiguration(process)
     configuration.setTerminalIO(terminal: terminal.terminal)
     fill(process, from: configuration)
-    // `receive` is from Rust's `platform::filled`, which only keeps the value
-    // and so never fails.
+    // `receive` comes from `platform::filled_process`, which only stores the
+    // value, so it never fails.
     _ = receive.call(process)
     return ()
   }

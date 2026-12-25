@@ -8,8 +8,8 @@ use std::hash::Hasher;
 use std::path::Path;
 use std::path::PathBuf;
 
-/// `Bundle`, an OCI bundle on disk. Swift's only stored property is its path,
-/// so [`PartialEq`] and [`Hash`] compare paths.
+/// `Bundle`, an OCI bundle on disk. The path is the Swift type's only stored
+/// property, so [`PartialEq`] and [`Hash`] use the path.
 pub struct Bundle {
   handle: ffi::CzBundle,
   path: PathBuf,
@@ -28,8 +28,8 @@ impl Bundle {
     )
   }
 
-  /// `Bundle.create(path:spec:)` with `Data`, which is written as
-  /// `config.json` without checking that it is a valid spec.
+  /// The `Bundle.create(path:spec:)` overload for `Data`, which writes `spec`
+  /// as `config.json` without validating it.
   pub fn create_from_data(path: &Path, spec: &[u8]) -> Result<Self, Error> {
     Self::at(
       ffi::cz_bundle_create_from_data(platform::path(path)?, spec.to_vec()),
@@ -37,7 +37,7 @@ impl Bundle {
     )
   }
 
-  /// `Bundle.load(path:)`, which fails if nothing is at `path`.
+  /// `Bundle.load(path:)`, which fails if `path` doesn't exist.
   pub fn load(path: &Path) -> Result<Self, Error> {
     Self::at(
       ffi::cz_bundle_load(platform::path(path)?),
@@ -89,7 +89,7 @@ impl Bundle {
   }
 }
 
-/// Swift's `Bundle` is a struct, so a copy is the same bundle.
+/// Clones refer to the same bundle, like copies of the Swift struct.
 impl Clone for Bundle {
   fn clone(&self) -> Self {
     Self {

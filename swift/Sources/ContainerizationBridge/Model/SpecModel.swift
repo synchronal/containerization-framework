@@ -1,10 +1,10 @@
 //===----------------------------------------------------------------------===//
-// The OCI runtime spec's types: Rust's read into ContainerizationOCI's, and
-// ContainerizationOCI's read back by Rust field by field. An enum crosses as
-// its `rawValue`.
+// Conversions from Rust's OCI runtime spec types to ContainerizationOCI's, and
+// getters for ContainerizationOCI's types, which Rust reads field by field.
+// Enums are passed as their `rawValue`s.
 //
-// This file holds `Spec` itself, `Root` and `RuntimeSpecVersion`. The types
-// `Spec` holds are in `Spec/`, one file per file of
+// This file contains `Spec`, `Root` and `RuntimeSpecVersion`. The types of
+// `Spec`'s other fields are in `Spec/`, which has one file for each file in
 // `bridge::accessors::spec`.
 //===----------------------------------------------------------------------===//
 

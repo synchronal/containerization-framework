@@ -1,4 +1,4 @@
-//! Stand-ins for `VolumeSubpath.swift`.
+//! Stubs for `VolumeSubpath.swift`.
 
 use super::CzResult;
 

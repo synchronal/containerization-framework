@@ -9,8 +9,7 @@ use crate::platform;
 use crate::platform::ffi;
 use std::path::Path;
 
-/// `EXT4Unpacker`. It is a value because Swift's is a struct, and its fields
-/// aren't public because Swift's aren't.
+/// `EXT4Unpacker`. As in Swift, its fields aren't public.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EXT4Unpacker {
   pub(crate) capacity_in_bytes: u64,

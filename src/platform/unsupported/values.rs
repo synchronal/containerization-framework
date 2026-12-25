@@ -1,4 +1,4 @@
-//! Stand-ins for `Values.swift`: what Containerization's value types compute.
+//! Stubs for `Values.swift`: the methods of Containerization's value types.
 
 use super::CzResult;
 use super::CzTerminal;

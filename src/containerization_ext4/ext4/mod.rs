@@ -1,6 +1,6 @@
-//! `EXT4`, the namespace `ContainerizationEXT4`'s types are nested in.
-//! `EXT4Reader.readFile` and `Formatter`'s methods take their defaulted
-//! arguments in options structs, in [`ext4_reader`] and [`formatter`].
+//! `EXT4`, the namespace for most `ContainerizationEXT4` types. The options
+//! structs for `EXT4Reader.readFile` and `Formatter`'s methods are in
+//! [`ext4_reader`] and [`formatter`].
 
 mod error;
 pub mod ext4_reader;

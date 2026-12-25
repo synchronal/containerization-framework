@@ -3,11 +3,9 @@
 Rust bindings for Apple's [Containerization] framework, which runs each
 Linux container in its own lightweight VM.
 
-The Rust API mirrors Containerization's Swift API as closely as it can.
-Modules, types and methods are named after their Swift counterparts, with
-modules and methods in snake case to match Rust norms. Nested Swift types,
-such as `LinuxContainer.Configuration`, are in modules named after their
-parents, for example
+The Rust API mirrors the Swift API. Modules, types and methods keep their Swift
+names, with modules and methods in snake case. A nested Swift type, such as
+`LinuxContainer.Configuration`, is in a module named after its parent:
 `containerization::container::linux_container::Configuration`.
 
 ```rust,no_run
@@ -54,8 +52,9 @@ println!("{status:?}");
 Ok::<(), cfw::Error>(())
 ```
 
-Thrown errors are returned as `cfw::Error`. Swift's error arrives in
-`Error::Swift` as a `cfw::error::SwiftError`, with a case for each Swift error:
+Fallible calls return `cfw::Error`. An error thrown by Swift is
+`Error::Swift`, which contains a `cfw::error::SwiftError` with a variant for
+each bound Swift error type:
 
 ```rust,no_run
 use containerization_framework as cfw;
@@ -78,11 +77,10 @@ process exits.
 
 ## Async
 
-Each of Swift's `async` methods is an `async fn` in Rust. Swift runs the call
-on its own threads and wakes the future when the call finishes, so they may be
-used with any async executor. `cfw::task::block_on`, or the `block_on` method
-that `cfw::task::BlockOn` adds to every future, waits for it on the calling
-thread instead, as in the above example.
+Swift's `async` methods are bound as `async fn`s. Swift runs each call on its
+own threads and wakes the future on completion, so the futures work with any
+executor. To wait synchronously, use `cfw::task::block_on`, or the `block_on`
+method that `cfw::task::BlockOn` adds to every future, as in the example above.
 
 ```rust,no_run
 use containerization_framework as cfw;
@@ -95,57 +93,54 @@ async fn run(container: &cfw::containerization::container::LinuxContainer) -> Re
 }
 ```
 
-Like any Rust future, one does nothing until it is polled: Swift's call starts
-on the first poll. The future borrows its arguments, and it is `Send` when
-what it borrows is `Sync`. Swift duplicates the descriptors in a process
-configuration when the call starts, so keep them open until the future has
-been polled.
+Futures are lazy: the Swift call starts on the first poll. A future borrows its
+arguments, and is `Send` if the borrowed values are `Sync`. Swift duplicates
+the file descriptors in a process configuration when the call starts, so keep
+them open until the first poll.
 
-Dropping a future after its first poll and before it finishes cancels Swift's
-call. Swift's cancellation is cooperative, so the call may go on for a while,
-and a call cancelled partway leaves whatever Swift leaves. A few calls are safe
-only while Rust's borrow keeps everything else isolated:
-`ContainerManager::create` and its siblings, which take `&mut self` for Swift's
-`mutating` methods, and `ext4::Formatter::unpack` and `unpack_reader`, whose
-Swift values aren't `Sendable`. Dropping one of their futures after its first
-poll cancels Swift's call and then blocks until it returns.
+Dropping a future after its first poll cancels the Swift call. Cancellation in
+Swift is cooperative, so the call may continue running after the drop, and the
+crate doesn't undo a partially completed operation. For some methods the drop
+also blocks until the Swift call returns, because the call needs exclusive
+access to a value it borrows. These are `ContainerManager::create` and its
+variants, which are `mutating` in Swift, and `ext4::Formatter::unpack` and
+`unpack_reader`, whose Swift types aren't `Sendable`.
 
-Calling `block_on` on a thread of an async runtime blocks that thread, as any
-blocking call does. Calling it inside a closure that Swift runs on its own
-threads can leave Swift with no thread to finish the call on, so each
-closure's docs say whether it may.
+`block_on` blocks the calling thread, including an async runtime's worker
+thread. Swift runs some closures on its cooperative thread pool, and calling
+`block_on` in one of them can deadlock by exhausting the pool. Each method that
+takes a closure documents whether the closure may block.
 
 `DataStream` (returned by `ReadStream::data_stream`) and `VsockListener`
-implement `futures_core::Stream`, matching Swift's async sequences. Each
-stream has at most one Swift `next` call in flight. If a pending
-`StreamExt::next` future is dropped, for example by `select!`, the call stays
-in flight and the next poll returns its item, so nothing is lost. For blocking
-use, `blocking_iter()` returns an `Iterator` that waits for each item. The
-streams don't implement `Iterator` directly, because a type that implements
-both traits makes `.next()` ambiguous when `StreamExt` is in scope.
+implement `futures_core::Stream`, matching Swift's async sequences. Each stream
+has at most one Swift `next` call in flight. Dropping a pending
+`StreamExt::next` future, for example in `select!`, doesn't lose an item: the
+call stays in flight, and the next poll returns its result. For blocking use,
+`blocking_iter()` returns an `Iterator`. The streams don't implement `Iterator`
+themselves, because `.next()` would be ambiguous when `StreamExt` is in scope.
 
 ## Requirements
 
-- macOS 26 on Apple silicon, with Xcode 26 to build. On macOS the crate builds
-  only on and for `aarch64-apple-darwin`, and any other target fails with a
-  message saying so.
-- A network connection on the first build. The build script compiles the
-  bundled Swift package, and SwiftPM fetches Containerization and its
-  dependencies at the versions pinned in the `Package.resolved` that ships
-  with this crate.
+- macOS 26 on Apple silicon, and Xcode 26 to build. On macOS, the build script
+  rejects any host or target other than `aarch64-apple-darwin`.
+- Network access on the first build. The build script compiles the bundled
+  Swift package, and SwiftPM fetches Containerization and its dependencies at
+  the versions pinned in the bundled `Package.resolved`.
 
-This crate compiles on other platforms, but every call that would reach Swift
-instead returns `Error::Unavailable`. Values built purely in Rust, such as
-`IPv4Address::new` or `Descriptor::new`, work as usual across platforms.
+The crate compiles on other platforms, where every call into Swift returns
+`Error::Unavailable`. Constructors implemented in Rust, such as
+`IPv4Address::new` and `Descriptor::new`, work on every platform.
 
 ## Codesigning
 
-**A binary using this crate must carry the `com.apple.security.virtualization`
-entitlement.** Without it Virtualization.framework refuses to start a VM, and
-`LinuxContainer::create` fails.
+**A binary that uses this crate must have the
+`com.apple.security.virtualization` entitlement.** Without it,
+Virtualization.framework refuses to start a VM and `LinuxContainer::create`
+fails.
 
-This crate ships a `containerization.entitlements` file. A rebuild drops the
-signature, so pass that file, or a copy of it, to `codesign` after every build:
+Rebuilding a binary discards its signature, so sign it after every build. Use
+the `containerization.entitlements` file that ships with this crate, or a copy
+of it:
 
 ```sh
 cargo build --release
@@ -153,176 +148,174 @@ codesign --force --sign - --entitlements containerization.entitlements \
   target/release/your-binary
 ```
 
-Signing ad hoc (`--sign -`) grants the entitlement, but gives the binary a new
-code identity on every rebuild, so anything keyed to that identity, such as
-Keychain access, prompts again. Sign with a development identity to keep it
-stable.
+An ad hoc signature (`--sign -`) grants the entitlement, but its code identity
+changes on every rebuild. macOS then repeats any prompt tied to that identity,
+such as the one for Keychain access. Sign with a development identity to keep
+it stable.
 
 ## Linking
 
-This crate links the Swift runtime dynamically, as
-`@rpath/libswift_Concurrency.dylib`, which dyld finds in `/usr/lib/swift`.
-Every binary that links this crate, including your crates' test binaries,
-needs that rpath, or it builds and then dies in dyld at launch.
+This crate links the Swift runtime dynamically as
+`@rpath/libswift_Concurrency.dylib`. Every binary that links the crate,
+including your test binaries, needs `/usr/lib/swift` in its rpath. Without it,
+the binary builds, but dyld fails to load the library at launch.
 
-A build script's link arguments reach only its own package's targets, so set
-the rpath in your `.cargo/config.toml`, where a rustflag covers every target:
+A build script's linker arguments apply only to its own package, so set the
+rpath in your `.cargo/config.toml`, where it applies to every target:
 
 ```toml
 [target.'cfg(target_os = "macos")']
 rustflags = ["-C", "link-arg=-Wl,-rpath,/usr/lib/swift"]
 ```
 
-## Shape
+## Modules
 
-- `containerization`, in five groups. `image`: `ImageStore`, `Image`,
-  `image::Description`, `InitImage`, `KernelImage`, `EXT4Unpacker`. `vm`:
-  `Kernel`, `SystemPlatform`, `VMConfiguration`, `VMResources`, `BootLog`,
-  `VZVirtualMachineManager`, `VZVirtualMachineInstance`, `Vminitd`,
-  `VsockListener`. `network`:
-  `VmnetNetwork`, `NATInterface`, `Interface`, `DNS`, `Hosts`. `container`:
-  `ContainerManager`, `LinuxContainer`, `LinuxPod`, `Mount`, and their
-  configuration types (`linux_container::Configuration`, ...).
-  `process`: `LinuxProcess`, `LinuxProcessConfiguration`, `Signal`,
-  `LinuxCapabilities`, `ExitStatus`.
-- `containerization_oci`, in four groups. `content`: `LocalContentStore`,
-  `Content`, `ContentWriter`. `image`: `Descriptor`, `Platform`, `Reference`,
-  `Manifest`. `client`: `RegistryClient`, `Authentication`, `KeychainHelper`.
-  `runtime`: `Spec` and their types, `Bundle`, `State`, `User`.
+- `containerization`
+  - `image`: `ImageStore`, `Image`, `image::Description`, `InitImage`,
+    `KernelImage`, `EXT4Unpacker`.
+  - `vm`: `Kernel`, `SystemPlatform`, `VMConfiguration`, `VMResources`,
+    `BootLog`, `VZVirtualMachineManager`, `VZVirtualMachineInstance`,
+    `Vminitd`, `VsockListener`.
+  - `network`: `VmnetNetwork`, `NATInterface`, `Interface`, `DNS`, `Hosts`.
+  - `container`: `ContainerManager`, `LinuxContainer`, `LinuxPod`, `Mount`,
+    and their configuration types, such as `linux_container::Configuration`.
+  - `process`: `LinuxProcess`, `LinuxProcessConfiguration`, `Signal`,
+    `LinuxCapabilities`, `ExitStatus`.
+- `containerization_oci`
+  - `content`: `LocalContentStore`, `Content`, `ContentWriter`.
+  - `image`: `Descriptor`, `Platform`, `Reference`, `Manifest`.
+  - `client`: `RegistryClient`, `Authentication`, `KeychainHelper`.
+  - `runtime`: `Spec` and its nested types, `Bundle`, `State`, `User`.
 - `containerization_archive`: `ArchiveReader`, `ArchiveWriter`, `WriteEntry`,
-  and their formats and filters.
+  and the archive formats and filters.
 - `containerization_error`: `ContainerizationError` and its `Code`, which
   `Error::is_code` checks.
 - `containerization_ext4`: `ext4::Formatter`, `ext4::EXT4Reader`,
   `ext4::SuperBlock`, `ext4::Inode`, `ext4::JournalConfig`,
   `FileTimestamps`.
-- `containerization_extras`: in `address`, `IPv4Address`, `IPv6Address`,
-  `IPAddress`, `Prefix`, `CIDRv4`, `CIDRv6`, `CIDR` and `MACAddress`; at the
-  root, `InterfaceAddress`, `LinkRoute`, `DefaultRoute`, `ProgressEvent` and
-  `ProgressHandler`; and `proxy_utils`.
+- `containerization_extras`: `InterfaceAddress`, `LinkRoute`, `DefaultRoute`,
+  `ProgressEvent`, `ProgressHandler` and `proxy_utils`.
+  - `address`: `IPv4Address`, `IPv6Address`, `IPAddress`, `Prefix`, `CIDRv4`,
+    `CIDRv6`, `CIDR`, `MACAddress`.
 - `containerization_io`: `ReadStream`.
-- `containerization_os`: `Terminal`, `sysctl`, `file`, `file_descriptor_ops`,
-  `keychain::KeychainQuery`, and in `linux`, `CapabilityName`, `CapabilitySet`,
-  `ProcNetSnmp` and `binfmt`.
-- `cloud_hypervisor`: in `device`, `DiskConfig` and `ImageType`, which
-  `Mount::ch_disk_config` returns.
-- `containerization_test_support`: `NBDServer`, which serves a file as a
-  network block device for tests.
+- `containerization_os`: `Terminal`, `sysctl`, `file`, `file_descriptor_ops`
+  and `keychain::KeychainQuery`.
+  - `linux`: `CapabilityName`, `CapabilitySet`, `ProcNetSnmp`, `binfmt`.
+- `cloud_hypervisor`
+  - `device`: `DiskConfig` and `ImageType`, which describe the disk returned by
+    `Mount::ch_disk_config`.
+- `containerization_test_support`: `NBDServer`, a network block device server
+  for tests.
 
-A few things work differently because Rust can't express them the way Swift
-does:
+## Differences from Swift
 
-- Rust has no default arguments, so `ContainerManager.create`'s optional
-  arguments are fields of `container::container_manager::CreateOptions`, whose
-  `Default` uses Swift's default values. An initializer's options struct is
-  named after its type, such as `ContainerManagerOptions`, and a method's is
-  named after the Rust method, such as `CreateWithRootfsOptions`. Only a
-  function with two or more defaulted arguments takes an options struct. One
-  with a single defaulted argument takes it as a plain parameter, and its doc
-  gives Swift's default.
-- Rust has no overloading either. Where Swift overloads a name, the second
-  Rust method adds a suffix naming the argument that tells them apart:
+- **Default arguments.** A function with two or more defaulted arguments takes
+  an options struct whose `Default` matches Swift's defaults, such as
+  `container::container_manager::CreateOptions` for `ContainerManager.create`.
+  The struct is named after the type for an initializer
+  (`ContainerManagerOptions`), and after the Rust method otherwise
+  (`CreateWithRootfsOptions`). A single defaulted argument is a plain
+  parameter, and the method's docs state Swift's default.
+- **Overloads.** One overload keeps the Swift name. The others are named after
+  the argument label that distinguishes them:
   `ContainerManager.create(_:image:rootfs:...)` is `create_with_rootfs`, and
-  `ImageStore(path:contentStore:)` is `ImageStore::with_content_store`. Where
-  the overloads differ only in taking a closure, as with
-  `LinuxContainer.exec`, the one taking a closure ends in `_with`.
-- Where Swift takes a `ReaderStream` or `Writer` for a process's `stdin`,
-  `stdout` and `stderr`, Rust takes a file descriptor. Swift uses a duplicate
-  of it, made when the call starts on the future's first poll, so you keep
-  yours open until then and close it yourself.
-- `ContainerManager.create` takes a Rust closure. It receives the
-  configuration the manager has prepared and runs on a Swift thread, so it
-  must be `Send + 'static`. So must `LocalContentStore.ingest`'s body and a
-  `ProgressHandler`, and a `ProgressHandler` must also be `Sync`. Each
-  method's docs say whether its closure may call back into this crate. A
-  closure that Swift awaits, such as `ingest`'s body, runs off Swift's pool
-  and may block on a future. A configuration closure runs on the pool and
-  must not.
-- Swift's configuration closures can throw, so Rust's return
-  `Result<(), Error>`. To throw, return `Err(Error::failed(...))`. An error
-  the closure returns is the one the call returns.
-- `Content.decode()` is generic over Swift's `Decodable`, which Rust can't
-  call. Read `Content::data` and decode the bytes yourself.
-- Swift computes everything about an address, from parsing it to its
-  `description` and `isLoopback`. Each of those calls Swift and returns a
-  `Result`, which is why addresses have a `description` method rather than
-  `Display`. Their `PartialOrd` and `Platform`'s `PartialEq` call Swift's
-  operators too, so off macOS, comparing them panics.
-- Where Swift's initializer checks or changes a value, as with `Prefix`,
-  `CIDRv4`, `CIDRv6` and `MACAddress`, only Swift makes one, so their fields
-  are read through getters.
+  `ImageStore(path:contentStore:)` is `ImageStore::with_content_store`. An
+  overload that differs only in taking a closure ends in `_with`, such as
+  `LinuxContainer::exec_with`.
+- **Process I/O.** `stdin`, `stdout` and `stderr` are file descriptors instead
+  of `ReaderStream`s and `Writer`s. Swift duplicates them on the future's first
+  poll. The caller keeps ownership of the originals and closes them.
+- **Closures.** Swift calls closures on its own threads, so configuration
+  closures, the body of `LocalContentStore::ingest` and `ProgressHandler`s must
+  be `Send + 'static`, and `ProgressHandler`s must also be `Sync`. Swift awaits
+  `ingest` bodies and progress handlers, which run outside its cooperative
+  thread pool and may block on a future. Configuration closures run on the pool
+  and must not. Each method documents whether its closure may call back into
+  this crate.
+- **Throwing closures.** Configuration closures return `Result<(), Error>`,
+  because Swift's can throw. The method returns the closure's error. Create one
+  with `Error::failed(...)`.
+- **Decoding content.** `Content.decode()` isn't bound, because it is generic
+  over Swift's `Decodable`. Decode the bytes returned by `Content::data`
+  instead.
+- **Addresses and platforms.** Swift parses, formats and classifies addresses,
+  so methods such as `description` and `is_loopback` return a `Result`, and the
+  types don't implement `Display`. `PartialOrd` for addresses and `PartialEq`
+  for `Platform` also call Swift, and panic off macOS.
+- **Validated types.** Swift's initializers validate or normalize `Prefix`,
+  `CIDRv4`, `CIDRv6` and `MACAddress`, so their fields are private and have
+  getters.
 
 ## OCI runtimes
 
-An OCI runtime, and with it a seccomp profile, can be configured. Swift refuses
-a seccomp profile without an OCI runtime path, and the runtime has to be in the
-init image. The init image Apple publishes has no `runc`, so such a container
-fails to start unless you build an init image with one.
+A container can run under an OCI runtime, optionally with a seccomp profile.
+Swift rejects a seccomp profile without an OCI runtime path, and the runtime
+must be in the init image. Apple's published init image doesn't include `runc`,
+so to use it, build an init image that does. Otherwise the container fails to
+start.
 
 ## Versioning
 
-The init image's `vminitd` must match the Containerization release this crate
-builds against (0.61.0, in `swift/Package.swift`): they share a protocol, and a
-mismatch fails at runtime rather than at build time. As in Containerization,
-the caller chooses the kernel and the init image.
+The init image's `vminitd` must match the Containerization release that this
+crate builds against (0.61.0, pinned in `swift/Package.swift`). They share a
+protocol, and a mismatch fails at runtime, not at build time. As in
+Containerization, the caller chooses the kernel and the init image.
 
-The `versions` module says which releases to download. `INIT_IMAGE` is the
-init image Apple publishes for the pinned release. `KERNEL_ARCHIVE_URL` is the
-Kata Containers archive whose kernel Containerization's Makefile uses,
-`KERNEL_ARCHIVE_SHA256` is the archive's SHA256 digest, and
-`KERNEL_IN_ARCHIVE` is the kernel's path inside it.
+The `versions` module identifies the releases to use. `INIT_IMAGE` is the init
+image that Apple publishes for the pinned release. `KERNEL_ARCHIVE_URL` is the
+Kata Containers archive that Containerization's Makefile downloads its kernel
+from, `KERNEL_ARCHIVE_SHA256` is the archive's SHA256 digest, and
+`KERNEL_IN_ARCHIVE` is the kernel's path in the archive.
 
 ## Development
 
-Besides Xcode 26, working on this crate needs a few tools. The `Brewfile`
-installs [medic], and `medic doctor` then checks for the rest: the Rust
-toolchain pinned in `rust-toolchain.toml`, `cargo-nextest`, `cargo-audit`,
-`cargo-outdated`, and the `aarch64-unknown-linux-gnu` target (used to verify
-that the crate compiles off macOS). `bin/dev/test-integration` also needs
-`python3`, and the Swift scripts need the `swift-format` that ships with Xcode.
+Development requires Xcode 26 and a few other tools. The `Brewfile` installs
+[medic], and `medic doctor` checks for the rest: the Rust toolchain pinned in
+`rust-toolchain.toml`, `cargo-nextest`, `cargo-audit`, `cargo-outdated`, and
+the `aarch64-unknown-linux-gnu` target, which is used to verify that the crate
+compiles off macOS. `bin/dev/test-integration` also requires `python3`, and the
+Swift scripts require the `swift-format` that ships with Xcode.
 
-`medic audit` runs the checks, lints and formatters, and `medic test` runs the
-unit tests and the doctests. Nextest doesn't run doctests, so
-`cargo test --doc` runs them separately.
+`medic audit` runs the checks, lints and formatters. `medic test` runs the unit
+tests with nextest, and the doctests with `cargo test --doc`, because nextest
+doesn't support them.
 
-Setting `DEVELOPMENT_TEAM` to an Apple developer team ID makes
-`bin/dev/sign` sign test binaries with that team's identity instead of ad hoc.
-An ad hoc signature changes with every build, and the keychain asks again for
-each new one.
+If `DEVELOPMENT_TEAM` is set to an Apple developer team ID, `bin/dev/sign`
+signs test binaries with that team's identity instead of ad hoc. An ad hoc
+signature changes on every build, so the keychain prompts for access again
+after each one.
 
 ## Testing
 
-`cargo nextest run` runs the unit tests. They also check Rust's copies of Swift
-values, such as raw values, defaults and struct layouts, against Swift.
+`cargo nextest run` runs the unit tests, including those that compare Rust's
+constants, defaults and struct layouts with Swift's.
 
-The suites in `tests/` call into the real framework, so they sit behind the
-`integration` feature and run through `bin/dev/test-integration`. Some only ask
-Swift for values, while others boot real containers and VMs. The script signs
-each test binary with `containerization.entitlements` first, because the
-entitlement is checked against the calling process. Run the suites only through
-the script: a test binary that cargo rebuilds after the script signed it has no
-entitlement, and its VMs fail to start.
+The suites in `tests/` call the real framework. They require the `integration`
+feature and run through `bin/dev/test-integration`. Some only read values from
+Swift, while others boot VMs. The script signs each test binary with
+`containerization.entitlements`, because macOS checks the entitlement of the
+calling process. Always run the suites through the script: if cargo rebuilds a
+test binary afterwards, the binary loses its entitlement and can't start a VM.
 
-Those tests share an image store at `~/.cache/containerization-framework-tests`,
-which is kept between runs. Before the tests that boot a VM, nextest runs
-`bin/dev/prepare-integration` as a setup script, which downloads the kernel into
-the store. The tests then pull the init image and `alpine:3` themselves, and
-the registry tests talk to Docker Hub. A first run therefore needs the network,
-and later runs reuse the store. The store's directory can be deleted at any
-time.
+The suites share an image store at `~/.cache/containerization-framework-tests`.
+It persists between runs and can be deleted at any time. Before the tests that
+boot a VM, nextest runs `bin/dev/prepare-integration` as a setup script, which
+downloads the kernel into the store. The tests pull the init image and
+`alpine:3` themselves, so the first run needs network access. The registry
+tests always connect to Docker Hub.
 
-Two tests open Containerization's default image store, and in doing so create
+Two tests open Containerization's default image store, which creates
 `~/Library/Application Support/com.apple.containerization` if it is missing.
-The keychain and registry tests add items to the login keychain and remove
-them afterward, so macOS may ask to allow the test binary access to it. Signing
-with `DEVELOPMENT_TEAM` set lets an allowed binary stay allowed across builds.
-The tests that need a vmnet network pass without checking anything on a host
-whose process lacks the vmnet entitlement, and say so in their output.
+The keychain and registry tests add items to the login keychain and then remove
+them, so macOS may prompt for keychain access. With `DEVELOPMENT_TEAM` set, the
+granted access persists across builds. If the process lacks the vmnet
+entitlement, the tests that need a vmnet network print a message and pass
+without checking anything.
 
 ## License
 
-MIT. Containerization itself is Apache-2.0 and is fetched at build time, not
-vendored here.
+MIT. Containerization is licensed under Apache-2.0. It is fetched at build time
+rather than vendored.
 
 [Containerization]: https://github.com/apple/containerization
 [medic]: https://github.com/synchronal/medic-rs

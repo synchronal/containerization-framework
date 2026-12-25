@@ -4,11 +4,11 @@ use crate::platform::ffi;
 use std::path::Path;
 
 /// `NBDServer`, a minimal network block device server for tests. It serves a
-/// file as a block device over a Unix socket or TCP, and [`Self::url`] is the
-/// source to give a block [`Mount`] or an NBD pod volume.
+/// file as a block device over a Unix socket or TCP. Use [`Self::url`] as the
+/// source of a block [`Mount`] or an NBD pod volume.
 ///
-/// Swift's has no `deinit`, so a server that is dropped without
-/// [`Self::stop`] keeps serving until the process exits.
+/// The Swift class has no `deinit`, so a server dropped without calling
+/// [`Self::stop`] continues to run until the process exits.
 ///
 /// [`Mount`]: crate::containerization::container::Mount
 pub struct NBDServer {
@@ -17,13 +17,13 @@ pub struct NBDServer {
 
 opaque_debug!(NBDServer);
 
-// Swift's `NBDServer` is a `Sendable` final class.
+// Swift's `NBDServer` is `Sendable`.
 unsafe impl Send for NBDServer {}
 unsafe impl Sync for NBDServer {}
 
 impl NBDServer {
   /// `NBDServer(filePath:socketPath:logger:)`, which serves `file_path` on a
-  /// Unix socket at `socket_path`, replacing any file already there.
+  /// Unix socket at `socket_path`, replacing any existing file.
   pub fn new(file_path: &Path, socket_path: &Path) -> Result<Self, Error> {
     Self::made(
       ffi::cz_nbd_server_new(platform::path(file_path)?, platform::path(socket_path)?),
@@ -32,7 +32,7 @@ impl NBDServer {
   }
 
   /// `NBDServer(filePath:port:logger:)`, which serves `file_path` over TCP on
-  /// 127.0.0.1. Port 0 binds a free port, which [`Self::url`] names.
+  /// 127.0.0.1. Port 0 binds a free port, which is included in [`Self::url`].
   pub fn with_port(file_path: &Path, port: u16) -> Result<Self, Error> {
     Self::made(
       ffi::cz_nbd_server_with_port(platform::path(file_path)?, port),

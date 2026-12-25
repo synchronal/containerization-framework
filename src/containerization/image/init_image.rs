@@ -78,7 +78,7 @@ impl InitImage {
   }
 }
 
-/// Swift's `InitImage` is a struct, so a copy names the same image.
+/// Clones refer to the same image, like copies of the Swift struct.
 impl Clone for InitImage {
   fn clone(&self) -> Self {
     Self {

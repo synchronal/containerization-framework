@@ -20,8 +20,8 @@ pub struct ArchiveReader {
 
 opaque_debug!(ArchiveReader);
 
-// Swift's `ArchiveReader` is a class that isn't `Sendable`; Rust's isn't
-// `Sync`, so one call runs at a time.
+// `ArchiveReader` isn't `Sendable` in Swift. Rust's `ArchiveReader` isn't
+// `Sync`, so calls never overlap.
 unsafe impl Send for ArchiveReader {}
 
 impl ArchiveReader {
@@ -41,8 +41,8 @@ impl ArchiveReader {
     )
   }
 
-  /// `ArchiveReader(format:filter:fileHandle:)`. The reader owns
-  /// `file_handle`, and closes it.
+  /// `ArchiveReader(format:filter:fileHandle:)`. The reader takes ownership of
+  /// `file_handle` and closes it.
   pub fn with_file_handle(format: Format, filter: Filter, file_handle: OwnedFd) -> Result<Self, Error> {
     Self::opened(
       ffi::cz_archive_reader_with_file_handle(format.raw_value(), filter.raw_value(), file_handle.into_raw_fd()),
@@ -88,8 +88,8 @@ impl ArchiveReader {
     platform::get(self.handle.throw_if_stream_failed(), "read an archive").map(drop)
   }
 
-  /// `ArchiveReader.extractContents(to:)`. It returns the member paths it
-  /// rejected.
+  /// `ArchiveReader.extractContents(to:)`. Returns the paths of the members
+  /// that Swift rejected.
   pub fn extract_contents(&self, to: &Path) -> Result<Vec<String>, Error> {
     platform::get(
       self.handle.extract_contents(platform::path(to)?),
@@ -117,8 +117,8 @@ impl<'a> IntoIterator for &'a ArchiveReader {
   }
 }
 
-/// An entry and its data, as Swift's iterator and `extractFile` return them.
-/// Swift makes each entry with `WriteEntry()`, so it doesn't use the archive.
+/// Reads an entry and its data. Swift creates the entry with `WriteEntry()`,
+/// so it doesn't borrow the archive.
 fn read(result: &ffi::CzResult) -> (WriteEntry<'static>, Vec<u8>) {
   (
     WriteEntry {
@@ -148,8 +148,8 @@ impl std::iter::Iterator for Iterator<'_> {
   }
 }
 
-/// `ArchiveReader.StreamingIterator`. Each entry's reader reads from the
-/// archive's current entry, so read it before taking the next.
+/// `ArchiveReader.StreamingIterator`. Each [`ArchiveEntryReader`] reads the
+/// archive's current entry, so consume it before advancing the iterator.
 pub struct StreamingIterator<'a> {
   handle: ffi::CzStreamingIterator,
   reader: PhantomData<&'a ArchiveReader>,

@@ -1,7 +1,6 @@
 #![cfg(feature = "integration")]
 
-//! `ContainerizationOCI`'s runtime spec, each value crossing to Swift and
-//! back.
+//! `ContainerizationOCI`'s runtime spec types, and conversions to them.
 
 mod support;
 
@@ -10,7 +9,7 @@ use containerization_framework as cfw;
 use support::map;
 use support::strings;
 
-/// A `Spec` with every field set, and none at its default.
+/// A `Spec` with every top-level field set to a non-default value.
 fn full_spec() -> oci::runtime::Spec {
   let hook =
     |path: &str| oci::runtime::Hook::new(path, strings(&[path, "--flag"]), strings(&["TOKEN=secret"]), Some(5));
@@ -176,7 +175,7 @@ fn full_spec() -> oci::runtime::Spec {
 }
 
 #[test]
-fn round_trips_a_spec_through_a_bundle() {
+fn bundle_round_trip() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let path = directory.path().join("bundle");
   let spec = full_spec();
@@ -202,7 +201,7 @@ fn round_trips_a_spec_through_a_bundle() {
 }
 
 #[test]
-fn round_trips_a_spec_of_defaults() {
+fn default_spec_round_trip() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let bundle = oci::runtime::Bundle::create(directory.path(), &oci::runtime::Spec::default()).expect("a bundle");
 
@@ -210,7 +209,7 @@ fn round_trips_a_spec_of_defaults() {
 }
 
 #[test]
-fn writes_a_bundles_config_as_given() {
+fn bundle_from_data() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let bundle = oci::runtime::Bundle::create_from_data(directory.path(), b"not a spec").expect("a bundle");
 
@@ -219,7 +218,7 @@ fn writes_a_bundles_config_as_given() {
 }
 
 #[test]
-fn makes_a_process_from_an_image_config() {
+fn process_from_image_config() {
   let config = oci::image::ImageConfig {
     user: Some("nobody".to_string()),
     env: Some(strings(&["PATH=/bin"])),
@@ -242,7 +241,7 @@ fn makes_a_process_from_an_image_config() {
 }
 
 #[test]
-fn describes_a_process_and_a_hook_without_their_secrets() {
+fn redact_environment() {
   let process = oci::runtime::Process {
     env: strings(&["TOKEN=secret"]),
     ..Default::default()
@@ -258,7 +257,7 @@ fn describes_a_process_and_a_hook_without_their_secrets() {
 }
 
 #[test]
-fn decodes_a_seccomp_profile() {
+fn decode_seccomp_profile() {
   let profile = oci::runtime::LinuxSeccomp::decode(
     br#"{
       "defaultAction": "SCMP_ACT_ERRNO",
@@ -288,15 +287,15 @@ fn decodes_a_seccomp_profile() {
 }
 
 #[test]
-fn rejects_a_seccomp_profile_that_is_not_one() {
+fn malformed_seccomp_profile() {
   let error = oci::runtime::LinuxSeccomp::decode(b"not json").expect_err("not JSON");
   assert!(error.is_code(cfw::containerization_error::Code::InvalidArgument));
 }
 
-/// A plain decoder would accept this, dropping `includes` to allow `mount`
-/// unconditionally.
+/// A plain decoder would accept this profile, ignore `includes`, and allow
+/// `mount` unconditionally.
 #[test]
-fn rejects_a_docker_format_seccomp_profile() {
+fn docker_seccomp_profile() {
   let error = oci::runtime::LinuxSeccomp::decode(
     br#"{
       "defaultAction": "SCMP_ACT_ERRNO",
@@ -310,7 +309,7 @@ fn rejects_a_docker_format_seccomp_profile() {
 }
 
 #[test]
-fn makes_the_default_seccomp_profile_for_this_machine() {
+fn default_seccomp_profile() {
   let arch = oci::runtime::Arch::current_verified().expect("a seccomp architecture");
   assert_eq!(oci::runtime::Arch::current().expect("an answer"), Some(arch));
 
@@ -327,7 +326,7 @@ fn makes_the_default_seccomp_profile_for_this_machine() {
 }
 
 #[test]
-fn reads_the_runtime_spec_version() {
+fn runtime_spec_version() {
   assert_eq!(
     oci::runtime::RuntimeSpecVersion::current().expect("a version"),
     oci::runtime::RuntimeSpecVersion::new(1, 0, 2, "-dev")
@@ -335,7 +334,7 @@ fn reads_the_runtime_spec_version() {
 }
 
 #[test]
-fn converts_containerizations_types_to_ocis() {
+fn convert_to_oci() {
   let rlimit = cfw::containerization::process::LinuxRLimit::new(
     cfw::containerization::process::linux_rlimit::Kind::OpenFiles,
     1024,

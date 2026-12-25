@@ -1,9 +1,9 @@
 use crate::platform;
 
-/// `EXT4.SuperBlock`. Swift's tuples are arrays.
+/// `EXT4.SuperBlock`, with arrays in place of Swift's tuples.
 ///
-/// Laid out as Swift's is, which is ext4's layout on disk, so it crosses from
-/// Swift as its bytes.
+/// The memory layout matches the Swift struct, which uses ext4's on-disk
+/// layout, so Swift returns it as raw bytes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(C)]
 pub struct SuperBlock {
@@ -107,12 +107,13 @@ pub struct SuperBlock {
   pub checksum: u32,
 }
 
-// SAFETY: `repr(C)`, and only integers and arrays of them, so any bytes make
-// one.
+// SAFETY: `SuperBlock` is `repr(C)` and contains only integers and integer
+// arrays, so every bit pattern is valid.
 unsafe impl platform::Plain for SuperBlock {}
 
 impl SuperBlock {
-  /// `blockSize`. Like Swift's `<<`, a shift past the width is 0.
+  /// `blockSize`. A shift beyond the integer's width returns 0, like Swift's
+  /// `<<`.
   pub fn block_size(&self) -> u32 {
     1024_u32.checked_shl(self.log_block_size).unwrap_or(0)
   }

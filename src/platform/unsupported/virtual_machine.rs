@@ -1,4 +1,4 @@
-//! Stand-ins for `VirtualMachine.swift`: `VZVirtualMachineManager`,
+//! Stubs for `VirtualMachine.swift`: `VZVirtualMachineManager`,
 //! `VZVirtualMachineInstance` and `VsockListener`.
 
 use super::CzResult;

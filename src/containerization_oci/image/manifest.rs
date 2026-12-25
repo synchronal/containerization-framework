@@ -15,8 +15,8 @@ pub struct Manifest {
 }
 
 impl Manifest {
-  /// `Manifest(config:layers:)`, its other arguments at their defaults:
-  /// schema version 2, `MediaTypes.imageManifest`, and nothing else.
+  /// `Manifest(config:layers:)`, with Swift's defaults: schema version 2,
+  /// [`MediaTypes::IMAGE_MANIFEST`], and `None` for the remaining fields.
   pub fn new(config: Descriptor, layers: Vec<Descriptor>) -> Self {
     Self {
       schema_version: 2,

@@ -6,10 +6,10 @@ use crate::platform::ffi;
 /// `EXT4.InodeNumber`.
 pub type InodeNumber = u32;
 
-/// `EXT4.Inode`. Swift's tuples are arrays.
+/// `EXT4.Inode`, with arrays in place of Swift's tuples.
 ///
-/// Laid out as Swift's is, which is ext4's layout on disk, so it crosses from
-/// Swift as its bytes.
+/// The memory layout matches the Swift struct, which uses ext4's on-disk
+/// layout, so Swift returns it as raw bytes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(C)]
 pub struct Inode {
@@ -48,8 +48,8 @@ pub struct Inode {
   pub inline_xattrs: [u8; 96],
 }
 
-// SAFETY: `repr(C)`, and only integers and arrays of them, so any bytes make
-// one.
+// SAFETY: `Inode` is `repr(C)` and contains only integers and integer arrays,
+// so every bit pattern is valid.
 unsafe impl platform::Plain for Inode {}
 
 impl Inode {
@@ -58,8 +58,8 @@ impl Inode {
     mode.0 | perm
   }
 
-  /// `EXT4.Inode.Root()`, which makes the root directory's inode with its
-  /// times set to now.
+  /// `EXT4.Inode.Root()`, which creates a root directory inode timestamped with
+  /// the current time.
   pub fn root() -> Result<Self, Error> {
     platform::get(ffi::cz_ext4_inode_root(), "make a root inode").map(|result| result.inode())
   }

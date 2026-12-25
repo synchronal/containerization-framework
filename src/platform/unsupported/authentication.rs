@@ -1,5 +1,4 @@
-//! Stand-ins for `Authentication.swift`: `Authentication` and
-//! `KeychainHelper`.
+//! Stubs for `Authentication.swift`: `Authentication` and `KeychainHelper`.
 
 use super::CzResult;
 use super::CzTask;

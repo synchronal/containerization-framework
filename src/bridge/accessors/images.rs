@@ -1,7 +1,6 @@
-//! Getters for the values images, content and unpacking take: the OCI
-//! `Platform`, `Descriptor`, `Index` and `ImageConfig`, `Image.Description`
-//! and `EXT4Unpacker`. It also holds the `CzResult` readers for the image
-//! values Swift returns.
+//! Getters for the OCI `Platform`, `Descriptor`, `Index` and `ImageConfig`,
+//! `Image.Description` and `EXT4Unpacker`, and readers for the image types,
+//! `Kernel` and `SystemPlatform`.
 
 use crate::bridge::ffi;
 use crate::containerization;
@@ -20,7 +19,6 @@ impl containerization_oci::image::Platform {
 }
 
 impl ffi::CzResult {
-  /// The `Platform` a result holds, read field by field.
   pub(crate) fn platform(&self) -> containerization_oci::image::Platform {
     containerization_oci::image::Platform {
       architecture: self.platform_architecture(),
@@ -31,12 +29,10 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `[Platform]` a result holds.
   pub(crate) fn platforms(&self) -> Vec<containerization_oci::image::Platform> {
     self.list(Self::platform)
   }
 
-  /// The `Descriptor` a result holds, read field by field.
   pub(crate) fn descriptor(&self) -> containerization_oci::image::Descriptor {
     containerization_oci::image::Descriptor {
       media_type: self.descriptor_media_type(),
@@ -101,7 +97,7 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `ContainerizationOCI.Image` a result holds.
+  /// Reads ContainerizationOCI's `Image`, not Containerization's.
   pub(crate) fn oci_image(&self) -> containerization_oci::image::Image {
     containerization_oci::image::Image {
       created: self.oci_image_created(),
@@ -119,7 +115,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `Kernel` a result holds.
   pub(crate) fn kernel(&self) -> containerization::vm::Kernel {
     containerization::vm::Kernel {
       path: self.kernel_path().into(),
@@ -134,7 +129,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// Reads the `SystemPlatform` that Swift returned.
   pub(crate) fn system_platform(&self) -> containerization::vm::SystemPlatform {
     containerization::vm::SystemPlatform {
       os: containerization::vm::system_platform::OS::new(self.system_platform_os()),
@@ -199,12 +193,12 @@ mod tests {
   use crate::containerization_oci;
 
   #[test]
-  fn copies_swifts_media_types() {
+  fn media_types_match_swift() {
     assert_eq!(ffi::cz_media_types(), containerization_oci::image::MediaTypes::ALL);
   }
 
   #[test]
-  fn copies_swifts_digest_algorithm() {
+  fn digest_algorithm_matches_swift() {
     assert_eq!(
       ffi::cz_parsed_digest_algorithm(),
       containerization_oci::content::ParsedDigest::ALGORITHM
@@ -212,7 +206,7 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_max_decoded_size() {
+  fn max_decoded_size_matches_swift() {
     assert_eq!(
       ffi::cz_local_content_max_decoded_size(),
       containerization_oci::content::Content::MAX_DECODED_SIZE
@@ -220,7 +214,7 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_default_max_list_entries() {
+  fn max_list_entries_matches_swift() {
     assert_eq!(
       ffi::cz_registry_client_default_max_list_entries(),
       containerization_oci::client::RegistryClient::DEFAULT_MAX_LIST_ENTRIES
@@ -228,7 +222,7 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_kernel_media_type() {
+  fn kernel_media_type_matches_swift() {
     assert_eq!(
       ffi::cz_kernel_image_media_type(),
       crate::containerization::image::KernelImage::MEDIA_TYPE
@@ -236,7 +230,7 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_annotation_keys() {
+  fn annotation_keys_match_swift() {
     assert_eq!(
       ffi::cz_annotation_keys(),
       containerization_oci::image::AnnotationKeys::ALL

@@ -1,7 +1,8 @@
 use super::address;
 
-/// `LinkRoute`, which [`crate::containerization::vm::Vminitd::route_add_link`]
-/// installs. [`Default`] uses Swift's `LinkRoute()`.
+/// `LinkRoute`, installed by
+/// [`crate::containerization::vm::Vminitd::route_add_link`]. [`Default`]
+/// matches Swift's `LinkRoute()`.
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 pub struct LinkRoute {
   pub ipv4_destination: Option<address::IPv4Address>,

@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// The OCI runtime spec's Linux section, both ways: its namespaces, ID
+// Conversions for the OCI runtime spec's Linux section: namespaces, ID
 // mappings, devices and personality. The Rust side is
 // `bridge::accessors::spec::linux`.
 //===----------------------------------------------------------------------===//

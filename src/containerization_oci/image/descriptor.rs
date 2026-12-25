@@ -14,8 +14,8 @@ pub struct Descriptor {
 }
 
 impl Descriptor {
-  /// `Descriptor(mediaType:digest:size:)`, its other arguments at their
-  /// defaults.
+  /// `Descriptor(mediaType:digest:size:)`. The remaining fields are `None`,
+  /// Swift's default.
   pub fn new(media_type: impl Into<String>, digest: impl Into<String>, size: i64) -> Self {
     Self {
       media_type: media_type.into(),

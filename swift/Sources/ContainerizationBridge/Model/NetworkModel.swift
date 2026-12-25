@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
-// Rust's network values read into Containerization's: NAT interfaces, DNS and
-// hosts. The Rust side is `bridge::network` and
+// Conversions from Rust's network types to Containerization's: interfaces, DNS
+// and hosts. The Rust side is `bridge::network` and
 // `bridge::accessors::container::network`.
 //===----------------------------------------------------------------------===//
 
@@ -54,7 +54,8 @@ extension Hosts {
   }
 }
 
-/// The interfaces Rust lends by index, each as the conforming type it is.
+/// Reads a Rust list of interfaces by index, converting each one to its
+/// concrete Swift type.
 func lentInterfaces(
   _ count: UInt,
   _ kind: (UInt) -> InterfaceType,

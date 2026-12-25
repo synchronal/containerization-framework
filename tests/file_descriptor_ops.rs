@@ -20,7 +20,8 @@ fn directory() -> (tempfile::TempDir, std::fs::File) {
   (directory, descriptor)
 }
 
-/// What `FileDescriptorOps` threw, from an error that should carry it.
+/// Extracts the `FileDescriptorOps` error from `error`, or panics if it is
+/// another error.
 fn thrown(error: cfw::Error) -> cfw::containerization_os::file_descriptor_ops::Error {
   match error {
     cfw::Error::Swift {
@@ -32,7 +33,7 @@ fn thrown(error: cfw::Error) -> cfw::containerization_os::file_descriptor_ops::E
 }
 
 #[test]
-fn creates_reads_and_removes_entries_beneath_a_directory() {
+fn create_read_remove() {
   let (directory, root) = directory();
 
   cfw::containerization_os::file_descriptor_ops::make_directory(root.as_fd(), OsStr::new("sub"), None)
@@ -120,7 +121,7 @@ fn creates_reads_and_removes_entries_beneath_a_directory() {
 }
 
 #[test]
-fn says_what_is_in_the_way() {
+fn open_and_create_errors() {
   let (directory, root) = directory();
   std::fs::create_dir(directory.path().join("sub")).expect("a directory");
   std::fs::write(directory.path().join("file.txt"), "").expect("a file");
@@ -155,7 +156,7 @@ fn says_what_is_in_the_way() {
 }
 
 #[test]
-fn follows_a_symlink_only_beneath_its_directory_when_told() {
+fn symlink_policy() {
   let (directory, root) = directory();
   std::fs::create_dir(directory.path().join("sub")).expect("a directory");
   std::fs::write(directory.path().join("sub").join("file.txt"), "beneath").expect("a file");
@@ -225,7 +226,7 @@ fn follows_a_symlink_only_beneath_its_directory_when_told() {
 }
 
 #[test]
-fn makes_a_path_of_directories_and_works_inside_it() {
+fn mkdir_with_completion() {
   let (directory, root) = directory();
 
   cfw::containerization_os::file_descriptor_ops::mkdir(
@@ -269,7 +270,7 @@ fn makes_a_path_of_directories_and_works_inside_it() {
 }
 
 #[test]
-fn enumerates_a_tree_without_following_symlinks() {
+fn enumerate_tree() {
   let (directory, root) = directory();
   std::fs::create_dir(directory.path().join("sub")).expect("a directory");
   std::fs::write(directory.path().join("sub").join("file.txt"), "").expect("a file");
@@ -310,8 +311,8 @@ fn enumerates_a_tree_without_following_symlinks() {
     ]
   );
 
-  // Swift reads the directory through a duplicate, which shares the
-  // descriptor's offset, so a second walk needs a descriptor of its own.
+  // Swift reads the directory through a duplicate that shares the descriptor's
+  // offset, so a second enumeration needs a newly opened descriptor.
   let reopened = std::fs::File::open(directory.path()).expect("the directory should open again");
   let returned = cfw::Error::failed("enumerate", "the body failed");
   let thrown_by_body = returned.clone();

@@ -1,5 +1,4 @@
-//! Containers and pods, the manager that creates them, and what they are
-//! configured with.
+//! Containers and pods, their configurations, and the container manager.
 
 pub mod container_manager;
 pub mod container_statistics;

@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
-// `VmnetNetwork` and its `Interface`, from Containerization, and the
-// `Network?` the manager's inits take.
+// Containerization's `VmnetNetwork` and its `Interface`, and the `Network?`
+// that `ContainerManager`'s initializers take.
 //===----------------------------------------------------------------------===//
 
 import Containerization
@@ -20,8 +20,8 @@ func noNetwork() -> CzNetwork {
   CzNetwork(nil)
 }
 
-/// Unchecked: the interface methods mutate `network`, and Rust's `&mut self`
-/// lets only one run at a time.
+/// Unchecked: the interface methods mutate `network`, but they take `&mut self`
+/// in Rust, so calls never overlap.
 final class CzVmnetNetwork: @unchecked Sendable {
   var network: VmnetNetwork
 
@@ -29,7 +29,8 @@ final class CzVmnetNetwork: @unchecked Sendable {
     self.network = network
   }
 
-  /// A copy, as Swift passes it to the manager.
+  /// Returns a copy, because `VmnetNetwork` is a struct that Swift passes to
+  /// the manager by value.
   func asNetwork() -> CzNetwork {
     CzNetwork(network)
   }
@@ -75,8 +76,8 @@ final class CzVmnetNetwork: @unchecked Sendable {
   }
 }
 
-/// What `VmnetNetwork`'s `create` methods return, which is always one of its
-/// own interfaces.
+/// Wraps the interface that a `VmnetNetwork` `create` method returns, which is
+/// always a `VmnetNetwork.Interface`.
 private func vmnetInterface(_ interface: (any Interface)?) -> CzVmnetInterface? {
   interface.map { interface in
     guard let interface = interface as? VmnetNetwork.Interface else {
@@ -86,7 +87,8 @@ private func vmnetInterface(_ interface: (any Interface)?) -> CzVmnetInterface? 
   }
 }
 
-/// Public because swift-bridge's glue for a Rust method that takes one is.
+/// Public because swift-bridge generates public glue for the Rust methods that
+/// take a `CzVmnetInterface`.
 public final class CzVmnetInterface: Sendable {
   let interface: VmnetNetwork.Interface
 

@@ -8,8 +8,8 @@ use crate::platform::ffi;
 use std::fmt;
 use std::time::SystemTime;
 
-/// `KeychainQuery.Error`. Swift's type isn't `CustomStringConvertible`, so
-/// its [`fmt::Display`] is the case as Swift prints it.
+/// `KeychainQuery.Error`. The Swift type isn't `CustomStringConvertible`, so
+/// [`fmt::Display`] matches the default string that Swift prints for the case.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Error {
   /// The Security framework's `OSStatus`.
@@ -45,7 +45,7 @@ pub struct KeychainQueryResult {
   pub created_date: SystemTime,
 }
 
-/// Leaves out the password.
+/// Omits the password.
 impl fmt::Debug for KeychainQueryResult {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
@@ -93,8 +93,7 @@ impl KeychainQuery {
   }
 
   /// `KeychainQuery.delete(securityDomain:accessGroup:hostname:)`, which
-  /// succeeds when there is no entry. Swift's `accessGroup` defaults to
-  /// `nil`.
+  /// succeeds if there is no entry. Swift's `accessGroup` defaults to `nil`.
   pub fn delete(&self, security_domain: &str, access_group: Option<&str>, hostname: &str) -> Result<(), error::Error> {
     platform::get(
       ffi::cz_keychain_query_delete(security_domain, access_group.map(str::to_string), hostname),
@@ -103,8 +102,8 @@ impl KeychainQuery {
     .map(drop)
   }
 
-  /// `KeychainQuery.get(securityDomain:accessGroup:hostname:)`, which is
-  /// `None` when there is no entry. Swift's `accessGroup` defaults to `nil`.
+  /// `KeychainQuery.get(securityDomain:accessGroup:hostname:)`, which returns
+  /// `None` if there is no entry. Swift's `accessGroup` defaults to `nil`.
   pub fn get(
     &self,
     security_domain: &str,

@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
-// The OCI runtime spec's process, its user, capabilities and rlimits, both
-// ways. The Rust side is `bridge::accessors::spec::process`.
+// Conversions for the OCI runtime spec's process, user, capabilities and
+// rlimits. The Rust side is `bridge::accessors::spec::process`.
 //===----------------------------------------------------------------------===//
 
 import ContainerizationOCI
@@ -108,7 +108,7 @@ extension CzResult {
     (taken() as ContainerizationOCI.Process).terminal
   }
 
-  // `Box`, whose fields are internal.
+  // `Box`, read by reflection because its fields are internal.
 
   func boxHeight() -> UInt {
     cast(Mirror(reflecting: taken() as Box).descendant("height"))

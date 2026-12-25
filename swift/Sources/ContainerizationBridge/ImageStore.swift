@@ -17,8 +17,8 @@ func defaultImageStore() -> CzResult {
   CzResult { CzImageStore(ImageStore.default) }
 }
 
-// The calls that take a content store are methods on it, because swift-bridge
-// can't pass a borrowed Swift type as an argument.
+// The initializers that take a content store are methods on the store, because
+// swift-bridge can't pass a borrowed Swift type as an argument.
 extension CzLocalContentStore {
   func imageStore(path: RustStr) -> CzResult {
     let path = URL(filePath: path.toString())
@@ -49,7 +49,7 @@ final class CzImageStore: Sendable {
     return .awaiting(completion) { CzImage(try await self.store.get(reference: reference, pull: pull)) }
   }
 
-  /// Holds a `CzImage`, or `Absent` for `nil`.
+  /// Returns a `CzImage`, or `Absent` for `nil`.
   func getOrNil(reference: RustStr, completion: RustCompletion) -> CzTask {
     let reference = reference.toString()
 
@@ -109,7 +109,7 @@ final class CzImageStore: Sendable {
     }
   }
 
-  /// Holds a `[Platform]`.
+  /// Returns a `[Platform]`.
   func platforms(reference: RustStr, insecure: Bool, auth: CzAuthentication, completion: RustCompletion) -> CzTask {
     let reference = reference.toString()
     let auth = auth.authentication
@@ -202,8 +202,8 @@ final class CzImageStore: Sendable {
 
   func cleanUpOrphanedBlobs(completion: RustCompletion) -> CzTask {
     .awaiting(completion) {
-      // Rebuilt without its labels, as the exact `([String], UInt64)` of a
-      // content store's delete, which `strings` and `number` cast to.
+      // Rebuilt without labels to match the `([String], UInt64)` that `strings`
+      // and `uint64` cast to.
       let (deleted, freed) = try await self.store.cleanUpOrphanedBlobs()
       return (deleted, freed)
     }
@@ -226,7 +226,8 @@ final class CzImageStore: Sendable {
     return .awaiting(completion) { CzImages(try await self.store.load(from: directory, progress: progress)) }
   }
 
-  /// `load(from:as:platform:progress:)`, with the platform as in `save`.
+  /// `load(from:as:platform:progress:)`. `platform` is ignored unless
+  /// `hasPlatform` is true.
   func loadAs(
     from: RustStr,
     reference: RustStr,
@@ -305,7 +306,7 @@ final class CzImageStore: Sendable {
   }
 }
 
-/// An `[Image]`, by index.
+/// An `[Image]` that Rust reads by index.
 final class CzImages {
   let images: [Image]
 
@@ -329,7 +330,8 @@ final class CzImage: Sendable {
     self.image = image
   }
 
-  /// Another handle on the same image, to pass where Rust would lend one.
+  /// Another handle to the same image. Rust passes it where it would pass a
+  /// reference, which swift-bridge doesn't support.
   func duplicate() -> CzImage {
     CzImage(image)
   }
@@ -346,7 +348,7 @@ final class CzImage: Sendable {
     image.mediaType
   }
 
-  /// `descriptor`, which doesn't throw: Rust reads it without asking `error`.
+  /// Never fails, so Rust reads the value without checking `error`.
   func descriptor() -> CzResult {
     CzResult.holding(image.descriptor)
   }
@@ -399,7 +401,7 @@ final class CzKernelImage: Sendable {
     self.image = image
   }
 
-  /// Another handle on the same kernel image, as a copy of Swift's struct.
+  /// Another handle, with a copy of the `KernelImage` struct.
   func duplicate() -> CzKernelImage {
     CzKernelImage(image)
   }
@@ -430,7 +432,7 @@ extension CzResult {
   func initImage() -> CzInitImage { taken() }
   func kernelImage() -> CzKernelImage { taken() }
 
-  // A `Kernel`, field by field: Rust builds its own.
+  // `Kernel`, field by field.
 
   func kernelPath() -> String {
     (taken() as Kernel).path.path(percentEncoded: false)
@@ -460,7 +462,7 @@ final class CzInitImage: Sendable {
     self.image = image
   }
 
-  /// Another handle on the same init image, as a copy of Swift's struct.
+  /// Another handle, with a copy of the `InitImage` struct.
   func duplicate() -> CzInitImage {
     CzInitImage(image)
   }

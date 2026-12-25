@@ -1,4 +1,4 @@
-//! Stand-ins for `RegistryClient.swift`.
+//! Stubs for `RegistryClient.swift`.
 
 use super::CzAuthentication;
 use super::CzResult;

@@ -1,9 +1,9 @@
 //===----------------------------------------------------------------------===//
-// Descriptors as the streams Containerization reads and writes.
+// Adapts file descriptors to Containerization's input and output streams.
 //
-// `LinuxProcessConfiguration` takes a `ReaderStream` and `Writer`s; Rust passes
-// descriptors. Each is duplicated here, so the stream owns its copy and the
-// caller keeps theirs.
+// `LinuxProcessConfiguration` takes a `ReaderStream` and `Writer`s, but Rust
+// passes descriptors. Each descriptor is duplicated, so the stream owns the
+// copy and the caller keeps the original.
 //===----------------------------------------------------------------------===//
 
 import Containerization
@@ -11,7 +11,7 @@ import ContainerizationOS
 import Foundation
 import Synchronization
 
-/// A duplicate of `descriptor`, closed with the handle.
+/// Duplicates `descriptor`. The handle closes the duplicate when it is freed.
 func duplicate(_ descriptor: Int32) throws -> FileHandle {
   let copy = dup(descriptor)
 
@@ -22,11 +22,11 @@ func duplicate(_ descriptor: Int32) throws -> FileHandle {
   return FileHandle(fileDescriptor: copy, closeOnDealloc: true)
 }
 
-/// A descriptor the guest reads, streamed until it reaches end of file.
+/// Streams a descriptor to the guest until end of file.
 ///
-/// Unchecked: `FileHandle` is not `Sendable`. Only the readability handler
-/// reads from it, on one queue at a time, and the stream's termination only
-/// clears that handler.
+/// Unchecked: `FileHandle` isn't `Sendable`, but only the readability handler
+/// reads from it, one call at a time, and the termination handler only clears
+/// the readability handler.
 final class FileReader: ReaderStream, @unchecked Sendable {
   private let handle: FileHandle
 
@@ -34,17 +34,16 @@ final class FileReader: ReaderStream, @unchecked Sendable {
     self.handle = handle
   }
 
-  /// Reading stops when the stream ends, at end of file or when
-  /// Containerization cancels its relay on closing stdin or deleting the
-  /// process. Otherwise the handler would go on taking the caller's input
-  /// until Swift frees it.
+  /// The stream ends at end of file, or when Containerization cancels its relay
+  /// because stdin was closed or the process was deleted. Ending the stream
+  /// clears the readability handler, which would otherwise keep consuming the
+  /// caller's input until Swift frees the handle.
   ///
-  /// A failed read ends the stream as end of file does. It reads with
-  /// `read(2)` rather than `availableData`, which raises an Objective-C
-  /// exception when the read fails, as it does on a pty whose terminal has
-  /// closed (EIO) or a reset socket. Swift cannot catch that exception, which
-  /// would abort the process, and with it the VM and every other process in
-  /// it.
+  /// A failed read also ends the stream. The handler calls `read(2)` instead of
+  /// `availableData`, which raises an Objective-C exception when a read fails,
+  /// for example on a pty whose terminal has closed (EIO) or on a reset socket.
+  /// Swift can't catch that exception, so it would abort the host process along
+  /// with its VMs.
   func stream() -> AsyncStream<Data> {
     let descriptor = handle.fileDescriptor
     let buffer = ReadBuffer()
@@ -58,13 +57,14 @@ final class FileReader: ReaderStream, @unchecked Sendable {
         let count = buffer.bytes.withUnsafeMutableBytes { read(descriptor, $0.baseAddress, $0.count) }
         let error = errno
 
-        // The handler fires again while the descriptor is still readable.
+        // The handler is called again while the descriptor is readable.
         if count < 0, error == EAGAIN || error == EINTR {
           return
         }
 
-        // Zero is end of file, and below zero a read that failed. Either way
-        // Containerization closes the guest's stdin once the stream finishes.
+        // Zero is end of file, and a negative count is a failed read. In both
+        // cases Containerization closes the guest's stdin when the stream
+        // finishes.
         guard count > 0 else {
           handle.readabilityHandler = nil
           continuation.finish()
@@ -77,16 +77,16 @@ final class FileReader: ReaderStream, @unchecked Sendable {
   }
 }
 
-/// The buffer a `FileReader` reuses for every read of its stream.
+/// The buffer that a `FileReader` stream reuses for every read.
 ///
-/// Unchecked: only the readability handler touches it, on one queue at a
-/// time, and it yields a copy of what it read.
+/// Unchecked: only the readability handler uses it, one call at a time, and the
+/// handler yields a copy of the bytes.
 private final class ReadBuffer: @unchecked Sendable {
   var bytes = [UInt8](repeating: 0, count: 64 * 1024)
 }
 
-/// A descriptor the guest writes. When stdout and stderr share a descriptor,
-/// they share one writer, whose lock stops their chunks interleaving mid-write.
+/// Writes the guest's output to a descriptor. If stdout and stderr use the same
+/// descriptor, they share a writer, whose lock prevents interleaved writes.
 final class FileWriter: Writer, Sendable {
   private let handle: Mutex<FileHandle?>
 
@@ -101,7 +101,7 @@ final class FileWriter: Writer, Sendable {
     }
   }
 
-  /// Closing a second time does nothing.
+  /// Idempotent.
   func close() throws {
     try handle.withLock { handle in
       defer { handle = nil }
@@ -110,13 +110,14 @@ final class FileWriter: Writer, Sendable {
   }
 }
 
-/// The writers the bridge made for an `exec`ed process's stdout and stderr.
-/// Containerization never closes a `Writer`, and a caller can't close the
-/// bridge's duplicate, so the bridge closes them once Containerization has
-/// deleted the process.
+/// The writers that the bridge created for the stdout and stderr of an `exec`ed
+/// process. Containerization never closes a `Writer`, and the caller can't
+/// close the bridge's duplicates, so the bridge closes them after
+/// Containerization deletes the process.
 ///
-/// An init process's writers stay open as long as its container or pod,
-/// because a stopped one can be created again and reuses its configuration.
+/// The writers of an init process stay open for the lifetime of its container
+/// or pod, because a stopped one can be created again with the same
+/// configuration.
 final class Output: Sendable {
   private let writers = Mutex<[FileWriter]>([])
 
@@ -138,18 +139,19 @@ final class Output: Sendable {
   }
 }
 
-/// The `(inout Value) throws -> Void` closure a Swift API takes, made from
-/// Rust's closure. It fills `seed` with the value Swift seeded, lets Rust's
-/// closure change it through `call`, and takes back what `make` builds from
-/// it. A `seed` that Rust already filled takes no `fill`.
+/// Adapts a Rust closure to the `(inout Value) throws -> Void` closure that a
+/// Swift API takes. The returned closure copies Swift's initial value into
+/// `seed` with `fill`, runs the Rust closure on `seed` with `call`, and assigns
+/// the value that `make` builds from `seed`. Omit `fill` if Rust has already
+/// filled `seed`.
 func configuring<Seed, Value>(
   _ seed: Seed,
   fill: @escaping (Seed, Value) -> Void = { _, _ in },
   call: @escaping (Seed) -> Bool,
   make: @escaping (Seed) throws -> Value
 ) -> @Sendable (inout Value) throws -> Void {
-  // Not `Sendable`, but only the closure below uses them, and each Swift API
-  // that takes it calls it once.
+  // These aren't `Sendable`, but only the closure below uses them, and every
+  // Swift API that takes the closure calls it once.
   nonisolated(unsafe) let seed = seed
   nonisolated(unsafe) let fill = fill
   nonisolated(unsafe) let call = call
@@ -162,8 +164,8 @@ func configuring<Seed, Value>(
   }
 }
 
-/// The closure a container's or a pod's `exec` takes. It is `configuring`'s,
-/// keeping the writers of the configuration it makes in `output`.
+/// The configuration closure for a container's or a pod's `exec`. It also
+/// stores the writers of the resulting configuration in `output`.
 func configured(
   _ seed: RustLinuxProcessConfiguration,
   by configuration: RustConfigureProcess,
@@ -182,8 +184,9 @@ func configured(
   }
 }
 
-/// A duplicate of a boot log descriptor, which remembers the caller's number,
-/// so that a configuration read back reports the descriptor they set.
+/// Duplicates a boot log descriptor and records the caller's descriptor number
+/// on the handle, so that a configuration read back from Swift reports the
+/// descriptor that the caller set.
 func duplicate(bootLog descriptor: Int32) throws -> FileHandle {
   let handle = try duplicate(descriptor)
 
@@ -191,10 +194,10 @@ func duplicate(bootLog descriptor: Int32) throws -> FileHandle {
   return handle
 }
 
-/// The caller's number for a boot log's handle.
+/// The caller's descriptor number for a boot log handle.
 func lentDescriptor(_ handle: FileHandle) -> Int32 {
   (objc_getAssociatedObject(handle, &lentDescriptorKey) as? NSNumber)?.int32Value ?? handle.fileDescriptor
 }
 
-// Only its address is used, as the key.
+// Only the address is used, as the associated object's key.
 nonisolated(unsafe) private var lentDescriptorKey: UInt8 = 0

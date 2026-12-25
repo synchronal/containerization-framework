@@ -1,6 +1,6 @@
 //! `LinuxContainer`, its nested `LinuxContainer.Configuration`, the
-//! configuration's `SeccompProfile` in [`configuration`], and the options
-//! its initializers and copies take: [`LinuxContainerOptions`],
+//! configuration's `SeccompProfile` in [`configuration`], and the options for
+//! its initializers and copy methods: [`LinuxContainerOptions`],
 //! [`CopyInOptions`] and [`CopyOutOptions`].
 
 use super::ContainerStatistics;
@@ -40,10 +40,11 @@ pub struct Configuration {
   pub oci_runtime_path: Option<String>,
   pub seccomp_profile: configuration::SeccompProfile,
   pub use_init: bool,
-  /// cgroup v2 files to write in the container's cgroup, as OCI's
-  /// `linux.resources.unified`. Each key is a file name and each value what
-  /// to write to it, for example `memory.oom.group` and `1`. The guest writes
-  /// them after the limits above, so a key here overrides them, as in runc.
+  /// cgroup v2 files to write in the container's cgroup, like OCI's
+  /// `linux.resources.unified`. Each key is a file name and each value is the
+  /// contents to write, for example `memory.oom.group` and `1`. The guest
+  /// writes them after the limits above, so they override those limits, as in
+  /// runc.
   pub unified: BTreeMap<String, String>,
 }
 
@@ -85,16 +86,16 @@ pub mod configuration {
     #[default]
     Unconfined,
     Default,
-    /// A profile of its own. [`containerization_oci::runtime::LinuxSeccomp::decode`]
-    /// reads one from JSON.
+    /// A custom profile. Parse one from JSON with
+    /// [`containerization_oci::runtime::LinuxSeccomp::decode`].
     Profile(containerization_oci::runtime::LinuxSeccomp),
   }
 }
 
 /// The defaulted arguments `writableLayer` and `vm` of `LinuxContainer`'s
 /// initializers. [`Default`] uses Swift's defaults: no writable layer, and
-/// `VMResources.default`. Swift's `logger` is swift-log's, and is left at
-/// `nil`.
+/// `VMResources.default`. Swift's `logger`, a swift-log type, isn't bound and
+/// is `nil`.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct LinuxContainerOptions {
   pub writable_layer: Option<Mount>,
@@ -141,8 +142,8 @@ impl Default for CopyOutOptions {
   }
 }
 
-/// `LinuxContainer`. [`super::ContainerManager::create`] makes one, and so
-/// does [`Self::new`] with a VM manager the caller supplies.
+/// `LinuxContainer`. Create one with [`super::ContainerManager::create`], or
+/// with [`Self::new`] and a VM manager.
 pub struct LinuxContainer {
   pub(crate) handle: ffi::CzLinuxContainer,
 }
@@ -190,8 +191,8 @@ impl LinuxContainer {
   }
 
   /// `LinuxContainer(_:rootfs:writableLayer:vmm:vm:logger:configuration:)`,
-  /// whose closure changes a `LinuxContainer.Configuration()` before
-  /// [`Self::new`] takes it, as Swift's convenience init does.
+  /// which passes a default [`Configuration`] to the closure and then calls
+  /// [`Self::new`] with it, like Swift's convenience initializer.
   pub fn new_with(
     id: &str,
     rootfs: Mount,
@@ -220,8 +221,8 @@ impl LinuxContainer {
     self.handle.writable_layer().optional_mount()
   }
 
-  /// `LinuxContainer.config`. Its process's `stdin`, `stdout` and `stderr`
-  /// are `None`, since Swift's streams don't cross back.
+  /// `LinuxContainer.config`. The process's `stdin`, `stdout` and `stderr` are
+  /// `None`, because Swift's streams can't be converted back to descriptors.
   pub fn config(&self) -> Configuration {
     let ((), config) = platform::filled(|receive| self.handle.config(Configuration::default(), receive));
 
@@ -310,8 +311,8 @@ impl LinuxContainer {
   }
 
   /// `LinuxContainer.exec(_:configuration:)`. Swift duplicates the
-  /// configuration's descriptors when the call starts, on the future's first
-  /// poll, so the caller keeps them open until then.
+  /// configuration's descriptors on the future's first poll, so keep them open
+  /// until then.
   pub async fn exec(
     &self,
     id: &str,
@@ -327,14 +328,15 @@ impl LinuxContainer {
     .await
   }
 
-  /// `LinuxContainer.exec(_:configuration:)` with a closure, which changes a
-  /// `LinuxProcessConfiguration()`. Swift calls it once, on its own thread.
-  /// If it returns an error, the method returns that error.
+  /// `LinuxContainer.exec(_:configuration:)` with a closure that modifies a
+  /// default [`process::LinuxProcessConfiguration`]. Swift calls the closure
+  /// once, on one of its own threads. If it returns an error, this method
+  /// returns that error.
   ///
-  /// The closure must not block on a future, for the reason
-  /// [`super::ContainerManager::create`] gives. It must not call this
-  /// container at all, because Swift holds the container's lock while the
-  /// closure runs, so the call would never return.
+  /// The closure must not block on a future, as documented on
+  /// [`super::ContainerManager::create`]. It also must not call this
+  /// container: Swift holds the container's lock while the closure runs, so
+  /// the call would deadlock.
   pub async fn exec_with(
     &self,
     id: &str,
@@ -366,8 +368,8 @@ impl LinuxContainer {
   }
 
   /// `LinuxContainer.withVirtualMachineInstance(_:)`. Like Swift's, it fails
-  /// unless the container is created, started or paused, and otherwise runs
-  /// `body` with the instance once Swift has handed it over.
+  /// unless the container is created, started or paused. `body` runs after
+  /// Swift returns the instance.
   pub async fn with_virtual_machine_instance<T>(
     &self,
     body: impl FnOnce(&vm::VZVirtualMachineInstance) -> Result<T, Error>,
@@ -501,8 +503,8 @@ impl LinuxContainer {
   }
 }
 
-/// Returns a `Mount?` as it crosses to Swift. The mount stands for `nil` when
-/// the flag is false.
+/// Converts a `Mount?` to a flag and a mount. The mount is ignored unless the
+/// flag is true.
 fn writable_layer_crossing(writable_layer: Option<Mount>) -> (bool, Mount) {
   match writable_layer {
     Some(writable_layer) => (true, writable_layer),
@@ -515,7 +517,7 @@ mod tests {
   use super::*;
 
   #[test]
-  fn defaults_a_configuration_as_containerization_does() {
+  fn default_configuration() {
     let configuration = Configuration::default();
 
     assert_eq!(configuration.cpus, 4);

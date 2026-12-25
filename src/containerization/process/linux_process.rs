@@ -5,10 +5,10 @@ use crate::error::Error;
 use crate::platform;
 use crate::platform::ffi;
 
-/// `LinuxProcess`. [`crate::containerization::container::LinuxContainer::exec`],
+/// `LinuxProcess`, returned by
+/// [`crate::containerization::container::LinuxContainer::exec`],
 /// [`crate::containerization::container::LinuxContainer::exec_with`] and
-/// [`crate::containerization::container::LinuxPod::exec_in_container`] make
-/// one.
+/// [`crate::containerization::container::LinuxPod::exec_in_container`].
 pub struct LinuxProcess {
   pub(crate) handle: ffi::CzLinuxProcess,
 }

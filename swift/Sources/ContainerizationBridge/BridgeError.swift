@@ -1,15 +1,14 @@
 //===----------------------------------------------------------------------===//
-// What the bridge itself fails with. Rust reads one only as its message, and
-// reads what Containerization throws through the getters in `Errors.swift`.
+// Errors thrown by the bridge itself. Rust reads only their messages. Errors
+// thrown by Containerization are read with the getters in `Errors.swift`.
 //===----------------------------------------------------------------------===//
 
 enum BridgeError: Error, CustomStringConvertible {
-  /// A value the bridge could not parse: a malformed wire string, or a
-  /// setting that never made sense.
+  /// An invalid value: what it represents, and the value itself.
   case malformed(String, String)
   /// A Rust `usize` too large for Swift's `Int`.
   case tooLarge(String, UInt)
-  /// A Rust closure returned an error, which Rust keeps.
+  /// A Rust closure returned an error, which is stored on the Rust side.
   case bodyFailed
   /// `ArchiveEntryReader.read(_:maxLength:)` returned `-1`.
   case readFailed

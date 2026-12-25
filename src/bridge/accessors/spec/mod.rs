@@ -1,9 +1,8 @@
-//! The OCI runtime spec's types, both ways: Rust reads Swift's field by field
-//! from a result, and Swift reads Rust's through these getters.
+//! Getters and `CzResult` readers for the OCI runtime spec's types.
 //!
-//! A small type that only one other holds, like `Box` in `Process` or
-//! `LinuxSeccompArg` in `LinuxSyscall`, is read through its holder's getters.
-//! An enum crosses as its `rawValue`.
+//! A small type that is a field of only one other type, such as `Box` in
+//! `Process` or `LinuxSeccompArg` in `LinuxSyscall`, is read through that
+//! type's getters. Enums are passed as their `rawValue`.
 
 mod hooks;
 mod linux;
@@ -17,7 +16,6 @@ use crate::bridge::ffi;
 use crate::containerization_oci::runtime;
 
 impl ffi::CzResult {
-  /// The `Spec` a result holds, read field by field.
   pub(crate) fn spec(&self) -> runtime::Spec {
     runtime::Spec {
       version: self.spec_version(),
@@ -83,9 +81,8 @@ mod tests {
   use crate::bridge::ffi;
   use crate::containerization_oci::runtime;
 
-  /// Checks each enum's raw values, in Rust's order, against Swift's.
   #[test]
-  fn copies_swifts_raw_values() {
+  fn raw_values_match_swift() {
     let copies = [
       (
         "LinuxNamespaceType",
@@ -126,13 +123,13 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_seccomp_fd_name() {
+  fn seccomp_fd_name_matches_swift() {
     assert_eq!(ffi::cz_seccomp_fd_name(), runtime::SECCOMP_FD_NAME);
   }
 
   /// Checks each `Default` against Swift's initializer with no arguments.
   #[test]
-  fn defaults_as_swift_does() {
+  fn defaults_match_swift() {
     assert_eq!(ffi::cz_default("Spec").spec(), runtime::Spec::default());
     assert_eq!(ffi::cz_default("Process").process(), runtime::Process::default());
     assert_eq!(

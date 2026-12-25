@@ -6,13 +6,14 @@ use std::path::PathBuf;
 pub enum BootLog {
   /// `BootLog.file(path:append:)`.
   File { path: PathBuf, append: bool },
-  /// `BootLog.fileHandle(_:)`. Swift writes to a duplicate, so the caller keeps
-  /// this descriptor, and a configuration read back reports it.
+  /// `BootLog.fileHandle(_:)`. Swift writes to a duplicate, so the caller still
+  /// owns this descriptor. Reading a configuration back returns this
+  /// descriptor, not the duplicate.
   FileHandle(RawFd),
 }
 
 impl BootLog {
-  /// `BootLog.file(path:)`, which appends, as Swift's default does.
+  /// `BootLog.file(path:)`, with Swift's default of appending to the file.
   pub fn file(path: impl Into<PathBuf>) -> Self {
     Self::File {
       path: path.into(),

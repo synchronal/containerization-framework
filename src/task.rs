@@ -1,21 +1,19 @@
-//! Waiting for the futures that Swift's `async` methods become.
+//! Futures for Swift's `async` methods.
 //!
-//! Each method that binds a Swift `async` method is an `async fn`. Like any
-//! Rust future, it does nothing until it is polled, and Swift's call starts on
-//! the first poll. Swift runs the call on its own threads and wakes the future
-//! when the call finishes, so any executor can drive it, and the crate needs
-//! no async runtime. [`block_on`], or [`BlockOn::block_on`] on the future,
-//! waits for it on the calling thread instead.
+//! Swift's `async` methods are bound as `async fn`s. The futures are lazy: the
+//! Swift call starts on the first poll. Swift runs the call on its own threads
+//! and wakes the future on completion, so the futures work with any executor.
+//! [`block_on`] and [`BlockOn::block_on`] wait synchronously, without an async
+//! runtime.
 //!
-//! Dropping a future after its first poll and before it finishes cancels
-//! Swift's call. Swift's cancellation is cooperative, so the call may go on
-//! for a while, and a call cancelled partway leaves whatever Swift leaves. A
-//! few calls are safe only while Rust's borrow keeps everything else away from
-//! what they use, such as
-//! [`crate::containerization::container::ContainerManager::create`]. Dropping
-//! one of those futures then blocks until Swift's call returns, so that
-//! nothing else can use the borrowed value while Swift still does. Their docs
-//! say so.
+//! Dropping a future after its first poll cancels the Swift call. Cancellation
+//! in Swift is cooperative, so the call may continue running after the drop,
+//! and the crate doesn't undo a partially completed operation.
+//!
+//! For some methods, such as
+//! [`crate::containerization::container::ContainerManager::create`], the drop
+//! also blocks until the Swift call returns, because the call needs exclusive
+//! access to a value it borrows. Those methods document this.
 
 use crate::error::Error;
 use crate::platform::ffi;
@@ -31,12 +29,10 @@ use std::task::Poll;
 use std::task::Wake;
 use std::task::Waker;
 
-/// Blocks the calling thread until `future` finishes, and returns its output.
+/// Blocks the calling thread until `future` completes, and returns its output.
 ///
-/// Calling it on a thread of an async runtime blocks that thread, as any
-/// blocking call does. Calling it inside a closure that Swift calls on its own
-/// threads, such as a configuration closure, can leave Swift with no thread to
-/// run the call on, so those closures' docs say not to.
+/// Don't call this in a closure that Swift runs on its cooperative thread pool,
+/// such as a configuration closure. It can deadlock by exhausting the pool.
 pub fn block_on<F: Future>(future: F) -> F::Output {
   let mut future = std::pin::pin!(future);
   let waker = Waker::from(Arc::new(Unpark(std::thread::current())));
@@ -63,11 +59,10 @@ impl Wake for Unpark {
   }
 }
 
-/// [`block_on`] as a method of every future, as in
+/// Adds [`block_on`] to every future as a method, as in
 /// `container.start().block_on()`.
 pub trait BlockOn: Future + Sized {
-  /// Blocks the calling thread until this future finishes, and returns its
-  /// output, as [`block_on`] does.
+  /// Calls [`block_on`] with this future.
   fn block_on(self) -> Self::Output {
     block_on(self)
   }
@@ -75,9 +70,8 @@ pub trait BlockOn: Future + Sized {
 
 impl<F: Future> BlockOn for F {}
 
-/// A Swift call that has started, which the `async fn` that started it
-/// awaits. Swift runs the call in a task of its own, which it cancels if the
-/// call is dropped before it finishes.
+/// An in-flight Swift call. Swift runs it in a detached task, which is
+/// cancelled if the `Call` is dropped before the task finishes.
 #[must_use = "Swift has started the call, and dropping it cancels the call"]
 pub(crate) struct Call<'a, T> {
   state: State<'a, T>,
@@ -87,8 +81,8 @@ pub(crate) struct Call<'a, T> {
 type Read<'a, T> = Box<dyn FnOnce(ffi::CzResult) -> Result<T, Error> + Send + 'a>;
 
 enum State<'a, T> {
-  /// Swift is running the call, or has finished it and the result hasn't
-  /// been read. `swift` is `None` until Swift returns its handle.
+  /// The call is running, or has finished with its result unread. `swift` is
+  /// `None` until Swift returns the task's handle.
   Running {
     shared: Arc<Shared>,
     swift: Option<Handle>,
@@ -98,7 +92,7 @@ enum State<'a, T> {
   Finished,
 }
 
-/// What a call and its completion share.
+/// State shared by a [`Call`] and its [`Completion`].
 #[derive(Default)]
 struct Shared {
   slot: Mutex<Slot>,
@@ -110,7 +104,7 @@ impl Shared {
     self.slot.lock().unwrap_or_else(PoisonError::into_inner)
   }
 
-  /// Blocks until Swift has finished.
+  /// Blocks until the Swift call finishes.
   fn wait(&self) {
     drop(
       self
@@ -123,27 +117,26 @@ impl Shared {
 
 #[derive(Default)]
 struct Slot {
-  /// Whether Swift has called the completion, or released it without calling
-  /// it.
+  /// Whether Swift has called or released the completion.
   done: bool,
   result: Option<SwiftResult>,
   waker: Option<Waker>,
 }
 
-/// Swift's result, which Rust reads on one thread at a time.
+/// The result of a Swift call. It is read on one thread at a time.
 struct SwiftResult(ffi::CzResult);
 
 // SAFETY: Swift's `CzResult` is `Sendable`.
 unsafe impl Send for SwiftResult {}
 
-/// Swift's handle on the call's task, for cancelling it.
+/// A handle that cancels the call's Swift task.
 struct Handle(ffi::CzTask);
 
 // SAFETY: Swift's `CzTask` is `Sendable`.
 unsafe impl Send for Handle {}
 
-/// Rust's side of a Swift call's completion. Swift calls it once, from the
-/// call's task, with the call's result.
+/// The completion handler of a Swift call. The call's task invokes it once,
+/// with the result.
 pub(crate) struct Completion(Arc<Shared>);
 
 impl Completion {
@@ -169,8 +162,8 @@ impl Completion {
   }
 }
 
-/// Swift releases the completion once it has called it. If it never did, the
-/// call finishes without a result rather than waiting forever.
+/// If Swift releases the completion without calling it, the call finishes
+/// without a result instead of waiting forever.
 impl Drop for Completion {
   fn drop(&mut self) {
     self.finish(None);
@@ -178,9 +171,8 @@ impl Drop for Completion {
 }
 
 impl<'a, T> Call<'a, T> {
-  /// Starts a Swift call. `start` hands Swift the completion and returns
-  /// Swift's handle on its task, and `read` reads the result Swift hands the
-  /// completion.
+  /// Starts a Swift call. `start` passes the completion to Swift and returns
+  /// the task's handle. `read` converts the result passed to the completion.
   pub(crate) fn start(
     start: impl FnOnce(Completion) -> ffi::CzTask,
     read: impl FnOnce(ffi::CzResult) -> Result<T, Error> + Send + 'a,
@@ -194,8 +186,7 @@ impl<'a, T> Call<'a, T> {
     call
   }
 
-  /// A call that Swift hasn't been asked to make, and the completion Swift
-  /// would get.
+  /// Creates a call that hasn't started, and its completion.
   fn new(read: impl FnOnce(ffi::CzResult) -> Result<T, Error> + Send + 'a) -> (Self, Completion) {
     let shared = Arc::new(Shared::default());
     let completion = Completion(Arc::clone(&shared));
@@ -211,14 +202,14 @@ impl<'a, T> Call<'a, T> {
     (call, completion)
   }
 
-  /// This call, for one that borrows what it uses, so that dropping it before
-  /// it finishes waits for Swift.
+  /// Makes dropping an unfinished call block until Swift returns, for a call
+  /// that uses borrowed values.
   pub(crate) fn borrowing(mut self) -> Self {
     self.borrowed = true;
     self
   }
 
-  /// This call, with `next` run on its value.
+  /// Chains a fallible conversion of the call's value.
   pub(crate) fn and_then<U>(mut self, next: impl FnOnce(T) -> Result<U, Error> + Send + 'a) -> Call<'a, U>
   where
     T: 'a,
@@ -238,7 +229,7 @@ impl<'a, T> Call<'a, T> {
     }
   }
 
-  /// This call, with `next` run on its value.
+  /// Chains an infallible conversion of the call's value.
   pub(crate) fn map<U>(self, next: impl FnOnce(T) -> U + Send + 'a) -> Call<'a, U>
   where
     T: 'a,
@@ -246,7 +237,7 @@ impl<'a, T> Call<'a, T> {
     self.and_then(|value| Ok(next(value)))
   }
 
-  /// This call, with `first` run before its result is read.
+  /// Runs `first` before the result is read.
   pub(crate) fn before(mut self, first: impl FnOnce() + Send + 'a) -> Self
   where
     T: 'a,
@@ -302,8 +293,8 @@ impl<T> Future for Call<'_, T> {
   }
 }
 
-/// Cancels Swift's task if it hasn't finished, and for a borrowing call, waits
-/// for it.
+/// Cancels an unfinished Swift task. A borrowing call then waits for it to
+/// finish.
 impl<T> Drop for Call<'_, T> {
   fn drop(&mut self) {
     let State::Running { shared, swift, .. } = &self.state else {
@@ -348,7 +339,7 @@ mod tests {
   }
 
   #[test]
-  fn is_pending_until_swift_finishes_and_then_wakes() {
+  fn wakes_on_completion() {
     let (mut call, completion) = unread();
     let count = Arc::new(Count::default());
     let waker = Waker::from(Arc::clone(&count));
@@ -367,7 +358,7 @@ mod tests {
   }
 
   #[test]
-  fn blocks_on_a_call_until_swift_finishes_on_another_thread() {
+  fn block_on_call() {
     let (call, completion) = unread();
     let finisher = std::thread::spawn(move || {
       std::thread::sleep(Duration::from_millis(50));
@@ -379,13 +370,13 @@ mod tests {
   }
 
   #[test]
-  fn blocks_on_any_future() {
+  fn block_on_future() {
     assert_eq!(block_on(async { 1 + 1 }), 2);
     assert_eq!(std::future::ready("ready").block_on(), "ready");
   }
 
   #[test]
-  fn skips_what_follows_when_swift_ends_without_a_result() {
+  fn missing_result_skips_map() {
     let (call, completion) = unread();
     let call = call.map(|()| panic!("nothing follows a missing result"));
 
@@ -395,7 +386,7 @@ mod tests {
   }
 
   #[test]
-  fn drops_without_waiting_when_it_borrows_nothing() {
+  fn drop_does_not_block() {
     let (call, completion) = unread();
 
     drop(call);
@@ -403,7 +394,7 @@ mod tests {
   }
 
   #[test]
-  fn waits_for_swift_when_a_borrowing_call_is_dropped() {
+  fn borrowing_drop_blocks() {
     let (call, completion) = unread();
     let call = call.borrowing();
     let finished = Arc::new(AtomicBool::new(false));
@@ -423,7 +414,7 @@ mod tests {
   }
 
   #[test]
-  fn is_send_whatever_it_returns() {
+  fn send_with_non_send_output() {
     fn sendable<F: Future + Send>(_: &F) {}
 
     let (call, _completion) = unread();
@@ -434,7 +425,7 @@ mod tests {
 
   #[cfg(not(target_os = "macos"))]
   #[test]
-  fn fails_off_macos() {
+  fn unavailable_off_macos() {
     let result = crate::containerization::vm::VZVirtualMachineInstance::install_rosetta().block_on();
 
     assert!(matches!(result, Err(Error::Unavailable { .. })), "{result:?}");

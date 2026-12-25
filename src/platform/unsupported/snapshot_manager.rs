@@ -1,5 +1,5 @@
-//! Stand-ins for `SnapshotManager.swift`: `SnapshotManager`, a
-//! `SnapshotManager?` and the `[Image]` its `delete` keeps.
+//! Stubs for `SnapshotManager.swift`: `SnapshotManager`, `SnapshotManager?`,
+//! and the `[Image]` passed to `delete(keeping:)`.
 
 use super::CzImage;
 use super::CzResult;
@@ -9,14 +9,14 @@ use crate::platform;
 use crate::task::Completion;
 use std::convert::Infallible;
 
-/// A `SnapshotManager?`, which is only ever `nil` here.
+/// A `SnapshotManager?` that is always `nil`.
 pub(crate) struct CzSnapshots;
 
 pub(crate) fn cz_no_snapshots() -> CzSnapshots {
   CzSnapshots
 }
 
-/// An `[Image]`, which is only ever empty here, since no image exists.
+/// An `[Image]` that is always empty, because no image can exist.
 pub(crate) struct CzImageList;
 
 pub(crate) fn cz_image_list_new() -> CzImageList {

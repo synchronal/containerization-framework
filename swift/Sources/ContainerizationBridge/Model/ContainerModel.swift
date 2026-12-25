@@ -1,15 +1,15 @@
 //===----------------------------------------------------------------------===//
-// Rust's container values read into Containerization's, and Containerization's
-// filled back into Rust's: mounts, users, capabilities, rlimits, process
-// configurations, and the container's and pod's configurations. The Rust side
-// is `bridge::containers` and `bridge::accessors::container`.
+// Conversions between Rust's and Containerization's container types: mounts,
+// users, capabilities, rlimits, and the process, container and pod
+// configurations. The Rust side is `bridge::container` and
+// `bridge::accessors::container`.
 //
-// Rust to Swift reads the opaque Rust values (`RustMount`, ...) once, on the
-// calling thread, into `Sendable` types the async work can carry. Swift to Rust
-// fills a value Rust hands over, such as the configuration
-// `ContainerManager.create` seeds for Rust to change.
+// In the Rust to Swift direction, the opaque Rust values (`RustMount`, ...) are
+// read once, on the calling thread, into `Sendable` types that a task can
+// capture. In the Swift to Rust direction, Swift fills a value that Rust passes
+// in, such as the initial configuration in `ContainerManager.create`.
 //
-// The network values are in `NetworkModel.swift`, and the VM's in
+// Network types are in `NetworkModel.swift`, and virtual machine types are in
 // `VMModel.swift`.
 //===----------------------------------------------------------------------===//
 
@@ -71,7 +71,6 @@ extension Containerization.LinuxCapabilities {
 }
 
 extension FilesystemOperation {
-  /// The operation the bridge's `FilesystemOperationKind` names.
   init(_ kind: FilesystemOperationKind) {
     self =
       switch kind {
@@ -82,10 +81,10 @@ extension FilesystemOperation {
   }
 }
 
-/// `LinuxRLimit.Kind` and the bridge's `RlimitKind`, case for case.
+/// Each `LinuxRLimit.Kind` with its `RlimitKind`.
 ///
-/// The generated `RlimitKind` isn't `Sendable`, though it has no payloads, and
-/// nothing mutates this constant.
+/// The generated `RlimitKind` isn't `Sendable`, but it has no associated
+/// values, and this constant is never mutated.
 nonisolated(unsafe) let rlimitKinds: [(LinuxRLimit.Kind, RlimitKind)] = [
   (.addressSpace, .AddressSpace),
   (.coreFileSize, .CoreFileSize),
@@ -165,8 +164,8 @@ extension LinuxContainer.Configuration {
   }
 }
 
-/// A seccomp profile Rust lends as its case, and the `LinuxSeccomp` when the
-/// case is `Profile`.
+/// Reads a seccomp profile from Rust. `profile` is called only if `kind` is
+/// `Profile`.
 func lentSeccompProfile(
   _ kind: SeccompProfileKind,
   _ profile: () -> RustLinuxSeccompRef
@@ -248,7 +247,8 @@ extension LinuxPod.ContainerConfiguration {
 
 // MARK: Swift to Rust
 
-/// `process` into Rust's, all but stdio: Swift's streams don't cross back.
+/// Copies `process` into the Rust configuration, except for stdio, because
+/// Swift's streams can't be converted back to descriptors.
 func fill(_ built: RustLinuxProcessConfigurationRefMut, from process: LinuxProcessConfiguration) {
   let user = process.user
   let capabilities = process.capabilities
@@ -273,8 +273,8 @@ func fill(_ built: RustLinuxProcessConfigurationRefMut, from process: LinuxProce
   }
 }
 
-/// The setters a container's and a pod's configuration share, as
-/// swift-bridge generates them, so one `fill` serves both.
+/// The swift-bridge setters that container and pod configurations have in
+/// common, so that both can use the same `fill`.
 protocol FilledSandbox {
   func clearInterfaces()
   func pushInterface(
@@ -297,7 +297,7 @@ protocol FilledSandbox {
 extension RustLinuxContainerConfigurationRefMut: FilledSandbox {}
 extension RustPodConfigurationRefMut: FilledSandbox {}
 
-/// `configuration` into Rust's, replacing whatever it held.
+/// Overwrites the Rust configuration with `configuration`.
 func fill(_ built: RustLinuxContainerConfigurationRefMut, from configuration: LinuxContainer.Configuration) {
   fill(built.processMut(), from: configuration.process)
   built.setCpus(UInt32(configuration.cpus))
@@ -348,7 +348,7 @@ func fill(_ built: RustLinuxContainerConfigurationRefMut, from configuration: Li
   }
 }
 
-/// `configuration` into Rust's, replacing whatever it held.
+/// Overwrites the Rust configuration with `configuration`.
 func fill(_ built: RustPodConfigurationRefMut, from configuration: LinuxPod.Configuration) {
   built.setVirtualization(configuration.virtualization)
   built.setShareProcessNamespace(configuration.shareProcessNamespace)
@@ -382,8 +382,7 @@ func fill(_ built: RustPodConfigurationRefMut, from configuration: LinuxPod.Conf
   }
 }
 
-/// The parts a container's and a pod's configuration share, into Rust's,
-/// replacing whatever it held.
+/// Overwrites the fields that container and pod configurations have in common.
 private func fill(
   _ built: some FilledSandbox,
   interfaces: [any Interface],
@@ -397,7 +396,8 @@ private func fill(
   built.clearHosts()
   built.clearBootLog()
 
-  // Any other conforming type crosses as a `NATInterface` of its fields.
+  // Any type other than `VmnetNetwork.Interface` is returned as a
+  // `NATInterface` with the same field values.
   for interface in interfaces {
     if let interface = interface as? VmnetNetwork.Interface {
       built.pushVmnetInterface(CzVmnetInterface(interface))
@@ -461,7 +461,7 @@ private func fill(
   }
 }
 
-// A `Mount` and an `ExitStatus`, field by field: Rust builds its own.
+// `Mount` and `ExitStatus`, field by field.
 extension CzResult {
   func mountType() -> String {
     (taken() as Containerization.Mount).type

@@ -1,6 +1,6 @@
 use crate::platform::ffi;
 
-/// `FileInfo`, which [`super::file::info`] reads. Each getter reads Swift's.
+/// `FileInfo`, returned by [`super::file::info`].
 pub struct FileInfo {
   pub(super) handle: ffi::CzFileInfo,
 }
@@ -27,7 +27,7 @@ impl FileInfo {
     self.handle.gid()
   }
 
-  /// `FileInfo.dev`, the id of the filesystem holding the file.
+  /// `FileInfo.dev`, the id of the filesystem that contains the file.
   pub fn dev(&self) -> i64 {
     self.handle.dev()
   }

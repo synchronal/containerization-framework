@@ -1,7 +1,7 @@
 //! `LinuxPod`, its nested `LinuxPod.Configuration`,
 //! `LinuxPod.ContainerConfiguration` and `LinuxPod.PodVolume`, the volume's
-//! `Source` in [`pod_volume`], and the [`StatisticsOptions`] that
-//! `statistics` takes.
+//! `Source` in [`pod_volume`], and the [`StatisticsOptions`] for its
+//! `statistics` method.
 
 use super::ContainerStatistics;
 use super::LinuxContainer;
@@ -21,13 +21,12 @@ use crate::platform::ffi;
 use std::collections::BTreeMap;
 use std::os::fd::OwnedFd;
 
-/// `LinuxPod.statistics(containerIDs:categories:)`'s defaulted arguments.
+/// The defaulted arguments of `LinuxPod.statistics(containerIDs:categories:)`.
 /// [`Default`] uses Swift's defaults: every container, and
 /// [`StatCategory::ALL`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct StatisticsOptions<'a> {
-  /// The containers to report on. `None` asks for every container's
-  /// statistics.
+  /// The containers to report on, or `None` for every container.
   pub container_ids: Option<&'a [&'a str]>,
   pub categories: StatCategory,
 }
@@ -148,11 +147,10 @@ unsafe impl Send for LinuxPod {}
 unsafe impl Sync for LinuxPod {}
 
 impl LinuxPod {
-  /// `LinuxPod(_:vmm:vm:logger:configuration:)`, whose closure changes a
-  /// `LinuxPod.Configuration()`. It runs here, before Swift is called, and
-  /// Swift's closure takes what it made. Unlike Swift's, it runs even when
-  /// Swift then rejects the id as too long. Swift's `vm` defaults to
-  /// `VMResources.default`.
+  /// `LinuxPod(_:vmm:vm:logger:configuration:)`, whose closure modifies a
+  /// default [`Configuration`]. The closure runs before Swift is called, so
+  /// unlike Swift's closure, it runs even if Swift then rejects the id as too
+  /// long. Swift's `vm` defaults to `VMResources.default`.
   pub fn new(
     id: &str,
     vmm: &vm::VZVirtualMachineManager,
@@ -206,14 +204,15 @@ impl LinuxPod {
     self.config().interfaces
   }
 
-  /// `LinuxPod.addContainer(_:rootfs:configuration:)`, whose closure changes a
-  /// `LinuxPod.ContainerConfiguration()`. Swift calls it once, on its own
-  /// thread. If it returns an error, the method returns that error.
+  /// `LinuxPod.addContainer(_:rootfs:configuration:)`, whose closure modifies
+  /// a default [`ContainerConfiguration`]. Swift calls the closure once, on
+  /// one of its own threads. If it returns an error, this method returns that
+  /// error.
   ///
-  /// The closure must not block on a future, for the reason
-  /// [`super::ContainerManager::create`] gives. It must not call this pod at
-  /// all, because Swift holds the pod's lock while the closure runs, so the
-  /// call would never return.
+  /// The closure must not block on a future, as documented on
+  /// [`super::ContainerManager::create`]. It also must not call this pod:
+  /// Swift holds the pod's lock while the closure runs, so the call would
+  /// deadlock.
   pub async fn add_container(
     &self,
     id: &str,
@@ -263,11 +262,11 @@ impl LinuxPod {
     .await
   }
 
-  /// `LinuxPod.attachVolume(_:)`, which mounts a volume in the running pod
-  /// as [`Self::create`] mounts those in its configuration. Containers mount
-  /// it with [`Mount::shared_mount`], and [`Self::stop`] unmounts it. Swift
-  /// attaches only tmpfs and disk image volumes this way, and refuses a name
-  /// the pod already has.
+  /// `LinuxPod.attachVolume(_:)`, which mounts a volume in the running pod,
+  /// like [`Self::create`] does for the volumes in its configuration.
+  /// Containers mount it with [`Mount::shared_mount`], and [`Self::stop`]
+  /// unmounts it. Swift accepts only tmpfs and disk image volumes here, and
+  /// rejects a name that the pod already uses.
   pub async fn attach_volume(&self, volume: PodVolume) -> Result<(), Error> {
     let action = format!("attach volume {} to pod {}", volume.name, self.id());
 
@@ -277,9 +276,8 @@ impl LinuxPod {
   }
 
   /// `LinuxPod.stop()`, which stops the pod's VM and all its containers.
-  /// Stopping a pod with nothing running, because it is already stopped or
-  /// was never created, does nothing. A pod in the errored state returns its
-  /// error.
+  /// It does nothing if the pod was never created or is already stopped. If
+  /// the pod is in the errored state, it returns the pod's error.
   pub async fn stop(&self) -> Result<(), Error> {
     platform::awaiting(
       |completion| self.handle.stop(completion),
@@ -337,14 +335,15 @@ impl LinuxPod {
   }
 
   /// `LinuxPod.execInContainer(_:processID:configuration:)`. The closure
-  /// changes a copy of the container's process configuration, with the
-  /// arguments, terminal and stdio reset. Swift calls it once, on its own
-  /// thread. If it returns an error, the method returns that error.
+  /// modifies a copy of the container's process configuration, with the
+  /// arguments, terminal and stdio reset. Swift calls the closure once, on one
+  /// of its own threads. If it returns an error, this method returns that
+  /// error.
   ///
-  /// The closure must not block on a future, for the reason
-  /// [`super::ContainerManager::create`] gives. It must not call this pod at
-  /// all, because Swift holds the pod's lock while the closure runs, so the
-  /// call would never return.
+  /// The closure must not block on a future, as documented on
+  /// [`super::ContainerManager::create`]. It also must not call this pod:
+  /// Swift holds the pod's lock while the closure runs, so the call would
+  /// deadlock.
   pub async fn exec_in_container(
     &self,
     container_id: &str,
@@ -408,8 +407,7 @@ impl LinuxPod {
   }
 
   /// `LinuxPod.withVirtualMachineInstance(_:)`. Like Swift's, it fails unless
-  /// the pod is created, and otherwise runs `body` with the instance once
-  /// Swift has handed it over.
+  /// the pod is created. `body` runs after Swift returns the instance.
   pub async fn with_virtual_machine_instance<T>(
     &self,
     body: impl FnOnce(&vm::VZVirtualMachineInstance) -> Result<T, Error>,
@@ -444,10 +442,9 @@ impl LinuxPod {
     .await
   }
 
-  /// `LinuxPod.filesystemOperation(volume:operation:)`. Runs the operation on
-  /// the volume named `volume`, which can come from the pod's configuration
-  /// or from [`Self::attach_volume`]. Tmpfs and virtiofs volumes return an
-  /// error.
+  /// `LinuxPod.filesystemOperation(volume:operation:)`, which runs the
+  /// operation on the volume named `volume`, whether configured or attached
+  /// with [`Self::attach_volume`]. It fails for tmpfs and virtiofs volumes.
   pub async fn filesystem_operation_with_volume(
     &self,
     volume: &str,

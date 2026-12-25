@@ -14,7 +14,7 @@ use std::os::unix::fs::PermissionsExt;
 const SECURITY_DOMAIN: &str = "dev.reflective.containerization-framework.tests.os";
 
 #[test]
-fn parses_capability_names_as_swift_does() {
+fn parse_capability_name() {
   let parse = cfw::containerization_os::linux::CapabilityName::parse;
 
   assert_eq!(
@@ -43,7 +43,7 @@ fn parses_capability_names_as_swift_does() {
 }
 
 #[test]
-fn describes_capability_names() {
+fn describe_capability_name() {
   let name = cfw::containerization_os::linux::CapabilityName::CheckpointRestore;
 
   assert_eq!(name.to_string(), "CAP_CHECKPOINT_RESTORE");
@@ -52,7 +52,7 @@ fn describes_capability_names() {
 }
 
 #[test]
-fn parses_capability_sets_as_swift_does() {
+fn parse_capability_set() {
   let parse = cfw::containerization_os::linux::CapabilitySet::parse;
 
   assert_eq!(
@@ -81,7 +81,7 @@ fn parses_capability_sets_as_swift_does() {
 }
 
 #[test]
-fn creates_a_pty_of_the_size_asked_for() {
+fn pty_size() {
   let (parent, child) = cfw::containerization_os::Terminal::create(Some(cfw::containerization_os::terminal::Size {
     width: 80,
     height: 24,
@@ -98,7 +98,7 @@ fn creates_a_pty_of_the_size_asked_for() {
 }
 
 #[test]
-fn creates_a_pty_of_swifts_default_size() {
+fn pty_default_size() {
   let (parent, child) = cfw::containerization_os::Terminal::create(None).expect("a pty");
 
   assert_eq!(
@@ -111,7 +111,7 @@ fn creates_a_pty_of_swifts_default_size() {
 }
 
 #[test]
-fn resizes_a_pty() {
+fn resize_pty() {
   let (parent, child) = cfw::containerization_os::Terminal::create(None).expect("a pty");
   let (other_parent, other_child) =
     cfw::containerization_os::Terminal::create(Some(cfw::containerization_os::terminal::Size {
@@ -151,7 +151,7 @@ fn resizes_a_pty() {
 }
 
 #[test]
-fn writes_to_a_pty() {
+fn write_to_pty() {
   let (parent, child) = cfw::containerization_os::Terminal::create(None).expect("a pty");
 
   parent.write(b"hello\n").expect("a write to the parent");
@@ -176,7 +176,7 @@ fn echo_and_canonical(descriptor: i32) -> libc::tcflag_t {
 }
 
 #[test]
-fn changes_and_resets_a_ptys_modes() {
+fn terminal_modes() {
   let (parent, child) = cfw::containerization_os::Terminal::create(None).expect("a pty");
   let terminal = cfw::containerization_os::Terminal::new(child.handle(), true).expect("a terminal on the child");
   let modes = || echo_and_canonical(child.handle());
@@ -202,7 +202,7 @@ fn changes_and_resets_a_ptys_modes() {
 }
 
 #[test]
-fn needs_a_pty_to_save_its_state() {
+fn save_state_without_pty() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let file = std::fs::File::create(directory.path().join("plain")).expect("a file");
   let descriptor = std::os::fd::AsRawFd::as_raw_fd(&file);
@@ -212,7 +212,7 @@ fn needs_a_pty_to_save_its_state() {
 }
 
 #[test]
-fn finds_the_current_terminal_on_stdio() {
+fn current_terminal() {
   let on_a_terminal =
     std::io::stderr().is_terminal() || std::io::stdout().is_terminal() || std::io::stdin().is_terminal();
 
@@ -220,7 +220,7 @@ fn finds_the_current_terminal_on_stdio() {
 }
 
 #[test]
-fn reads_sysctls_by_name() {
+fn sysctl_by_name() {
   let memory = cfw::containerization_os::sysctl::by_name("hw.memsize").expect("the host's memory");
 
   assert!(memory > 0, "{memory}");
@@ -228,7 +228,7 @@ fn reads_sysctls_by_name() {
 }
 
 #[test]
-fn parses_network_protocol_counters() {
+fn parse_proc_net_snmp() {
   let snmp = "Ip: Forwarding InReceives InHdrErrors InAddrErrors InUnknownProtos InDiscards OutRequests OutDiscards OutNoRoutes FragFails\n\
               Ip: 1 100 1 2 3 4 90 5 6 7\n\
               Icmp: InMsgs InErrors OutMsgs OutErrors\n\
@@ -282,12 +282,12 @@ fn parses_network_protocol_counters() {
 }
 
 #[test]
-fn reads_no_network_protocol_counters_on_a_host_without_proc() {
+fn missing_proc_net_snmp() {
   assert!(cfw::containerization_os::linux::ProcNetSnmp::read(None).is_err());
 }
 
 #[test]
-fn reads_file_info() {
+fn file_info() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let path = directory.path().join("file");
   std::fs::write(&path, b"hello").expect("a file");
@@ -313,7 +313,7 @@ fn reads_file_info() {
 }
 
 #[test]
-fn reads_file_info_without_following_symlinks() {
+fn file_info_types() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   std::fs::write(directory.path().join("file"), b"hello").expect("a file");
   std::os::unix::fs::symlink("file", directory.path().join("link")).expect("a symlink");
@@ -329,10 +329,10 @@ fn reads_file_info_without_following_symlinks() {
   assert!(cfw::containerization_os::file::info(&directory.path().join("missing")).is_err());
 }
 
-/// Writes to the login keychain, under a domain of its own, and removes what
-/// it wrote.
+/// Writes to the login keychain under a test-only security domain, and deletes
+/// the entry afterward.
 #[test]
-fn saves_gets_lists_and_deletes_keychain_entries() {
+fn keychain_entry_lifecycle() {
   let query = cfw::containerization_os::keychain::KeychainQuery::new();
   let hostname = "os.example.test";
 

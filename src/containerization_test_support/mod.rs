@@ -1,5 +1,5 @@
-//! Containerization's `ContainerizationTestSupport` module, which holds
-//! helpers for tests of code that runs containers.
+//! Containerization's `ContainerizationTestSupport` module: helpers for testing
+//! code that runs containers.
 
 mod nbd_server;
 

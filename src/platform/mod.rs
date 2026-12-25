@@ -1,11 +1,11 @@
-//! This module provides the Swift bridge on macOS and a stand-in for it on
-//! every other platform, and it reads either one's failures as `Error`s. Every
-//! wrapper calls through here, so each is written once for every platform.
+//! The Swift bridge on macOS, stubs for it on other platforms, and the
+//! conversion of bridge failures to `Error`s. The public wrappers call through
+//! this module, so they contain no platform-specific code.
 //!
-//! Only Swift calls the closures' `call` methods, so each allows dead code on
-//! other platforms, which also covers what it reaches.
+//! Only Swift calls the closures' `call` methods, so each method allows dead
+//! code on other platforms. That also covers the items it calls.
 
-// The bridge's functions take Swift's arguments, however many there are.
+// Bridge functions mirror Swift's parameter lists.
 #[cfg(not(target_os = "macos"))]
 #[allow(clippy::too_many_arguments)]
 pub(crate) mod unsupported;
@@ -37,12 +37,13 @@ use std::time::Duration;
 use std::time::SystemTime;
 
 /// A panic in a Rust closure that Swift called. A panic can't unwind through
-/// Swift, so it is kept and resumed on the thread that called Swift.
+/// Swift frames, so it is stored and resumed on the thread that called Swift.
 #[derive(Clone, Default)]
 pub(crate) struct Panic(Arc<Mutex<Option<Box<dyn Any + Send>>>>);
 
 impl Panic {
-  /// What `body` returns, or `None` if it panicked. The first panic is kept.
+  /// Returns the result of `body`, or `None` if it panicked. Only the first
+  /// panic is stored.
   pub(crate) fn catch<R>(&self, body: impl FnOnce() -> R) -> Option<R> {
     std::panic::catch_unwind(AssertUnwindSafe(body))
       .map_err(|payload| {
@@ -63,7 +64,7 @@ impl Panic {
       .is_some()
   }
 
-  /// Resumes the panic `catch` kept, if there is one.
+  /// Resumes the panic stored by `catch`, if any.
   pub(crate) fn resume(&self) {
     if let Some(payload) = self.0.lock().unwrap_or_else(PoisonError::into_inner).take() {
       std::panic::resume_unwind(payload);
@@ -71,8 +72,8 @@ impl Panic {
   }
 }
 
-/// A `ProgressHandler?`, as it crosses to Swift. Once the handler panics, it
-/// isn't called again.
+/// An optional `ProgressHandler` passed to Swift. It isn't called again after
+/// it panics.
 pub(crate) struct Progress {
   pub(crate) handler: Option<containerization_extras::ProgressHandler>,
   pub(crate) panic: Panic,
@@ -84,7 +85,7 @@ impl Progress {
     self.handler.is_some()
   }
 
-  /// One batch of events, as a kind and a value each.
+  /// Reports one batch of events, each a kind and the value at the same index.
   #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
   pub(crate) fn call(&self, kinds: Vec<ffi::ProgressEventKind>, values: Vec<i64>) {
     let Some(handler) = &self.handler else {
@@ -103,7 +104,7 @@ impl Progress {
   }
 }
 
-/// The call that `call` starts when it hands Swift `handler`. A panic in the
+/// Starts a Swift call that reports progress to `handler`. A panic in the
 /// handler is resumed before the call's result is read.
 pub(crate) fn progressing<'a, T: 'a>(
   handler: Option<containerization_extras::ProgressHandler>,
@@ -120,9 +121,9 @@ pub(crate) fn progressing<'a, T: 'a>(
 
 type OnMetadataBody = Box<dyn FnMut(vm::vminitd::CopyMetadata) + Send>;
 
-/// `Vminitd.copy`'s `onMetadata`, as it crosses to Swift. Without a body, it
-/// does nothing, as Swift's default does. A body that panics is dropped, so
-/// anything receiving from it stops waiting.
+/// `Vminitd.copy`'s `onMetadata` closure. Without a body it does nothing, like
+/// Swift's default. A body that panics is dropped, which disconnects any
+/// channel it sends on and unblocks the receiver.
 pub(crate) struct OnMetadata {
   body: Mutex<Option<OnMetadataBody>>,
   panic: Panic,
@@ -150,9 +151,8 @@ impl OnMetadata {
   }
 }
 
-/// Starts a Swift call as `awaiting` does, handing it `body` as
-/// `Vminitd.copy`'s `onMetadata`. A panic in `body` is resumed before the
-/// call's result is read.
+/// Like [`awaiting`], for `Vminitd.copy`, with `body` as its `onMetadata`. A
+/// panic in `body` is resumed before the call's result is read.
 pub(crate) fn copying(
   body: Option<OnMetadataBody>,
   call: impl FnOnce(OnMetadata, task::Completion) -> ffi::CzTask,
@@ -166,9 +166,8 @@ pub(crate) fn copying(
 
 type Configuring<T> = Box<dyn FnOnce(&mut T) -> Result<(), Error> + Send>;
 
-/// An `(inout T) throws -> Void` closure, as it crosses to Swift. Swift calls
-/// it once, with the value it filled, and throws if it returns an error or
-/// panics.
+/// An `(inout T) throws -> Void` closure. Swift calls it once with a populated
+/// value, and throws if the closure returns an error or panics.
 pub(crate) struct Configure<T> {
   configure: Mutex<Option<Configuring<T>>>,
   thrown: Thrown,
@@ -182,8 +181,8 @@ impl<T> Configure<T> {
     }
   }
 
-  /// Runs the closure on the value Swift filled, the first time only, and
-  /// says whether it threw. Its error or panic is kept for Rust.
+  /// Runs the closure on `value` and returns whether it failed. The error or
+  /// panic is stored in `thrown`. Later calls do nothing.
   #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
   pub(crate) fn call(&self, value: &mut T) -> bool {
     let configure = self
@@ -196,7 +195,7 @@ impl<T> Configure<T> {
   }
 }
 
-/// The manager's `(inout LinuxContainer.Configuration) throws -> Void`.
+/// An `(inout LinuxContainer.Configuration) throws -> Void`.
 pub(crate) type ConfigureContainer = Configure<container::linux_container::Configuration>;
 
 /// An `(inout LinuxProcessConfiguration) throws -> Void`.
@@ -208,8 +207,8 @@ pub(crate) type ConfigurePod = Configure<container::linux_pod::Configuration>;
 /// An `(inout LinuxPod.ContainerConfiguration) throws -> Void`.
 pub(crate) type ConfigurePodContainer = Configure<container::linux_pod::ContainerConfiguration>;
 
-/// Starts the throwing async Swift call that `call` makes, which fails as a
-/// failure of `action`.
+/// Starts a throwing async Swift call. `action` describes the call in its
+/// error.
 pub(crate) fn awaiting(
   call: impl FnOnce(task::Completion) -> ffi::CzTask,
   action: impl Into<String>,
@@ -219,8 +218,8 @@ pub(crate) fn awaiting(
   task::Call::start(call, move |returned| get(returned, action))
 }
 
-/// Starts a throwing async Swift call that hands over a descriptor, as
-/// `owned_fd` reads it.
+/// Like [`awaiting`], for a call that returns a descriptor, read with
+/// [`owned_fd`].
 pub(crate) fn awaiting_fd(
   call: impl FnOnce(task::Completion) -> ffi::CzTask,
   action: impl Into<String>,
@@ -230,11 +229,9 @@ pub(crate) fn awaiting_fd(
   task::Call::start(call, move |returned| owned_fd(returned, action))
 }
 
-/// Starts the throwing async Swift call that `call` makes, handing it
-/// `configure` as its closure. It fails with what the call threw as a failure
-/// of `action`, as `Thrown::get` reads it. Swift may hold the closure
-/// after Rust drops the call, until its own task ends, so the closure is
-/// `'static`.
+/// Like [`awaiting`], for a call that takes a configuration closure. Errors are
+/// read with [`Thrown::get`]. The closure is `'static` because Swift can retain
+/// it after the call is dropped, until the Swift task ends.
 pub(crate) fn configured<T>(
   configure: impl FnOnce(&mut T) -> Result<(), Error> + Send + 'static,
   call: impl FnOnce(Configure<T>, task::Completion) -> ffi::CzTask,
@@ -252,16 +249,16 @@ pub(crate) fn configured<T>(
 
 type IngestBody = Box<dyn FnOnce(&Path) -> Result<(), Error> + Send>;
 
-/// `LocalContentStore.ingest(_:)`'s body, as it crosses to Swift. Swift calls
-/// it once, off its cooperative pool, with the ingest directory.
+/// `LocalContentStore.ingest(_:)`'s body. Swift calls it once with the ingest
+/// directory, outside the cooperative pool.
 pub(crate) struct Ingest {
   body: Mutex<Option<IngestBody>>,
   thrown: Thrown,
 }
 
 impl Ingest {
-  /// Runs the body on the directory, the first time only, and says whether
-  /// it threw.
+  /// Runs the body on `directory` and returns whether it failed. Later calls
+  /// do nothing.
   #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
   pub(crate) fn call(&self, directory: String) -> bool {
     let body = self
@@ -274,9 +271,8 @@ impl Ingest {
   }
 }
 
-/// Starts the throwing async Swift call that `call` makes, handing it `body`
-/// as `LocalContentStore.ingest(_:)`'s body. It fails with what the call threw
-/// as a failure of `action`, as `Thrown::get` reads it.
+/// Like [`awaiting`], for `LocalContentStore.ingest(_:)`, with `body` as its
+/// closure. Errors are read with [`Thrown::get`].
 pub(crate) fn ingesting(
   body: impl FnOnce(&Path) -> Result<(), Error> + Send + 'static,
   call: impl FnOnce(Ingest, task::Completion) -> ffi::CzTask,
@@ -295,9 +291,8 @@ pub(crate) fn ingesting(
   )
 }
 
-/// What a throwing Swift call returned, when `call` hands it `body` as its
-/// `(FileDescriptor) throws -> Void` closure, or what it threw as a failure of
-/// `action`, as `Thrown::get` reads it.
+/// Runs a throwing Swift call that takes a `(FileDescriptor) throws -> Void`
+/// closure. Errors are read with [`Thrown::get`].
 pub(crate) fn with_descriptor(
   body: impl FnOnce(BorrowedFd<'_>) -> Result<(), Error> + 'static,
   call: impl FnOnce(WithDescriptor) -> ffi::CzResult,
@@ -310,9 +305,8 @@ pub(crate) fn with_descriptor(
   thrown.get(returned, action)
 }
 
-/// What a throwing Swift call returned, when `call` hands it `body` as
-/// `FileDescriptorOps.enumerate(_:_:)`'s body, or what it threw as a failure
-/// of `action`, as `Thrown::get` reads it.
+/// Runs `FileDescriptorOps.enumerate(_:_:)` with `body` as its closure. Errors
+/// are read with [`Thrown::get`].
 pub(crate) fn enumerating(
   body: impl FnMut(&Path, file_descriptor_ops::EntryType, BorrowedFd<'_>) -> Result<(), Error> + 'static,
   call: impl FnOnce(Enumerate) -> ffi::CzResult,
@@ -325,17 +319,17 @@ pub(crate) fn enumerating(
   thrown.get(returned, action)
 }
 
-/// The descriptor that a Swift call handed over, or what it threw as a
-/// failure of `action`. Every bridge call whose descriptor reaches here gives
-/// it up as it crosses, so the caller is its only owner.
+/// Reads the descriptor that a Swift call returned. Every bridge call read this
+/// way transfers ownership of its descriptor, so the caller is the only owner.
 pub(crate) fn owned_fd(result: ffi::CzResult, action: impl Into<String>) -> Result<OwnedFd, Error> {
-  // SAFETY: Swift opened the descriptor for the caller, or its `FileHandle`
-  // doesn't close it and forgets it once it crosses, so nothing else holds it.
+  // SAFETY: Swift either opened the descriptor for the caller, or read it from
+  // a `FileHandle` that doesn't close it and is released after the call.
+  // Nothing else owns the descriptor.
   get(result, action).map(|result| unsafe { OwnedFd::from_raw_fd(result.int32()) })
 }
 
-/// Runs `call` with a closure that keeps the value Swift hands it, and
-/// returns what `call` returned along with that value, if Swift handed one.
+/// Runs `call` with a closure that captures the value Swift passes to it.
+/// Returns the result of `call`, and the value if Swift called the closure.
 pub(crate) fn filled<T: Default + Send + 'static, R>(call: impl FnOnce(Configure<T>) -> R) -> (R, Option<T>) {
   let filled = Arc::new(Mutex::new(None));
   let slot = Arc::clone(&filled);
@@ -349,8 +343,8 @@ pub(crate) fn filled<T: Default + Send + 'static, R>(call: impl FnOnce(Configure
   (returned, filled.lock().unwrap_or_else(PoisonError::into_inner).take())
 }
 
-/// The process configuration that the throwing Swift call in `call` filled
-/// and handed back, or what that call threw as a failure of `action`.
+/// Runs a throwing Swift call and returns the process configuration that it
+/// populated.
 pub(crate) fn filled_process(
   call: impl FnOnce(ConfigureProcess) -> ffi::CzResult,
   action: impl Into<String>,
@@ -361,8 +355,8 @@ pub(crate) fn filled_process(
   Ok(process.expect("Swift hands back the configuration it fills"))
 }
 
-/// What a Rust closure that Swift calls threw, or how it panicked, kept for
-/// the thread that called Swift.
+/// The error or panic of a Rust closure that Swift called, stored for the
+/// thread that called Swift.
 #[derive(Clone, Default)]
 pub(crate) struct Thrown {
   error: Arc<Mutex<Option<Error>>>,
@@ -370,7 +364,7 @@ pub(crate) struct Thrown {
 }
 
 impl Thrown {
-  /// Runs `body`, and says whether it threw. Its error or panic is kept.
+  /// Runs `body` and returns whether it failed. The error or panic is stored.
   pub(crate) fn threw(&self, body: impl FnOnce() -> Result<(), Error>) -> bool {
     match self.panic.catch(body) {
       Some(Ok(())) => false,
@@ -382,9 +376,9 @@ impl Thrown {
     }
   }
 
-  /// What the throwing Swift call returned, or what it threw as a failure of
-  /// `action`. If the closure threw, its own error is returned, as Swift
-  /// rethrows it. If it panicked, the panic is resumed here.
+  /// Like [`get`], for a call that ran the closure. A panic in the closure is
+  /// resumed here. An error from the closure is returned unchanged, in place of
+  /// the one Swift rethrows.
   pub(crate) fn get(&self, returned: ffi::CzResult, action: impl Into<String>) -> Result<ffi::CzResult, Error> {
     self.panic.resume();
     if let Some(error) = self
@@ -402,8 +396,8 @@ impl Thrown {
 
 type DirectoryBody = Box<dyn FnOnce(BorrowedFd<'_>) -> Result<(), Error>>;
 
-/// A `(FileDescriptor) throws -> Void` closure, as it crosses to Swift. Swift
-/// calls it at most once, with a directory it keeps open for the call.
+/// A `(FileDescriptor) throws -> Void` closure. Swift calls it at most once,
+/// with a directory that stays open for the duration of the call.
 pub(crate) struct WithDescriptor {
   body: Mutex<Option<DirectoryBody>>,
   thrown: Thrown,
@@ -417,8 +411,8 @@ impl WithDescriptor {
     }
   }
 
-  /// Runs the closure on `descriptor`, the first time only, and says whether
-  /// it threw.
+  /// Runs the closure on `descriptor` and returns whether it failed. Later
+  /// calls do nothing.
   #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
   pub(crate) fn call(&self, descriptor: i32) -> bool {
     let body = self
@@ -438,9 +432,8 @@ impl WithDescriptor {
 
 type EnumerateBody = Box<dyn FnMut(&Path, file_descriptor_ops::EntryType, BorrowedFd<'_>) -> Result<(), Error>>;
 
-/// `FileDescriptorOps.enumerate(_:_:)`'s body, as it crosses to Swift. Swift
-/// calls it once per entry, with the entry's parent directory, which it keeps
-/// open for the call.
+/// `FileDescriptorOps.enumerate(_:_:)`'s body. Swift calls it once per entry.
+/// The entry's parent directory stays open for the duration of the call.
 pub(crate) struct Enumerate {
   body: Mutex<EnumerateBody>,
   thrown: Thrown,
@@ -456,7 +449,7 @@ impl Enumerate {
     }
   }
 
-  /// Runs the closure on one entry, and says whether it threw.
+  /// Runs the closure on one entry and returns whether it failed.
   #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
   pub(crate) fn call(&self, path: String, entry_type: ffi::FileDescriptorOpsEntryType, parent: i32) -> bool {
     let mut body = self.body.lock().unwrap_or_else(PoisonError::into_inner);
@@ -470,8 +463,8 @@ impl Enumerate {
   }
 }
 
-/// What a throwing Swift call returned, or what it threw as a failure of
-/// `action`.
+/// Returns `result`, or its error if the Swift call failed. `action` describes
+/// the call in the error.
 pub(crate) fn get(result: ffi::CzResult, action: impl Into<String>) -> Result<ffi::CzResult, Error> {
   match result.error() {
     Some(message) => Err(error(&result, action, message)),
@@ -492,14 +485,14 @@ fn error(result: &ffi::CzResult, action: impl Into<String>, message: String) -> 
   }
 }
 
-/// Elsewhere the bridge only ever fails, and nothing was attempted.
+/// Off macOS every bridge call fails without attempting anything.
 #[cfg(not(target_os = "macos"))]
 fn error(_result: &ffi::CzResult, action: impl Into<String>, message: String) -> Error {
   Error::unavailable(action, message)
 }
 
-/// A path as it crosses to Swift. Swift's `String` holds only UTF-8, so a
-/// path that isn't UTF-8 fails here and Swift is never asked to act on it.
+/// Converts a path to the UTF-8 that Swift's `String` requires. A path that
+/// isn't UTF-8 fails here, before Swift is called.
 pub(crate) fn path(path: &Path) -> Result<&str, Error> {
   path.to_str().ok_or_else(|| {
     Error::failed(
@@ -509,9 +502,8 @@ pub(crate) fn path(path: &Path) -> Result<&str, Error> {
   })
 }
 
-/// The `SystemTime` of a Swift `Date`, which crosses as seconds since 1970
-/// and is negative before it. A `Date` can hold dates that `SystemTime` can't,
-/// and those fail.
+/// Converts a Swift `Date`, passed as seconds since 1970, to a `SystemTime`.
+/// Earlier dates are negative. A date outside `SystemTime`'s range is an error.
 pub(crate) fn system_time(seconds: f64) -> Result<SystemTime, Error> {
   let duration = |seconds: f64| Duration::try_from_secs_f64(seconds).ok();
   let time = if seconds < 0.0 {
@@ -528,15 +520,16 @@ pub(crate) fn system_time(seconds: f64) -> Result<SystemTime, Error> {
   })
 }
 
-/// A struct Swift sends as its bytes, laid out as Swift's is.
+/// A struct that Swift returns as raw bytes, with the same memory layout as its
+/// Swift counterpart.
 ///
 /// # Safety
 ///
-/// It is `repr(C)`, and any bytes of its size make a valid one.
+/// The type must be `repr(C)`, and every bit pattern must be a valid value.
 pub(crate) unsafe trait Plain: Copy {}
 
-/// A value from the bytes Swift sent for it. It panics if Swift's size isn't
-/// Rust's.
+/// Reads a value from its raw bytes. Panics if the Swift and Rust types differ
+/// in size.
 pub(crate) fn from_bytes<T: Plain>(bytes: &[u8]) -> T {
   assert_eq!(
     bytes.len(),
@@ -545,12 +538,12 @@ pub(crate) fn from_bytes<T: Plain>(bytes: &[u8]) -> T {
     std::any::type_name::<T>()
   );
 
-  // SAFETY: `Plain` makes any bytes of its size valid, and the read doesn't
-  // assume the bytes are aligned.
+  // SAFETY: Every bit pattern of a `Plain` type is valid, and the read doesn't
+  // require alignment.
   unsafe { bytes.as_ptr().cast::<T>().read_unaligned() }
 }
 
-/// A `SystemTime` as a Swift `Date`'s seconds since 1970.
+/// Converts a `SystemTime` to seconds since 1970, as Swift's `Date` takes them.
 pub(crate) fn seconds(time: SystemTime) -> f64 {
   match time.duration_since(SystemTime::UNIX_EPOCH) {
     Ok(after) => after.as_secs_f64(),
@@ -558,8 +551,8 @@ pub(crate) fn seconds(time: SystemTime) -> f64 {
   }
 }
 
-/// A `[String: Data]` of extended attributes as it crosses to Swift: the
-/// names, each value's length, and the values joined into one.
+/// Flattens extended attributes for the bridge into their names, the length of
+/// each value, and the concatenated values.
 pub(crate) fn xattrs(xattrs: &BTreeMap<String, Vec<u8>>) -> (Vec<String>, Vec<u64>, Vec<u8>) {
   (
     xattrs.keys().cloned().collect(),
@@ -573,7 +566,7 @@ mod tests {
   use super::*;
 
   #[test]
-  fn hands_every_copy_metadata_to_its_closure() {
+  fn on_metadata_calls() {
     let (sender, received) = std::sync::mpsc::channel();
     let on_metadata = OnMetadata::new(Some(Box::new(move |metadata| sender.send(metadata).unwrap())));
 
@@ -598,7 +591,7 @@ mod tests {
   }
 
   #[test]
-  fn drops_a_copy_metadata_closure_that_panics_and_keeps_the_panic() {
+  fn on_metadata_panic() {
     let (sender, received) = std::sync::mpsc::channel::<()>();
     let on_metadata = OnMetadata::new(Some(Box::new(move |_| {
       let _sender = &sender;
@@ -618,26 +611,26 @@ mod tests {
   }
 
   #[test]
-  fn crosses_dates_on_either_side_of_1970() {
+  fn dates_round_trip() {
     for seconds in [-86_400.5, 0.0, 1_700_000_000.25] {
       assert_eq!(super::seconds(system_time(seconds).unwrap()), seconds);
     }
   }
 
   #[test]
-  fn fails_dates_system_time_cant_hold() {
+  fn date_out_of_range() {
     for seconds in [9.3e18, -9.3e18, f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
       assert!(matches!(system_time(seconds), Err(Error::Failed { .. })), "{seconds}");
     }
   }
 
   #[test]
-  fn crosses_a_utf8_path_as_it_is() {
+  fn utf8_path() {
     assert_eq!(super::path(Path::new("/tmp/file")).unwrap(), "/tmp/file");
   }
 
   #[test]
-  fn fails_a_path_that_isnt_utf8() {
+  fn non_utf8_path() {
     use std::os::unix::ffi::OsStrExt;
 
     let path = Path::new(std::ffi::OsStr::from_bytes(b"/tmp/\xff"));

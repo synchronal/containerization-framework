@@ -7,8 +7,7 @@ use crate::platform;
 use crate::platform::ffi;
 use std::cmp::Ordering;
 
-/// `MACAddress`. Only Swift makes one, so its value is one Swift masked to 48
-/// bits.
+/// `MACAddress`. Constructed only by Swift, which masks the value to 48 bits.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct MACAddress {
   pub(crate) value: u64,
@@ -80,7 +79,7 @@ impl MACAddress {
 }
 
 impl PartialOrd for MACAddress {
-  /// `MACAddress.<`. It panics off macOS, where Swift can't be asked.
+  /// `MACAddress.<`. It panics off macOS, where Swift is unavailable.
   fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
     ordering(self, other, |lhs, rhs| {
       boolean(

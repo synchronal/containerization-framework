@@ -1,6 +1,6 @@
 use std::fmt;
 
-/// `EXT4.PathIOError`. Each case holds the path. Its [`fmt::Display`] is
+/// `EXT4.PathIOError`. Each variant contains the path. Its [`fmt::Display`] is
 /// Swift's `description`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PathIOError {

@@ -1,11 +1,12 @@
 #![cfg(feature = "integration")]
 
-//! ContainerizationOS: `VolumeSubpath`, which carries a subpath mount's
-//! subpath as a mount option.
+//! ContainerizationOS: `VolumeSubpath`, which encodes a mount's subpath as a
+//! mount option.
 
 use containerization_framework as cfw;
 
-/// What `VolumeSubpath` threw, from an error that should carry it.
+/// Extracts the `VolumeSubpath` error from `error`, or panics if it is another
+/// error.
 fn thrown(error: cfw::Error) -> cfw::containerization_os::volume_subpath::Error {
   match error {
     cfw::Error::Swift {
@@ -17,7 +18,7 @@ fn thrown(error: cfw::Error) -> cfw::containerization_os::volume_subpath::Error 
 }
 
 #[test]
-fn tells_a_subpath_mount_by_its_options() {
+fn detect_subpath_mount() {
   let option = cfw::containerization_os::volume_subpath::to_mount_option("data").expect("an option");
   let is_subpath_mount = cfw::containerization_os::volume_subpath::is_subpath_mount;
 
@@ -34,7 +35,7 @@ fn tells_a_subpath_mount_by_its_options() {
 }
 
 #[test]
-fn takes_the_subpath_from_the_options() {
+fn extract_subpath() {
   let option = cfw::containerization_os::volume_subpath::to_mount_option("data/cache").expect("an option");
 
   assert_eq!(
@@ -44,7 +45,7 @@ fn takes_the_subpath_from_the_options() {
 }
 
 #[test]
-fn fails_without_exactly_one_subpath() {
+fn missing_or_duplicate_subpath() {
   let extract = cfw::containerization_os::volume_subpath::extract;
   let option = cfw::containerization_os::volume_subpath::to_mount_option("data").expect("an option");
 

@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
-// `Vminitd`, from Containerization: the client of the agent running in the
-// guest, which `VZVirtualMachineInstance.dialAgent()` returns.
+// Containerization's `Vminitd`, the client for the guest agent, which
+// `VZVirtualMachineInstance.dialAgent()` returns.
 //===----------------------------------------------------------------------===//
 
 import Containerization
@@ -16,8 +16,8 @@ final class CzVminitd: Sendable {
     self.agent = agent
   }
 
-  /// Another handle on the same agent connection, as a copy of Swift's
-  /// struct.
+  /// Another handle, with a copy of the `Vminitd` struct that uses the same
+  /// connection.
   func duplicate() -> CzVminitd {
     CzVminitd(agent)
   }
@@ -84,7 +84,7 @@ final class CzVminitd: Sendable {
     .awaiting(completion) { try await self.agent.sync() }
   }
 
-  /// `options` stands for `nil` when `hasOptions` is false.
+  /// `options` is ignored unless `hasOptions` is true.
   func createProcess(
     id: RustStr,
     containerID: RustString?,
@@ -242,7 +242,7 @@ final class CzVminitd: Sendable {
 
   func setupEmulator(binaryPath: RustStr, configuration: RustBinfmtEntry, completion: RustCompletion) -> CzTask {
     let binaryPath = binaryPath.toString()
-    // `Binfmt.Entry` isn't `Sendable`, though it holds only `String`s.
+    // `Binfmt.Entry` isn't `Sendable`, but it contains only `String`s.
     nonisolated(unsafe) let configuration = Binfmt.Entry(configuration)
 
     return .awaiting(completion) {
@@ -281,8 +281,8 @@ final class CzVminitd: Sendable {
     let direction = Com_Apple_Containerization_Sandbox_V3_CopyRequest.Direction(direction)
     let root = root.toString()
     let path = path.toString()
-    // This isn't `Sendable`, but Rust locks the closure, so any thread may
-    // call it.
+    // `RustOnMetadata` isn't `Sendable`, but Rust locks the closure, so any
+    // thread may call it.
     nonisolated(unsafe) let onMetadata = onMetadata
 
     return .awaiting(completion) {
@@ -317,7 +317,6 @@ final class CzVminitd: Sendable {
 }
 
 extension Com_Apple_Containerization_Sandbox_V3_CopyRequest.Direction {
-  /// The direction the bridge's `CopyDirection` names.
   fileprivate init(_ direction: CopyDirection) {
     self =
       switch direction {

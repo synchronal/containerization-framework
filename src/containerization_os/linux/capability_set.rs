@@ -3,7 +3,7 @@ use crate::platform;
 use crate::platform::ffi;
 use std::fmt;
 
-/// `CapabilitySet`. Each case is one of Swift's static properties.
+/// `CapabilitySet`. Each variant corresponds to a Swift static property.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum CapabilitySet {
   Bounding,
@@ -14,7 +14,8 @@ pub enum CapabilitySet {
 }
 
 impl CapabilitySet {
-  /// Every case, in the order the bridge lists Swift's descriptions.
+  /// Every variant, in the order of the bridge's
+  /// `capabilitySetDescriptions()`.
   pub(crate) const ALL: &[Self] = &[
     Self::Bounding,
     Self::Effective,
@@ -43,7 +44,8 @@ impl CapabilitySet {
     }
   }
 
-  /// The case Swift described. It panics if Swift has a case Rust lacks.
+  /// Returns the variant with this Swift `description`. It panics if there is
+  /// no such variant.
   fn from_description(description: &str) -> Self {
     Self::ALL
       .iter()

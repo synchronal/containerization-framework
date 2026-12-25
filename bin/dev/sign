@@ -1,11 +1,13 @@
 #!/usr/bin/env sh
 #
-# Signs a binary with `com.apple.security.virtualization`, which
-# Virtualization.framework requires and every rebuild drops.
+# Signs a binary with the `com.apple.security.virtualization` entitlement, which
+# Virtualization.framework requires. Rebuilding the binary discards the
+# signature.
 #
-# DEVELOPMENT_TEAM picks that team's identity. Without it the binary is signed
-# ad hoc, which is enough for the entitlement but gives every build a new code
-# identity, so anything keyed to the identity prompts again.
+# If DEVELOPMENT_TEAM is set, the binary is signed with that team's identity.
+# Otherwise it is signed ad hoc. An ad hoc signature grants the entitlement, but
+# its code identity changes on every build, so macOS repeats prompts tied to
+# that identity, such as the one for keychain access.
 
 set -e
 

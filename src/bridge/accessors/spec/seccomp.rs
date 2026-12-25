@@ -4,7 +4,6 @@ use crate::bridge::ffi;
 use crate::containerization_oci::runtime;
 
 impl ffi::CzResult {
-  /// The `LinuxSeccomp` a result holds, read field by field.
   pub(crate) fn seccomp(&self) -> runtime::LinuxSeccomp {
     runtime::LinuxSeccomp {
       default_action: runtime::LinuxSeccompAction::from_swift(&self.seccomp_default_action()),

@@ -1,5 +1,5 @@
-//! Getters for what a container manager is asked to create, with or without
-//! a rootfs.
+//! Getters for `ContainerManager`'s options for creating a container, with or
+//! without an existing rootfs.
 
 use crate::containerization::container;
 

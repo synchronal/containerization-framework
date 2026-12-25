@@ -1,5 +1,5 @@
-//! Stand-ins for `Ext4.swift`: `EXT4.EXT4Reader`, `EXT4.Formatter` and the
-//! values they read and write.
+//! Stubs for `Ext4.swift`: `EXT4.EXT4Reader`, `EXT4.Formatter` and the values
+//! they read and write.
 
 use super::CzArchiveReader;
 use super::CzImage;

@@ -115,7 +115,7 @@ final class CzRegistryClient: Sendable {
 extension CzResult {
   func registryClient() -> CzRegistryClient { taken() }
 
-  // A `RegistryClient.Error`: its case, and a list of what the case carries.
+  // `RegistryClient.Error`: the case and its associated values.
 
   func registryClientErrorKind() -> RegistryClientErrorKind {
     switch taken() as RegistryClient.Error {
@@ -124,8 +124,8 @@ extension CzResult {
     }
   }
 
-  /// An `invalidStatus`'s URL, status code, reason phrase and reason, or an
-  /// `insecureCredentialExchange`'s message.
+  /// The URL, status code, reason phrase and optional reason of an
+  /// `invalidStatus`, or the message of an `insecureCredentialExchange`.
   func registryClientErrorPayload() -> CzResult {
     switch taken() as RegistryClient.Error {
     case .invalidStatus(let url, let status, let reason):

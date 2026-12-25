@@ -7,8 +7,8 @@ use crate::platform;
 use crate::platform::ffi;
 use std::borrow::Cow;
 
-/// `SystemPlatform.OS`. Like Swift's, it preserves a raw value that
-/// [`Self::ALL_CASES`] lacks.
+/// `SystemPlatform.OS`. As in Swift, it can have a raw value that isn't in
+/// [`Self::ALL_CASES`].
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct OS(Cow<'static, str>);
 
@@ -31,15 +31,15 @@ impl OS {
   }
 }
 
-/// The `rawValue`, as [`OS::raw_value`] returns it.
+/// Returns [`OS::raw_value`].
 impl AsRef<str> for OS {
   fn as_ref(&self) -> &str {
     self.raw_value()
   }
 }
 
-/// `SystemPlatform.Architecture`. Like Swift's, it preserves a raw value that
-/// [`Self::ALL_CASES`] lacks.
+/// `SystemPlatform.Architecture`. As in Swift, it can have a raw value that
+/// isn't in [`Self::ALL_CASES`].
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct Architecture(Cow<'static, str>);
 
@@ -62,7 +62,7 @@ impl Architecture {
   }
 }
 
-/// The `rawValue`, as [`Architecture::raw_value`] returns it.
+/// Returns [`Architecture::raw_value`].
 impl AsRef<str> for Architecture {
   fn as_ref(&self) -> &str {
     self.raw_value()
@@ -89,8 +89,8 @@ impl SystemPlatform {
     architecture: Architecture::AMD64,
   };
 
-  /// `SystemPlatform.linuxHost`. Returns [`Self::LINUX_ARM`] on an arm64
-  /// host and [`Self::LINUX_AMD`] on an x86_64 host.
+  /// `SystemPlatform.linuxHost`, which is [`Self::LINUX_ARM`] on an arm64 host
+  /// and [`Self::LINUX_AMD`] on an x86_64 host.
   pub fn linux_host() -> Result<Self, Error> {
     platform::get(ffi::cz_system_platform_linux_host(), "read the host's Linux platform")
       .map(|result| result.system_platform())
@@ -111,14 +111,14 @@ mod tests {
   use super::*;
 
   #[test]
-  fn equals_the_known_value_with_the_same_raw_value() {
+  fn known_raw_values() {
     assert_eq!(OS::new("linux"), OS::LINUX);
     assert_eq!(Architecture::new(String::from("amd64")), Architecture::AMD64);
     assert_ne!(OS::new("Linux"), OS::LINUX, "raw values are case sensitive");
   }
 
   #[test]
-  fn preserves_an_unrecognized_raw_value() {
+  fn unknown_raw_values() {
     let os = OS::new("windows");
 
     assert_eq!(os.raw_value(), "windows");

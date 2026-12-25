@@ -18,7 +18,7 @@ impl DNS {
     strings(&["1.1.1.1"])
   }
 
-  /// `DNS.validate()`, which fails on a nameserver that isn't an IPv4 or IPv6
+  /// `DNS.validate()`, which fails if a nameserver isn't an IPv4 or IPv6
   /// address.
   pub fn validate(&self) -> Result<(), Error> {
     platform::get(ffi::cz_dns_validate(self.clone()), "validate DNS").map(drop)

@@ -1,5 +1,5 @@
-//! `VmnetNetwork`, the [`VmnetNetworkOptions`] and operating [`Mode`] it
-//! takes, and the [`Interface`]s it makes.
+//! `VmnetNetwork`, its [`VmnetNetworkOptions`] and operating [`Mode`], and its
+//! nested [`Interface`].
 
 use crate::containerization_extras;
 use crate::error::Error;
@@ -7,7 +7,7 @@ use crate::platform;
 use crate::platform::ffi;
 use std::fmt;
 
-/// vmnet's `operating_modes_t`, as `VmnetNetwork(mode:)` takes it.
+/// vmnet's `operating_modes_t`, the type of `VmnetNetwork(mode:)`.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum Mode {
   /// `VMNET_SHARED_MODE`, Swift's default.
@@ -21,9 +21,9 @@ pub enum Mode {
 
 same_variants!(Mode, ffi::VmnetMode { Shared, Host, Bridged });
 
-/// The defaulted arguments of `VmnetNetwork(mode:subnet:prefixV6:)`, which
-/// are all of them. [`Default`] uses Swift's defaults: [`Mode::Shared`], and
-/// no subnet or prefix, which leaves vmnet to choose them.
+/// The arguments of `VmnetNetwork(mode:subnet:prefixV6:)`. [`Default`] uses
+/// Swift's defaults: [`Mode::Shared`], and no subnet or prefix. vmnet chooses
+/// a subnet or prefix that is `None`.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct VmnetNetworkOptions {
   pub mode: Mode,
@@ -31,7 +31,7 @@ pub struct VmnetNetworkOptions {
   pub prefix_v6: Option<containerization_extras::address::CIDRv6>,
 }
 
-/// `VmnetNetwork.Interface`, attached to the network that made it.
+/// `VmnetNetwork.Interface`, attached to the network that created it.
 pub struct Interface {
   pub(crate) handle: ffi::CzVmnetInterface,
 }
@@ -72,8 +72,7 @@ impl Interface {
   }
 }
 
-/// Swift's `VmnetNetwork.Interface` is a struct, so a copy attaches to the
-/// same network.
+/// Clones are attached to the same network, like copies of the Swift struct.
 impl Clone for Interface {
   fn clone(&self) -> Self {
     Self {
@@ -82,7 +81,7 @@ impl Clone for Interface {
   }
 }
 
-/// Leaves out the network, which Swift keeps private.
+/// Omits the network, which is private in Swift.
 impl fmt::Debug for Interface {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
@@ -97,10 +96,10 @@ impl fmt::Debug for Interface {
   }
 }
 
-/// Two interfaces are equal when their six public fields are. Swift's type
-/// isn't `Equatable`, and the network it attaches to is private. Rust has
-/// this so that [`super::Interface`], and the container configurations that
-/// hold it, can derive `PartialEq` and `Eq`.
+/// Compares the six public fields, but not the network, which is private in
+/// Swift. Swift's type isn't `Equatable`. This impl lets
+/// [`super::Interface`], and the container configurations that contain it,
+/// derive `PartialEq` and `Eq`.
 impl PartialEq for Interface {
   fn eq(&self, other: &Self) -> bool {
     self.ipv4_address() == other.ipv4_address()
@@ -114,17 +113,17 @@ impl PartialEq for Interface {
 
 impl Eq for Interface {}
 
-/// `VmnetNetwork`, which hands out addresses from its subnet.
+/// `VmnetNetwork`, which allocates interface addresses from its subnet.
 pub struct VmnetNetwork {
   pub(crate) handle: ffi::CzVmnetNetwork,
 }
 
-// Swift's `VmnetNetwork` is `Sendable`; the interface methods take
-// `&mut self` as Swift's are `mutating`.
+// `VmnetNetwork` is `Sendable` in Swift. The interface methods take
+// `&mut self` because the Swift methods are `mutating`.
 unsafe impl Send for VmnetNetwork {}
 unsafe impl Sync for VmnetNetwork {}
 
-/// Leaves out the allocations, which Swift keeps private.
+/// Omits the allocations, which are private in Swift.
 impl fmt::Debug for VmnetNetwork {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
@@ -187,8 +186,8 @@ impl VmnetNetwork {
     .map(|result| result.optional_vmnet_interface())
   }
 
-  /// `VmnetNetwork.createInterface(_:mtu:)`. Rust has no overloading, and the
-  /// suffix tells it apart from [`Self::create_interface`].
+  /// `VmnetNetwork.createInterface(_:mtu:)`. The suffix distinguishes it from
+  /// [`Self::create_interface`].
   pub fn create_interface_with_mtu(&mut self, id: &str, mtu: u32) -> Result<Option<Interface>, Error> {
     platform::get(
       self.handle.create_interface_with_mtu(id, mtu),

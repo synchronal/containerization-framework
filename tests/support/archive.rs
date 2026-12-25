@@ -3,8 +3,8 @@
 use containerization_framework as cfw;
 use std::path::Path;
 
-/// A directory at `root` holding two files, one in a subdirectory, and a
-/// symlink to the first.
+/// Creates a directory at `root` that contains two files, one of them in a
+/// subdirectory, and a symlink to the first.
 pub fn tree(root: &Path) {
   std::fs::create_dir_all(root.join("sub")).expect("the archived directory");
   std::fs::write(root.join("a.txt"), b"alpha").expect("a file");
@@ -12,7 +12,8 @@ pub fn tree(root: &Path) {
   std::os::unix::fs::symlink("a.txt", root.join("link")).expect("a symlink");
 }
 
-/// A [`tree`] in `directory`, archived into the file `name` beside it.
+/// Creates a [`tree`] in `directory`, and archives it to the file `name` beside
+/// it.
 pub fn archive_tree(
   directory: &Path,
   name: &str,

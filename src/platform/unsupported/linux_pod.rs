@@ -1,4 +1,4 @@
-//! Stand-ins for `LinuxPod.swift`.
+//! Stubs for `LinuxPod.swift`.
 
 use super::CzResult;
 use super::CzTask;

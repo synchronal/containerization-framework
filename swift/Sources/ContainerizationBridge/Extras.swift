@@ -17,9 +17,10 @@ extension ProgressEvent {
   }
 }
 
-/// Rust's `ProgressHandler?`. Swift may call it from several threads at once,
-/// and Rust's is `Sync`. Swift's handler is `async`, so Rust's can run off the
-/// cooperative pool, where it may call back into Swift.
+/// Adapts an optional Rust progress handler. Swift may call the handler from
+/// several threads at once, which is safe because the Rust closure is `Sync`.
+/// The closure runs outside the cooperative pool, so it may block on a call
+/// back into Swift.
 func progressHandler(_ handler: RustProgressHandler) -> ProgressHandler? {
   guard handler.isSome() else {
     return nil
@@ -59,7 +60,8 @@ func progressEventEvent(kind: ProgressEventKind, value: Int64) -> CzResult {
   return CzResult { event.event }
 }
 
-/// The result holds the URL's `absoluteString`, or `Absent`.
+/// Returns the URL's `absoluteString`, or `Absent` for `nil`. The environment
+/// arguments are ignored unless `hasEnv` is true.
 func proxyFromEnvironment(
   scheme: RustString?,
   host: RustStr,
@@ -84,7 +86,7 @@ func proxyFromEnvironment(
 }
 
 extension CzResult {
-  // An `AllocatorError`: its case, and a list of what the case carries.
+  // `AllocatorError`: the case and its associated values.
 
   func allocatorErrorKind() -> AllocatorErrorKind {
     switch taken() as AllocatorError {

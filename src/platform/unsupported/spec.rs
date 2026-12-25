@@ -1,5 +1,5 @@
-//! Stand-ins for `Spec.swift`: what the OCI runtime spec's types compute,
-//! seccomp profiles and bundles.
+//! Stubs for `Spec.swift`: OCI runtime spec conversions, seccomp profiles and
+//! bundles.
 
 use super::CzResult;
 use crate::containerization::process;

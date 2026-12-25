@@ -1,22 +1,20 @@
 #!/usr/bin/env bash
 #
-# Runs the integration suites: builds their test binaries, signs them, runs them.
+# Builds, signs and runs the integration test binaries.
 #
-# These tests boot VMs in their own process, so it is the test binary that must
-# carry `com.apple.security.virtualization`. Cargo builds them unsigned, hence
-# this script.
+# The tests boot VMs in the test process, so each test binary needs the
+# `com.apple.security.virtualization` entitlement, which cargo doesn't add.
 #
-# Further arguments reach nextest, so a single test can be run the way it
-# usually takes one:
+# Arguments are passed to nextest. For example, to run a single test:
 #
-#   bin/dev/test-integration -E 'test(creates_and_runs_processes)'
+#   bin/dev/test-integration -E 'test(run_processes)'
 
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 
-# Only the suites in `tests/`, not the unit tests.
+# Select the suites in `tests/` and exclude the unit tests.
 targets=()
 for suite in tests/*.rs; do
   [ -e "$suite" ] || continue
@@ -28,8 +26,8 @@ if [ "${#targets[@]}" -eq 0 ]; then
   exit 1
 fi
 
-# `--message-format=json` puts the manifest on stdout and the compiler's output on
-# stderr, so this prints paths and shows progress as usual.
+# `--message-format=json` writes the artifact list to stdout. Build progress
+# still goes to stderr.
 binaries="$(
   cargo test --features integration "${targets[@]}" --no-run --message-format=json |
     python3 -c 'import json, sys

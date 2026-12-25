@@ -1,4 +1,4 @@
-//! Stand-ins for `Vminitd.swift`: the guest agent.
+//! Stubs for `Vminitd.swift`: the guest agent's client.
 
 use super::CopyDirection;
 use super::CzResult;

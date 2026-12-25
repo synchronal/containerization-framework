@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
-// CloudHypervisor's `DiskConfig`, read back by Rust field by field. Its
-// `ImageType` crosses as its `rawValue`.
+// CloudHypervisor's `DiskConfig`, which Rust reads field by field. Its
+// `ImageType` is returned as its `rawValue`.
 //===----------------------------------------------------------------------===//
 
 import CloudHypervisor
@@ -35,7 +35,7 @@ extension CzResult {
   }
 }
 
-/// For a unit test: `ImageType`'s raw values, in Swift's order.
+/// Test only: the raw values of `ImageType`, in Swift's declaration order.
 func imageTypeRawValues() -> RustVec<RustString> {
   let imageTypes: [CloudHypervisor.ImageType] = [.raw, .qcow2, .fixedVhd, .vhdx, .unknown]
 

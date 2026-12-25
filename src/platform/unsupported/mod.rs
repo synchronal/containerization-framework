@@ -1,13 +1,13 @@
-//! Stand-ins for the bridge on every platform but macOS: the same types and
-//! functions, so the wrappers are written once and a cross-platform workspace
-//! still compiles.
+//! Stubs for the bridge on platforms other than macOS. They declare the same
+//! types and functions, so the wrappers need no platform-specific code and a
+//! cross-platform workspace compiles.
 //!
-//! Nothing can make a Swift object here: every constructor's result is a
-//! failure, and every handle is uninhabited, so its methods never run.
+//! No Swift object can exist here. Every constructor fails, and every handle is
+//! uninhabited, so its methods never run.
 
 const MACOS_ONLY: &str = "Containerization.framework is macOS only";
 
-/// `ProgressEvent`, less its value.
+/// `ProgressEvent`, without its value.
 pub(crate) enum ProgressEventKind {
   Items,
   TotalItems,
@@ -36,7 +36,7 @@ pub(crate) enum HostsEntryName {
   Ipv6AllRouters,
 }
 
-/// `FileDescriptorOps.EntryType`. Only Swift makes one.
+/// `FileDescriptorOps.EntryType`. Constructed only by Swift.
 #[allow(dead_code)]
 pub(crate) enum FileDescriptorOpsEntryType {
   Regular,
@@ -51,7 +51,7 @@ pub(crate) enum FileDescriptorOpsSymlinkPolicy {
   FollowBeneath,
 }
 
-/// `CopyRequest.Direction`, less its `UNRECOGNIZED` case.
+/// `CopyRequest.Direction`, without its `UNRECOGNIZED` case.
 pub(crate) enum CopyDirection {
   CopyIn,
   CopyOut,
@@ -77,7 +77,7 @@ pub(crate) enum SocketDirection {
   OutOf,
 }
 
-/// `VirtualMachineInstanceState`. Only Swift makes one.
+/// `VirtualMachineInstanceState`. Constructed only by Swift.
 #[allow(dead_code)]
 pub(crate) enum InstanceState {
   Starting,
@@ -87,14 +87,14 @@ pub(crate) enum InstanceState {
   Unknown,
 }
 
-/// `VirtiofsLayout`. Only Swift makes one.
+/// `VirtiofsLayout`. Constructed only by Swift.
 #[allow(dead_code)]
 pub(crate) enum VirtiofsLayoutKind {
   Unified,
   PerTag,
 }
 
-/// `ContainerizationError.Code`. Only Swift makes one.
+/// `ContainerizationError.Code`. Constructed only by Swift.
 #[allow(dead_code)]
 pub(crate) enum ContainerizationErrorCode {
   Unknown,
@@ -120,8 +120,8 @@ macro_rules! taken {
   };
 }
 
-/// Declares uninhabited handles. The field is visible to every stand-in file,
-/// since a method's Swift file can differ from its type's, as in
+/// Declares uninhabited handles. The field is visible to every stub file,
+/// because a method can be declared in a different file from its type, like
 /// `CzVirtualMachineInstance::dial_agent`.
 macro_rules! handles {
   ($($name:ident),* $(,)?) => {
@@ -129,7 +129,7 @@ macro_rules! handles {
   };
 }
 
-/// Declares free functions, by their argument types, that always fail here.
+/// Declares free functions that always fail, by their argument types.
 macro_rules! failing {
   ($($name:ident($($type:ty),* $(,)?)),* $(,)?) => {
     $(pub(crate) fn $name($(_: $type),*) -> CzResult {
@@ -138,8 +138,8 @@ macro_rules! failing {
   };
 }
 
-/// Declares async free functions, by their argument types before the
-/// completion, whose tasks fail at once here.
+/// Declares async free functions whose tasks fail immediately, by the types of
+/// the arguments that precede the completion.
 macro_rules! failing_tasks {
   ($($name:ident($($type:ty),* $(,)?)),* $(,)?) => {
     $(pub(crate) fn $name($(_: $type,)* completion: $crate::task::Completion) -> CzTask {
@@ -149,8 +149,8 @@ macro_rules! failing_tasks {
   };
 }
 
-/// Declares a handle's methods, by their argument types after `&self`. None
-/// of them runs, since the handle is uninhabited.
+/// Declares a handle's methods, by their argument types after `&self`. The
+/// handle is uninhabited, so they never run.
 macro_rules! uninhabited {
   ($handle:ident { $(fn $name:ident($($type:ty),* $(,)?) $(-> $output:ty)?;)* }) => {
     impl $handle {
@@ -161,9 +161,9 @@ macro_rules! uninhabited {
   };
 }
 
-// One file per Swift file, as `bridge::ffi` has one `extern "Swift"` block
-// per Swift file. A reader `taken!` declares is in the file of the Swift
-// model whose getters it reads. The files that hold only readers declare no
+// One file per Swift file, matching the `extern "Swift"` blocks of
+// `bridge::ffi`. A reader declared with `taken!` is in the file of the Swift
+// model whose getters it calls. Files that contain only readers declare no
 // items, so they aren't re-exported.
 mod address_model;
 mod addresses;

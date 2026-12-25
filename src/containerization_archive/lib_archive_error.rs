@@ -2,9 +2,9 @@ use super::ArchiveError;
 use crate::error::SwiftQuoted;
 use std::fmt;
 
-/// `LibArchiveError`: an [`ArchiveError`] with libarchive's account of it.
-/// Swift's type isn't `CustomStringConvertible`, so its [`fmt::Display`] is
-/// the struct as Swift prints it.
+/// `LibArchiveError`, an [`ArchiveError`] with libarchive's error description.
+/// The Swift type isn't `CustomStringConvertible`, so [`fmt::Display`] matches
+/// the default string that Swift prints for the struct.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LibArchiveError {
   pub source: ArchiveError,

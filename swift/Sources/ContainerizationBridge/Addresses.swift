@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
-// What Swift computes from the address types, from ContainerizationExtras.
-// How each type crosses is in `Model/AddressModel.swift`.
+// The initializers and members of ContainerizationExtras' address types. Their
+// conversions to and from Rust are in `Model/AddressModel.swift`.
 //===----------------------------------------------------------------------===//
 
 import Containerization
@@ -211,12 +211,12 @@ func prefixDescription(length: UInt8) -> CzResult {
   CzResult { try Prefix(bridged: length).description }
 }
 
-/// As a `UInt64`, for `number`.
+/// Widened to `UInt64`, which Rust reads with `uint64`.
 func prefixSuffixMask32(length: UInt8) -> CzResult {
   CzResult { UInt64(try Prefix(bridged: length).suffixMask32) }
 }
 
-/// As a `UInt64`, for `number`.
+/// Widened to `UInt64`, which Rust reads with `uint64`.
 func prefixPrefixMask32(length: UInt8) -> CzResult {
   CzResult { UInt64(try Prefix(bridged: length).prefixMask32) }
 }
@@ -292,7 +292,8 @@ func cidrV6Upper(address: RustIPv6Address, prefix: UInt8) -> CzResult {
   CzResult { try CIDRv6(bridged: address, prefix: prefix).upper }
 }
 
-/// Containerization's extension, not ContainerizationExtras'.
+/// `gateway` is declared in an extension in Containerization, not in
+/// ContainerizationExtras.
 func cidrV6Gateway(address: RustIPv6Address, prefix: UInt8) -> CzResult {
   CzResult { try CIDRv6(bridged: address, prefix: prefix).gateway }
 }
@@ -399,7 +400,7 @@ func macAddressLessThan(lhs: UInt64, rhs: UInt64) -> CzResult {
 }
 
 extension CzResult {
-  /// The static property an `AddressError` equals.
+  /// The static property that the `AddressError` equals.
   func addressErrorKind() -> AddressErrorKind {
     let error = taken() as AddressError
 
@@ -415,7 +416,7 @@ extension CzResult {
     }
   }
 
-  // A `CIDR.Error`: its case, and a list of what the case carries.
+  // `CIDR.Error`: the case and its associated values.
 
   func cidrErrorKind() -> CIDRErrorKind {
     switch taken() as CIDR.Error {

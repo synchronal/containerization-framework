@@ -1,4 +1,4 @@
-/// `MediaTypes`: Swift's static strings, as associated constants.
+/// `MediaTypes`. Swift's static strings are associated constants.
 #[derive(Clone, Copy, Debug)]
 pub struct MediaTypes;
 
@@ -36,7 +36,7 @@ impl MediaTypes {
   /// `MediaTypes.inTotoAttestationBlob`.
   pub const IN_TOTO_ATTESTATION_BLOB: &str = "application/vnd.in-toto+json";
 
-  /// Every constant, in the order `mediaTypes()` in the bridge lists Swift's.
+  /// Every constant, in the order of the bridge's `mediaTypes()`.
   #[cfg(all(test, target_os = "macos"))]
   pub(crate) const ALL: [&str; 16] = [
     Self::DESCRIPTOR,

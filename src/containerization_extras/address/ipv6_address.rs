@@ -119,9 +119,10 @@ impl IPv6Address {
 }
 
 impl PartialOrd for IPv6Address {
-  /// `IPv6Address.<`. It panics off macOS, where Swift can't be asked. Swift
-  /// orders an absent zone as an empty one, so two addresses that differ only
-  /// in that way are unordered.
+  /// `IPv6Address.<`. It panics off macOS, where Swift is unavailable.
+  ///
+  /// Swift orders a missing zone and an empty zone equally, so two addresses
+  /// that differ only in that respect are unordered.
   fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
     ordering(self, other, |lhs, rhs| {
       boolean(

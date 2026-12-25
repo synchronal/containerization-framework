@@ -1,7 +1,6 @@
-//! Virtual machines: the kernel they boot and the platform it runs, how they
-//! are configured, the manager that creates them, the instances it makes and
-//! their state, what is attached to them, and the client of the agent running
-//! in them.
+//! Virtual machines: their kernel, platform and configuration, the manager
+//! that creates instances, the instances and their attached filesystems, vsock
+//! listeners, and the client of the guest agent.
 
 mod attached_filesystem;
 mod boot_log;

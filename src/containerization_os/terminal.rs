@@ -29,8 +29,8 @@ pub struct Size {
   pub height: u16,
 }
 
-/// `Terminal`. Like Swift's, it never closes its descriptor by itself:
-/// [`Terminal::close`] does.
+/// `Terminal`. As in Swift, dropping it doesn't close its descriptor. Call
+/// [`Terminal::close`] instead.
 pub struct Terminal {
   pub(crate) handle: ffi::CzTerminal,
 }
@@ -63,8 +63,8 @@ impl Terminal {
   }
 
   /// `Terminal.create(initialSize:)`, which opens a new pty and returns its
-  /// parent and child. Swift's `initialSize` defaults to `nil`, which Swift
-  /// takes as 120 by 40.
+  /// parent and child. Swift's `initialSize` defaults to `nil`, which means 120
+  /// columns by 40 rows.
   pub fn create(initial_size: Option<Size>) -> Result<(Self, Self), error::Error> {
     let size = initial_size.unwrap_or(Size { width: 0, height: 0 });
 
@@ -102,7 +102,7 @@ impl Terminal {
     })
   }
 
-  /// `Terminal.resize(from:)`, which gives this terminal `pty`'s size.
+  /// `Terminal.resize(from:)`, which resizes this terminal to `pty`'s size.
   pub fn resize_from(&self, pty: &Terminal) -> Result<(), error::Error> {
     platform::get(
       self.handle.resize_from(pty.handle.duplicate()),
@@ -133,8 +133,8 @@ impl Terminal {
     platform::get(self.handle.enable_echo(), "enable a terminal's echo").map(drop)
   }
 
-  /// `Terminal.disableEcho()`, which stops showing typed characters on the
-  /// terminal.
+  /// `Terminal.disableEcho()`, which stops the terminal from echoing typed
+  /// characters.
   pub fn disable_echo(&self) -> Result<(), error::Error> {
     platform::get(self.handle.disable_echo(), "disable a terminal's echo").map(drop)
   }
@@ -144,8 +144,8 @@ impl Terminal {
     platform::get(self.handle.close(), "close a terminal").map(drop)
   }
 
-  /// `Terminal.reset()`, which restores the attributes the terminal had when
-  /// it was made with `set_init_state`, and otherwise does nothing.
+  /// `Terminal.reset()`, which restores the terminal's initial attributes if it
+  /// was created with `set_init_state`, and otherwise does nothing.
   pub fn reset(&self) -> Result<(), error::Error> {
     platform::get(self.handle.reset(), "reset a terminal").map(drop)
   }
@@ -157,7 +157,7 @@ impl Terminal {
   }
 }
 
-/// Swift's `Terminal` is a struct, so a copy shares its descriptor.
+/// Clones share the same descriptor, like copies of the Swift struct.
 impl Clone for Terminal {
   fn clone(&self) -> Self {
     Self {

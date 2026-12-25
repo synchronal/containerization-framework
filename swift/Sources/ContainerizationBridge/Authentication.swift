@@ -1,6 +1,6 @@
 //===----------------------------------------------------------------------===//
-// `Authentication` and `KeychainHelper`, from ContainerizationOCI, and the
-// `RegistryInfo` its `list` returns, from ContainerizationOS.
+// ContainerizationOCI's `Authentication` and `KeychainHelper`, and
+// ContainerizationOS' `RegistryInfo`, which `KeychainHelper.list` returns.
 //===----------------------------------------------------------------------===//
 
 import ContainerizationOCI
@@ -34,7 +34,7 @@ func noAuthentication() -> CzResult {
   CzResult { CzAuthentication(nil) }
 }
 
-/// The `KeychainHelper` each of Rust's keychain calls makes for itself.
+/// Each keychain call from Rust creates its own `KeychainHelper`.
 private func keychainHelper(_ securityDomain: RustStr, _ accessGroup: RustString?) -> KeychainHelper {
   KeychainHelper(securityDomain: securityDomain.toString(), accessGroup: accessGroup?.toString())
 }
@@ -77,7 +77,7 @@ func keychainHelperSave(
 extension CzResult {
   func authentication() -> CzAuthentication { taken() }
 
-  // A `RegistryInfo`, field by field: Rust builds its own.
+  // `RegistryInfo`, field by field.
 
   func registryInfoHostname() -> String {
     (taken() as RegistryInfo).hostname
@@ -95,7 +95,7 @@ extension CzResult {
     (taken() as RegistryInfo).createdDate.timeIntervalSince1970
   }
 
-  // A `KeychainHelper.Error`: its case, and a `queryError`'s message.
+  // `KeychainHelper.Error`: the case, and the message of a `queryError`.
 
   func keychainHelperErrorKind() -> KeychainHelperErrorKind {
     switch taken() as KeychainHelper.Error {

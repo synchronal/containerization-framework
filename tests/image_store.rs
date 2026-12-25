@@ -1,6 +1,6 @@
 #![cfg(feature = "integration")]
 
-//! `ImageStore` and `Image`, over the suite's store.
+//! `ImageStore`, `Image`, `InitImage` and `KernelImage`.
 
 mod support;
 
@@ -9,7 +9,7 @@ use containerization_framework as cfw;
 use std::path::Path;
 
 #[test]
-fn gets_lists_tags_and_deletes_images() {
+fn tag_lifecycle() {
   let store = support::store::image_store();
   let image = support::store::image(&store);
   let tag = "containerization-framework/test-tag:image-store";
@@ -53,7 +53,7 @@ fn gets_lists_tags_and_deletes_images() {
 }
 
 #[test]
-fn shares_a_content_store() {
+fn shared_content_store() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let content_store = support::store::content_store();
   let store =
@@ -86,10 +86,10 @@ fn shares_a_content_store() {
   }
 }
 
-/// The blobs are already in the shared content store, so only the index is
-/// fetched from the registry.
+/// The pull reuses blobs that are already in the shared content store instead
+/// of downloading them again.
 #[test]
-fn pulls_one_platform_and_reports_its_progress() {
+fn pull_platform() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let content_store = support::store::content_store();
   let store =
@@ -121,7 +121,7 @@ fn pulls_one_platform_and_reports_its_progress() {
 }
 
 #[test]
-fn saves_an_image_that_another_store_loads() {
+fn save_and_load() {
   let store = support::store::image_store();
   let image = support::store::image(&store);
   let platform = cfw::containerization_oci::image::Platform::current().expect("the current platform");
@@ -154,10 +154,10 @@ fn saves_an_image_that_another_store_loads() {
   );
 }
 
-/// Swift looks the image up before it reaches the registry, so nothing is
+/// Swift looks up the image before it contacts the registry, so nothing is
 /// sent.
 #[test]
-fn says_which_image_it_could_not_push() {
+fn push_missing_image() {
   let reference = "example.test/containerization-framework/never-pulled:latest";
   let error = support::store::image_store()
     .push(
@@ -177,7 +177,7 @@ fn says_which_image_it_could_not_push() {
 }
 
 #[test]
-fn pushes_to_one_registry_at_a_time() {
+fn push_multiple_registries() {
   let error = support::store::image_store()
     .push_references(
       &["a.example.test/image:latest", "b.example.test/image:latest"],
@@ -192,9 +192,9 @@ fn pushes_to_one_registry_at_a_time() {
   );
 }
 
-/// Opening it makes its directory, if it isn't there yet.
+/// Opening the default store creates its directory if it is missing.
 #[test]
-fn opens_the_default_store() {
+fn open_default_store() {
   let store = cfw::containerization::image::ImageStore::default_store().expect("the default store");
 
   assert!(
@@ -218,9 +218,9 @@ fn write_image(directory: &Path) -> Result<cfw::containerization_oci::image::Des
   write_sparse_image(directory, &["arm64"], &[])
 }
 
-/// The same, with a one-layer linux manifest for each architecture in
-/// `present`. The index also lists a linux manifest for each architecture in
-/// `absent`, whose blob isn't written.
+/// Like [`write_image`], but writes a one-layer linux manifest for each
+/// architecture in `present`. The index also lists a linux manifest for each
+/// architecture in `absent`, whose blob isn't written.
 fn write_sparse_image(
   directory: &Path,
   present: &[&str],
@@ -271,7 +271,7 @@ fn write_sparse_image(
 }
 
 #[test]
-fn creates_an_image_from_ingested_blobs() {
+fn create_from_ingested_blobs() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let (store, content_store) = new_stores(directory.path());
   let (written, writer_saw) = std::sync::mpsc::channel();
@@ -308,8 +308,8 @@ fn creates_an_image_from_ingested_blobs() {
   );
 }
 
-/// Writes an OCI layout holding `index` once under each of `references`. Its
-/// blobs must already be in the layout's `blobs/sha256`.
+/// Writes an OCI layout that lists `index` once under each of `references`. The
+/// image's blobs must already be in the layout's `blobs/sha256`.
 fn write_layout(layout: &Path, index: &cfw::containerization_oci::image::Descriptor, references: &[&str]) {
   let manifests: Vec<String> = references
     .iter()
@@ -330,7 +330,7 @@ fn write_layout(layout: &Path, index: &cfw::containerization_oci::image::Descrip
 }
 
 #[test]
-fn loads_an_oci_layout_and_reports_its_progress() {
+fn load_layout() {
   let layout = tempfile::tempdir().expect("a temporary directory");
   let blobs = layout.path().join("blobs").join("sha256");
   let reference = "containerization-framework/test-loaded:latest";
@@ -361,7 +361,7 @@ fn loads_an_oci_layout_and_reports_its_progress() {
 }
 
 #[test]
-fn loads_the_platforms_a_layout_holds_when_its_index_lists_more() {
+fn load_sparse_layout() {
   let layout = tempfile::tempdir().expect("a temporary directory");
   let blobs = layout.path().join("blobs").join("sha256");
   let reference = "containerization-framework/test-sparse:latest";
@@ -395,7 +395,7 @@ fn loads_the_platforms_a_layout_holds_when_its_index_lists_more() {
   );
 }
 
-/// The references of the images `store` holds.
+/// The references of the images in `store`.
 fn references(store: &cfw::containerization::image::ImageStore) -> Vec<String> {
   store
     .list()
@@ -407,7 +407,7 @@ fn references(store: &cfw::containerization::image::ImageStore) -> Vec<String> {
 }
 
 #[test]
-fn loads_one_platform_of_a_layout_under_the_reference_it_is_given() {
+fn load_as_platform() {
   let layout = tempfile::tempdir().expect("a temporary directory");
   let blobs = layout.path().join("blobs").join("sha256");
   let reference = "containerization-framework/test-load-as:latest";
@@ -458,7 +458,7 @@ fn loads_one_platform_of_a_layout_under_the_reference_it_is_given() {
 }
 
 #[test]
-fn refuses_to_load_a_layout_of_more_than_one_image_under_one_reference() {
+fn load_as_multiple_images() {
   let layout = tempfile::tempdir().expect("a temporary directory");
   let blobs = layout.path().join("blobs").join("sha256");
   std::fs::create_dir_all(&blobs).expect("the layout's blob directory");
@@ -493,7 +493,7 @@ fn refuses_to_load_a_layout_of_more_than_one_image_under_one_reference() {
 }
 
 #[test]
-fn loads_every_blob_from_the_layout_rather_than_its_content_store() {
+fn load_as_missing_blob() {
   let layout = tempfile::tempdir().expect("a temporary directory");
   let blobs = layout.path().join("blobs").join("sha256");
   let named = "containerization-framework/test-layout-name:latest";
@@ -518,7 +518,7 @@ fn loads_every_blob_from_the_layout_rather_than_its_content_store() {
     .digest
     .clone();
 
-  // The store now holds the layer, and the layout no longer does.
+  // Leave the layer in the content store but not in the layout.
   std::fs::remove_file(blobs.join(layer.trim_start_matches("sha256:"))).expect("the layer should be removable");
   assert!(
     store.load(layout.path(), None).block_on().is_ok(),
@@ -543,7 +543,7 @@ fn loads_every_blob_from_the_layout_rather_than_its_content_store() {
 }
 
 #[test]
-fn makes_an_image_from_its_description() {
+fn image_from_description() {
   let image = support::store::image(&support::store::image_store());
   let content_store = support::store::content_store();
 
@@ -578,7 +578,7 @@ fn new_stores(
 }
 
 #[test]
-fn creates_an_init_image_from_a_rootfs() {
+fn create_init_image() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let (store, content_store) = new_stores(directory.path());
   let platform = support::platform("linux/arm64");
@@ -627,7 +627,7 @@ fn creates_an_init_image_from_a_rootfs() {
 
 /// Nothing boots the kernel, so any file will do.
 #[test]
-fn creates_a_kernel_image_and_finds_its_kernel() {
+fn create_kernel_image() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let (store, content_store) = new_stores(directory.path());
   let reference = "containerization-framework/test-kernel:latest";
@@ -678,7 +678,7 @@ fn creates_a_kernel_image_and_finds_its_kernel() {
 }
 
 #[test]
-fn says_which_image_it_could_not_get() {
+fn get_missing_image() {
   let error = support::store::image_store()
     .get("containerization-framework/never-pulled:latest", false)
     .block_on()
@@ -694,7 +694,7 @@ fn says_which_image_it_could_not_get() {
 }
 
 #[test]
-fn gets_an_image_or_none() {
+fn get_or_nil() {
   let store = support::store::image_store();
   let image = support::store::image(&store);
 
@@ -718,7 +718,7 @@ fn gets_an_image_or_none() {
 }
 
 #[test]
-fn reads_an_images_platforms_from_the_store_or_the_registry() {
+fn stored_and_remote_platforms() {
   let store = support::store::image_store();
   support::store::image(&store);
   let arm64 = support::platform("linux/arm64");
@@ -747,7 +747,7 @@ fn reads_an_images_platforms_from_the_store_or_the_registry() {
 }
 
 #[test]
-fn unpacks_an_init_image() {
+fn unpack_init_image() {
   let store = support::store::image_store();
   let directory = tempfile::tempdir().expect("a temporary directory");
   let at = directory.path().join("initfs.ext4");
@@ -767,7 +767,7 @@ fn unpacks_an_init_image() {
 }
 
 #[test]
-fn reads_a_pulled_images_index_manifest_and_config() {
+fn index_manifest_and_config() {
   let store = support::store::image_store();
   let image = support::store::image(&store);
   let platform = support::platform("linux/arm64");
@@ -828,7 +828,7 @@ fn reads_a_pulled_images_index_manifest_and_config() {
 }
 
 #[test]
-fn fails_for_a_platform_the_image_lacks() {
+fn missing_platform() {
   let store = support::store::image_store();
   let image = support::store::image(&store);
 

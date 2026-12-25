@@ -1,6 +1,6 @@
 //! `Binfmt` and its nested `Entry`. Swift's `mounted()`, `mount()`,
-//! `register(binaryPath:)` and `deregister()` are Linux only, and aren't
-//! bound.
+//! `register(binaryPath:)` and `deregister()` are available only on Linux, so
+//! they aren't bound.
 
 use crate::error::Error;
 use crate::platform;
@@ -9,8 +9,8 @@ use crate::platform::ffi;
 /// `Binfmt.path`.
 pub const PATH: &str = "/proc/sys/fs/binfmt_misc";
 
-/// `Binfmt.Entry`, which [`crate::containerization::vm::Vminitd::setup_emulator`]
-/// registers in the guest.
+/// `Binfmt.Entry`, registered in the guest by
+/// [`crate::containerization::vm::Vminitd::setup_emulator`].
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct Entry {
   pub name: String,
@@ -54,8 +54,8 @@ impl Entry {
     }
   }
 
-  /// `Binfmt.Entry.amd64()`: the entry for amd64 ELF binaries. Its magic and
-  /// mask are escapes the kernel reads, not the bytes themselves.
+  /// `Binfmt.Entry.amd64()`, the entry for amd64 ELF binaries. Its `magic` and
+  /// `mask` are escape sequences that the kernel decodes, not raw bytes.
   pub fn amd64() -> Result<Self, Error> {
     platform::get(ffi::cz_binfmt_entry_amd64(), "make the amd64 binfmt entry").map(|result| result.binfmt_entry())
   }

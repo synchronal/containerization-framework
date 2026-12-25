@@ -1,5 +1,5 @@
-//! `EXT4.Formatter`, the options structs its methods take, and the [`Error`]
-//! it throws.
+//! `EXT4.Formatter`, the options structs for its methods, and the [`Error`] it
+//! throws.
 
 use super::JournalConfig;
 use crate::containerization_archive;
@@ -44,8 +44,8 @@ pub enum Error {
   JournalTooLarge(u64),
 }
 
-/// `EXT4.MinJournalBlocks`, which Swift's description of
-/// [`Error::JournalTooSmall`] names.
+/// `EXT4.MinJournalBlocks`, which appears in Swift's description of
+/// [`Error::JournalTooSmall`].
 const MIN_JOURNAL_BLOCKS: u32 = 1024;
 
 impl fmt::Display for Error {
@@ -110,11 +110,12 @@ impl Default for FormatterOptions {
 }
 
 /// `EXT4.Formatter.create(path:link:mode:ts:buf:uid:gid:xattrs:recursion:)`'s
-/// defaulted arguments. [`Default`] uses Swift's defaults: timestamps of now,
-/// no recursion, and every other argument `nil`. Swift's `buf` is a
-/// `ReadableStream`; here it is the file's bytes, which Swift reads through an
-/// `InputStream`. Swift's `fileBuffer` is a raw scratch buffer, and is left
-/// out.
+/// defaulted arguments. [`Default`] uses Swift's defaults: the current time for
+/// every timestamp, no recursion, and every other argument `nil`.
+///
+/// Swift's `buf` is a `ReadableStream`. Here it is the file's contents, which
+/// Swift reads through an `InputStream`. Swift's `fileBuffer`, a raw scratch
+/// buffer, is omitted.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct CreateOptions<'a> {
   pub link: Option<PathBuf>,
@@ -145,7 +146,7 @@ impl Default for UnpackOptions {
   }
 }
 
-/// Leaves out the progress handler, which is a closure.
+/// Omits the progress handler, which isn't `Debug`.
 impl fmt::Debug for UnpackOptions {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
@@ -163,8 +164,8 @@ pub struct Formatter {
 
 opaque_debug!(Formatter);
 
-// Swift's `Formatter` is a class that isn't `Sendable`; Rust's isn't `Sync`,
-// so one call runs at a time.
+// `Formatter` isn't `Sendable` in Swift. Rust's `Formatter` isn't `Sync`, so
+// calls never overlap.
 unsafe impl Send for Formatter {}
 
 impl Formatter {
@@ -298,9 +299,9 @@ impl Formatter {
     .await
   }
 
-  /// `EXT4.Formatter.scanArchiveHeaders(format:filter:file:)`. It returns the
-  /// total size of the regular files that aren't hard links, and the number
-  /// of entries that have a path.
+  /// `EXT4.Formatter.scanArchiveHeaders(format:filter:file:)`. Returns the
+  /// total size of the regular files, excluding hard links, and the number of
+  /// entries that have a path.
   pub fn scan_archive_headers(
     format: containerization_archive::Format,
     filter: containerization_archive::Filter,

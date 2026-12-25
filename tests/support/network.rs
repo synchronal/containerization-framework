@@ -1,5 +1,4 @@
-//! Addresses on Virtualization.framework's built-in NAT, which hands out no
-//! leases.
+//! Static addresses on Virtualization.framework's built-in NAT network.
 
 use containerization_framework as cfw;
 
@@ -9,7 +8,7 @@ const PREFIX: u32 = 24;
 const FIRST_HOST: u32 = 2;
 const LAST_HOST: u32 = 250;
 
-/// Resolve through the NAT's gateway.
+/// DNS through the NAT network's gateway.
 pub fn gateway_dns() -> cfw::containerization::network::DNS {
   cfw::containerization::network::DNS {
     nameservers: vec![GATEWAY.to_string()],
@@ -17,10 +16,11 @@ pub fn gateway_dns() -> cfw::containerization::network::DNS {
   }
 }
 
-/// Where a container by this name sits on the NAT network.
+/// The interface of the container `name` on the NAT network.
 ///
-/// Nothing hands out leases, so the caller allocates. Hashed from the name:
-/// stable per container, distinct between concurrent ones.
+/// No allocator assigns addresses on this network, so the host address is a
+/// hash of the name. It is stable for each container, and concurrent containers
+/// are unlikely to share one.
 pub fn interface(name: &str) -> cfw::containerization::network::NATInterface {
   // FNV-1a is short to write and spreads names well.
   let mut hash: u64 = 0xcbf2_9ce4_8422_2325;

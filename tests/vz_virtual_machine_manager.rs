@@ -1,7 +1,7 @@
 #![cfg(feature = "integration")]
 
-//! VMs made by a VM manager of the test's own, without a container manager,
-//! and the containers made on them.
+//! `VZVirtualMachineManager`, used without a `ContainerManager`: its VMs, their
+//! guest agents, and containers created on it.
 
 mod support;
 
@@ -25,7 +25,7 @@ fn run_true(container: &cfw::containerization::container::LinuxContainer, id: &s
 }
 
 #[test]
-fn boots_a_virtual_machine_of_its_own() {
+fn vm_lifecycle() {
   let shared = tempfile::tempdir().expect("a temporary directory");
   let vmm = support::store::vmm();
   let config = cfw::containerization::vm::VMConfiguration {
@@ -71,11 +71,10 @@ fn boots_a_virtual_machine_of_its_own() {
   std::thread::scope(|scope| {
     let waiting = scope.spawn(|| listener.blocking_iter().next());
 
-    // The pause gives the other thread time to start waiting, so finishing
-    // most likely ends a wait already in progress. Nothing guarantees that the
-    // thread is waiting yet, though. If it starts late it finds the listener
-    // already finished, and it gets `None` all the same, so what this proves
-    // is that a wait does not outlast `finish`.
+    // The sleep gives the other thread time to start waiting, so `finish` most
+    // likely ends a wait in progress. If the thread starts late, it finds the
+    // listener already finished and also gets `None`. Either way, the test
+    // shows that a wait doesn't outlast `finish`.
     std::thread::sleep(std::time::Duration::from_millis(100));
     listener.finish().expect("the listener should finish");
 
@@ -108,7 +107,7 @@ fn boots_a_virtual_machine_of_its_own() {
 }
 
 #[test]
-fn talks_to_the_guest_agent() {
+fn guest_agent() {
   let vmm = support::store::vmm();
   let instance = vmm
     .create(&support::vm_configuration())
@@ -176,16 +175,16 @@ fn talks_to_the_guest_agent() {
 /// The directory in the guest that [`copy`] copies into and out of.
 const COPY_ROOT: &str = "/tmp/cfw-copy";
 
-/// What a copy returned, all the metadata the guest sent, and what `transfer`
-/// returned if the guest connected.
+/// The copy's result, all the metadata the guest sent, and `transfer`'s return
+/// value if the guest connected.
 type Copied<T> = (
   Result<(), cfw::error::Error>,
   Vec<cfw::containerization::vm::vminitd::CopyMetadata>,
   Option<T>,
 );
 
-/// Copies `path` under [`COPY_ROOT`], running `transfer` on the connection the
-/// guest makes.
+/// Copies `path` under [`COPY_ROOT`], running `transfer` on the connection that
+/// the guest opens.
 fn copy<T: Send>(
   instance: &cfw::containerization::vm::VZVirtualMachineInstance,
   agent: &cfw::containerization::vm::Vminitd,
@@ -223,7 +222,7 @@ fn copy<T: Send>(
   })
 }
 
-/// Copies `data` in to `path`.
+/// Copies `data` into the guest at `path`.
 fn copy_in(
   instance: &cfw::containerization::vm::VZVirtualMachineInstance,
   agent: &cfw::containerization::vm::Vminitd,
@@ -243,7 +242,7 @@ fn copy_in(
   assert!(metadata.is_empty(), "copying in has no metadata, not {metadata:?}");
 }
 
-/// Copies `path` out, returning its metadata and its data.
+/// Copies `path` out of the guest, returning its metadata and data.
 fn copy_out(
   instance: &cfw::containerization::vm::VZVirtualMachineInstance,
   agent: &cfw::containerization::vm::Vminitd,
@@ -274,7 +273,7 @@ fn copy_out(
 }
 
 #[test]
-fn copies_through_the_guest_agent() {
+fn guest_agent_copy() {
   let vmm = support::store::vmm();
   let instance = vmm
     .create(&support::vm_configuration())
@@ -380,7 +379,7 @@ fn copies_through_the_guest_agent() {
 }
 
 #[test]
-fn stops_a_socket_relay_by_the_configuration_that_started_it() {
+fn socket_relay() {
   let host = tempfile::tempdir().expect("a temporary directory");
   let vmm = support::store::vmm();
   let instance = vmm
@@ -437,7 +436,7 @@ fn stops_a_socket_relay_by_the_configuration_that_started_it() {
 }
 
 #[test]
-fn pauses_and_resumes_a_container_on_its_own_manager() {
+fn pause_and_resume() {
   let name = "cfw-test-vmm-container";
   let directory = tempfile::tempdir().expect("a temporary directory");
   let rootfs = support::store::unpack(&directory.path().join("rootfs.ext4"));
@@ -495,7 +494,7 @@ fn pauses_and_resumes_a_container_on_its_own_manager() {
 }
 
 #[test]
-fn makes_a_container_from_a_configuration() {
+fn container_from_configuration() {
   let vmm = support::store::vmm();
   let rootfs = cfw::containerization::container::Mount::block("ext4", "/rootfs.ext4", "/", Default::default());
   let configuration = cfw::containerization::container::linux_container::Configuration {

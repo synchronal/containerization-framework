@@ -2,10 +2,9 @@ use super::NATInterface;
 use super::vmnet_network;
 use crate::containerization_extras;
 
-/// `any Interface`, which holds one of the types that conform to it on macOS.
-///
-/// `NATNetworkInterface` is not among them. Its one initializer available on
-/// macOS 26 takes a `vmnet_network_ref`, which Rust can't make.
+/// `any Interface`, with a variant for each conforming type on macOS except
+/// `NATNetworkInterface`. The only initializer of that type available on macOS
+/// 26 takes a `vmnet_network_ref`, which this crate can't create.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Interface {
   Nat(NATInterface),

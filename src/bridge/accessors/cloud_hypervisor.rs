@@ -1,10 +1,9 @@
-//! Readers for CloudHypervisor's `DiskConfig`.
+//! The reader for CloudHypervisor's `DiskConfig`.
 
 use crate::bridge::ffi;
 use crate::cloud_hypervisor::device;
 
 impl ffi::CzResult {
-  /// The `CloudHypervisor.DiskConfig` a result holds, read field by field.
   pub(crate) fn disk_config(&self) -> device::DiskConfig {
     device::DiskConfig {
       path: self.disk_config_path(),
@@ -27,7 +26,7 @@ mod tests {
   use crate::cloud_hypervisor::device;
 
   #[test]
-  fn copies_swifts_image_type_raw_values() {
+  fn image_types_match_swift() {
     assert_eq!(
       ffi::cz_image_type_raw_values(),
       raw_values(device::ImageType::ALL, device::ImageType::raw_value)

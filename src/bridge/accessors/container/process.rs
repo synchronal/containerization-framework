@@ -221,7 +221,7 @@ mod tests {
   use crate::containerization_os;
 
   #[test]
-  fn copies_swifts_rlimit_kinds() {
+  fn rlimit_kinds_match_swift() {
     assert_eq!(
       ffi::cz_linux_rlimit_kind_descriptions(),
       linux_rlimit::Kind::ALL
@@ -232,7 +232,7 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_capability_presets() {
+  fn capability_presets_match_swift() {
     let oci = |capabilities: process::LinuxCapabilities| {
       let set = |set: Vec<containerization_os::linux::CapabilityName>| {
         (!set.is_empty()).then(|| {
@@ -262,7 +262,7 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_signals() {
+  fn signals_match_swift() {
     let raw_values = |signals: &[process::Signal]| {
       signals
         .iter()

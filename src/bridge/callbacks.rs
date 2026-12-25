@@ -1,4 +1,4 @@
-//! The closures Rust hands Swift, each in an opaque type with a `call` method.
+//! Rust closures passed to Swift, each as an opaque type with a `call` method.
 
 use crate::containerization::container::linux_container::Configuration as RustLinuxContainerConfiguration;
 use crate::containerization::container::linux_pod::Configuration as RustPodConfiguration;
@@ -34,30 +34,30 @@ mod ffi {
     #[swift_bridge(already_declared)]
     type RustPodContainerConfiguration;
 
-    // Each `call` returns whether Rust's closure threw, and Rust keeps what
-    // it threw.
+    // A `call` that returns `bool` returns whether the closure failed. The
+    // error is stored in the Rust type.
 
-    // A `(inout LinuxContainer.Configuration) throws -> Void`: Swift calls
-    // it once, with the configuration it seeded.
+    // A `(inout LinuxContainer.Configuration) throws -> Void`. Swift populates
+    // the configuration, then calls this once.
     type RustConfigureContainer;
     fn call(self: &RustConfigureContainer, configuration: &mut RustLinuxContainerConfiguration) -> bool;
 
-    // A `(inout LinuxProcessConfiguration) throws -> Void`: Swift calls it
-    // once, with the configuration it filled.
+    // A `(inout LinuxProcessConfiguration) throws -> Void`. Swift populates the
+    // configuration, then calls this once.
     type RustConfigureProcess;
     fn call(self: &RustConfigureProcess, process: &mut RustLinuxProcessConfiguration) -> bool;
 
-    // A `(inout LinuxPod.Configuration) throws -> Void`, which Swift calls
-    // with the configuration it filled, and a
-    // `(inout LinuxPod.ContainerConfiguration) throws -> Void`, which Swift
-    // calls once on Rust's default configuration. Swift doesn't fill that
-    // one, because Rust's default matches Swift's.
+    // A `(inout LinuxPod.Configuration) throws -> Void`. Swift populates the
+    // configuration, then calls this.
     type RustConfigurePod;
     fn call(self: &RustConfigurePod, configuration: &mut RustPodConfiguration) -> bool;
+    // A `(inout LinuxPod.ContainerConfiguration) throws -> Void`. Swift calls
+    // it once, without populating the configuration first, because Rust's
+    // default matches Swift's.
     type RustConfigurePodContainer;
     fn call(self: &RustConfigurePodContainer, configuration: &mut RustPodContainerConfiguration) -> bool;
 
-    // A `ProgressHandler?`. Swift asks `is_some` before calling it.
+    // A `ProgressHandler?`. Swift checks `is_some` before calling it.
     type RustProgressHandler;
     #[swift_bridge(swift_name = "isSome")]
     fn is_some(self: &RustProgressHandler) -> bool;
@@ -73,8 +73,8 @@ mod ffi {
     type RustWithDescriptor;
     fn call(self: &RustWithDescriptor, descriptor: i32) -> bool;
 
-    // `FileDescriptorOps.enumerate`'s body, which Swift calls once for each
-    // entry with its path, its type and the directory that holds it.
+    // `FileDescriptorOps.enumerate`'s body. Swift calls it once per entry, with
+    // the entry's path and type and its parent directory's descriptor.
     type RustEnumerate;
     fn call(self: &RustEnumerate, path: String, entry_type: FileDescriptorOpsEntryType, parent: i32) -> bool;
 

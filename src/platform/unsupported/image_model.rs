@@ -1,4 +1,4 @@
-//! Stand-ins for `Model/ImageModel.swift`: platforms and the OCI image types.
+//! Stubs for `Model/ImageModel.swift`: the platform and OCI image readers.
 
 use super::CzResult;
 use crate::containerization_oci;

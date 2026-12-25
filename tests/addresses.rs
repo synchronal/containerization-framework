@@ -1,6 +1,6 @@
 #![cfg(feature = "integration")]
 
-//! The `ContainerizationExtras` address types, each asked of Swift.
+//! `ContainerizationExtras`' address types.
 
 use cfw::containerization_extras as extras;
 use containerization_framework as cfw;
@@ -21,7 +21,7 @@ fn prefix(length: u8) -> extras::address::Prefix {
 }
 
 #[test]
-fn parses_and_describes_an_ipv4_address() {
+fn ipv4_conversions() {
   let address = ipv4("10.0.0.2");
 
   assert_eq!(address, extras::address::IPv4Address::new(0x0a00_0002));
@@ -36,7 +36,7 @@ fn parses_and_describes_an_ipv4_address() {
 }
 
 #[test]
-fn classifies_ipv4_addresses() {
+fn classify_ipv4() {
   assert!(ipv4("0.0.0.0").is_unspecified().expect("an answer"));
   assert!(ipv4("127.0.0.1").is_loopback().expect("an answer"));
   assert!(ipv4("224.0.0.1").is_multicast().expect("an answer"));
@@ -46,7 +46,7 @@ fn classifies_ipv4_addresses() {
 }
 
 #[test]
-fn orders_ipv4_addresses_as_swift_does() {
+fn order_ipv4() {
   assert_eq!(ipv4("10.0.0.2").partial_cmp(&ipv4("10.0.0.10")), Some(Ordering::Less));
   assert_eq!(
     ipv4("10.0.0.10").partial_cmp(&ipv4("10.0.0.2")),
@@ -56,7 +56,7 @@ fn orders_ipv4_addresses_as_swift_does() {
 }
 
 #[test]
-fn parses_and_describes_an_ipv6_address() {
+fn ipv6_conversions() {
   let address = ipv6("fe80::1%en0");
 
   assert_eq!(address.value, 0xfe80 << 112 | 1);
@@ -75,7 +75,7 @@ fn parses_and_describes_an_ipv6_address() {
 }
 
 #[test]
-fn reads_the_ipv6_constants_from_swift() {
+fn ipv6_constants() {
   assert_eq!(
     extras::address::IPv6Address::unspecified().expect("the unspecified address"),
     extras::address::IPv6Address::new(0, None)
@@ -87,7 +87,7 @@ fn reads_the_ipv6_constants_from_swift() {
 }
 
 #[test]
-fn classifies_ipv6_addresses() {
+fn classify_ipv6() {
   assert!(ipv6("::").is_unspecified().expect("an answer"));
   assert!(ipv6("::1").is_loopback().expect("an answer"));
   assert!(ipv6("ff02::1").is_multicast().expect("an answer"));
@@ -98,21 +98,21 @@ fn classifies_ipv6_addresses() {
 }
 
 #[test]
-fn orders_ipv6_addresses_as_swift_does() {
+fn order_ipv6() {
   assert_eq!(ipv6("fd00::1").partial_cmp(&ipv6("fd00::2")), Some(Ordering::Less));
   assert_eq!(
     ipv6("fe80::1%en1").partial_cmp(&ipv6("fe80::1%en0")),
     Some(Ordering::Greater)
   );
 
-  // Swift orders no zone as an empty one, but the two aren't equal.
+  // Swift orders a missing zone like an empty one, but the two aren't equal.
   let none = extras::address::IPv6Address::new(1, None);
   let empty = extras::address::IPv6Address::new(1, Some(String::new()));
   assert_eq!(none.partial_cmp(&empty), None);
 }
 
 #[test]
-fn reads_an_ip_address_of_either_family() {
+fn ip_address() {
   let v4 = extras::address::IPAddress::parse("10.0.0.2").expect("an IPv4 address");
   let v6 = extras::address::IPAddress::parse("::1").expect("an IPv6 address");
 
@@ -132,7 +132,7 @@ fn reads_an_ip_address_of_either_family() {
 }
 
 #[test]
-fn makes_prefixes_only_of_lengths_swift_accepts() {
+fn prefix_length_limits() {
   assert_eq!(prefix(24).length(), 24);
   assert_eq!(extras::address::Prefix::new(129).expect("an answer"), None);
   assert_eq!(extras::address::Prefix::ipv4(33).expect("an answer"), None);
@@ -145,7 +145,7 @@ fn makes_prefixes_only_of_lengths_swift_accepts() {
 }
 
 #[test]
-fn reads_a_prefix_s_masks() {
+fn prefix_masks() {
   assert_eq!(prefix(24).prefix_mask32().expect("a mask"), 0xffff_ff00);
   assert_eq!(prefix(24).suffix_mask32().expect("a mask"), 0x0000_00ff);
   assert_eq!(prefix(64).prefix_mask128().expect("a mask"), u128::MAX << 64);
@@ -153,7 +153,7 @@ fn reads_a_prefix_s_masks() {
 }
 
 #[test]
-fn reads_an_ipv4_block() {
+fn cidr_v4_properties() {
   let block = extras::address::CIDRv4::parse("10.0.0.2/24").expect("a valid block");
 
   assert_eq!(block.address(), ipv4("10.0.0.2"));
@@ -167,7 +167,7 @@ fn reads_an_ipv4_block() {
 }
 
 #[test]
-fn makes_ipv4_blocks_as_swift_does() {
+fn create_cidr_v4() {
   assert_eq!(
     extras::address::CIDRv4::new(ipv4("10.0.0.2"), prefix(24)).expect("a valid block"),
     extras::address::CIDRv4::parse("10.0.0.2/24").expect("a valid block")
@@ -185,7 +185,7 @@ fn makes_ipv4_blocks_as_swift_does() {
 }
 
 #[test]
-fn reads_an_ipv6_block() {
+fn cidr_v6() {
   let block = extras::address::CIDRv6::parse("fd00::5/64").expect("a valid block");
 
   assert_eq!(block.address(), &ipv6("fd00::5"));
@@ -213,7 +213,7 @@ fn reads_an_ipv6_block() {
 }
 
 #[test]
-fn reads_a_block_of_either_family() {
+fn cidr_properties() {
   let v4 = extras::address::CIDR::parse("10.0.0.2/24").expect("a valid block");
   let v6 = extras::address::CIDR::parse("fd00::5/64").expect("a valid block");
 
@@ -245,7 +245,7 @@ fn reads_a_block_of_either_family() {
 }
 
 #[test]
-fn makes_blocks_of_either_family_as_swift_does() {
+fn create_cidr() {
   let v4 = extras::address::IPAddress::V4(ipv4("10.0.0.2"));
   let v6 = extras::address::IPAddress::V6(ipv6("fd00::5"));
 
@@ -267,7 +267,7 @@ fn makes_blocks_of_either_family_as_swift_does() {
 }
 
 #[test]
-fn reads_a_mac_address() {
+fn mac_address() {
   let address = extras::address::MACAddress::parse("02:42:AC:11:00:02").expect("a valid MAC address");
 
   assert_eq!(address.value(), 0x0242_ac11_0002);

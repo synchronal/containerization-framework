@@ -27,8 +27,8 @@ final class CzLinuxContainer: Sendable {
 
   func config(seed: RustLinuxContainerConfiguration, receive: RustConfigureContainer) {
     fill(seed, from: container.config)
-    // `receive` is from Rust's `platform::filled`, which only keeps the value
-    // and so never fails.
+    // `receive` comes from `platform::filled`, which only stores the value, so
+    // it never fails.
     _ = receive.call(seed)
   }
 
@@ -64,7 +64,7 @@ final class CzLinuxContainer: Sendable {
     .awaiting(completion) { try await self.container.resize(to: Terminal.Size(width: width, height: height)) }
   }
 
-  /// The configuration duplicates Rust's descriptors before this returns.
+  /// Rust's descriptors are duplicated before this returns.
   func exec(id: RustStr, configuration: RustLinuxProcessConfiguration, completion: RustCompletion) -> CzTask {
     let id = id.toString()
     let container = container
@@ -77,8 +77,7 @@ final class CzLinuxContainer: Sendable {
     }
   }
 
-  /// `configuration` is Rust's closure, and `seed` Rust's to fill, as in the
-  /// manager's `create`.
+  /// See `CzContainerManager.create` for `seed` and `configuration`.
   func execWith(
     id: RustStr,
     seed: RustLinuxProcessConfiguration,
@@ -94,7 +93,8 @@ final class CzLinuxContainer: Sendable {
     }
   }
 
-  /// The dialed handle doesn't close its descriptor, so Rust takes it.
+  /// Rust takes ownership of the descriptor, because the `FileHandle` doesn't
+  /// close it.
   func dialVsock(port: UInt32, completion: RustCompletion) -> CzTask {
     .awaiting(completion) { try await self.container.dialVsock(port: port).fileDescriptor }
   }
@@ -168,14 +168,14 @@ final class CzLinuxContainer: Sendable {
     }
   }
 
-  /// What `withVirtualMachineInstance` hands its closure, for Rust's closure
-  /// to use.
+  /// Returns the instance that `withVirtualMachineInstance` passes to its
+  /// closure. Rust then calls its own closure with the instance.
   func virtualMachineInstance(completion: RustCompletion) -> CzTask {
     .awaiting(completion) { CzVirtualMachineInstance(try await self.container.withVirtualMachineInstance { $0 }) }
   }
 }
 
-/// `writableLayer` stands for `nil` when `hasWritableLayer` is false.
+/// `writableLayer` is ignored unless `hasWritableLayer` is true.
 func linuxContainer(
   id: RustStr,
   rootfs: RustMount,
@@ -226,7 +226,7 @@ extension CzResult {
 // MARK: ContainerStatistics
 
 extension CzResult {
-  /// The `id`, `interface` or `mountPoint` of the statistics held.
+  /// The `id`, `interface` or `mountPoint` of the statistics.
   func statisticsName() -> String {
     switch held(Any.self) {
     case let statistics as ContainerStatistics: statistics.id
@@ -236,8 +236,7 @@ extension CzResult {
     }
   }
 
-  /// The `UInt64` fields of the statistics held, in the order Swift declares
-  /// them.
+  /// The `UInt64` fields of the statistics, in Swift's declaration order.
   func statisticsNumbers() -> RustVec<UInt64> {
     let numbers: [UInt64] =
       switch held(Any.self) {
@@ -277,8 +276,8 @@ extension CzResult {
     return rustVec(numbers)
   }
 
-  /// The `UInt64?` fields of the statistics held, in the order Swift declares
-  /// them, each a `UInt64` or `Absent`.
+  /// The `UInt64?` fields of the statistics, in Swift's declaration order, with
+  /// `Absent` for `nil`.
   func statisticsOptionalNumbers() -> CzResult {
     let numbers: [UInt64?] =
       switch held(Any.self) {
@@ -295,7 +294,7 @@ extension CzResult {
     return CzResult.holding(numbers.map { absent($0) })
   }
 
-  /// The part of the held `ContainerStatistics` that `category` reports.
+  /// The part of a `ContainerStatistics` that belongs to `category`.
   func statisticsCategory(category: Int64) -> CzResult {
     let statistics: ContainerStatistics = taken()
 
@@ -311,9 +310,9 @@ extension CzResult {
     }
   }
 
-  /// The held `ContainerStatistics`' `networkProtocols`, as its `tcp`, `udp`,
-  /// `icmp`, `ip`, `udp6`, `icmp6` and `ip6` counters. The last three may be
-  /// `Absent`.
+  /// The `networkProtocols` of a `ContainerStatistics`, as a list of its `tcp`,
+  /// `udp`, `icmp`, `ip`, `udp6`, `icmp6` and `ip6` counters. The last three
+  /// may be `Absent`.
   func statisticsNetworkProtocols() -> CzResult {
     let statistics: ContainerStatistics = taken()
 

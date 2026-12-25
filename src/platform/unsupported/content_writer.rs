@@ -1,4 +1,4 @@
-//! Stand-ins for `ContentWriter.swift`.
+//! Stubs for `ContentWriter.swift`.
 
 use super::CzResult;
 use std::convert::Infallible;

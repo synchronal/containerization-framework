@@ -1,5 +1,5 @@
-//! Getters Swift reads ContainerizationEXT4's options through, and readers for
-//! what it returns and throws.
+//! Getters for ContainerizationEXT4's options, and readers for its results and
+//! errors.
 
 use crate::bridge::accessors;
 use crate::bridge::ffi;
@@ -11,8 +11,8 @@ use crate::containerization_ext4::ext4::journal_config;
 use crate::platform;
 use std::path::PathBuf;
 
-/// The getters for an options value's `journal`, which the formatter's and
-/// the unpacker's options share.
+/// Getters for the `journal` field that the formatter's options and the
+/// unpacker share.
 macro_rules! journal_getters {
   () => {
     pub(crate) fn has_journal(&self) -> bool {
@@ -46,7 +46,7 @@ impl formatter::FormatterOptions {
   journal_getters!();
 }
 
-/// The kind of a journal's default mode, which [`journal_getters`] reads.
+/// Converts a journal's default mode for [`journal_getters`].
 pub(super) fn journal_mode(journal: Option<journal_config::JournalConfig>) -> ffi::JournalModeKind {
   match journal
     .and_then(|journal| journal.default_mode)
@@ -59,18 +59,17 @@ pub(super) fn journal_mode(journal: Option<journal_config::JournalConfig>) -> ff
 }
 
 impl ffi::CzResult {
-  /// The eight fields of a `FileTimestamps`, as `cz_file_timestamps_fields`
-  /// lists them.
+  /// Reads the eight fields of a `FileTimestamps`, in the order of
+  /// `cz_file_timestamps_fields`.
   pub(crate) fn file_timestamps_fields(&self) -> [u32; 8] {
     accessors::fixed(self.list(Self::uint32), "a `FileTimestamps`' fields")
   }
 
-  /// The `Inode` a result holds, alone or with its number.
+  /// Reads an `Inode`, returned alone or with its number.
   pub(crate) fn inode(&self) -> ext4::Inode {
     platform::from_bytes(&self.inode_bytes())
   }
 
-  /// The `EXT4.Error` a result holds.
   pub(crate) fn ext4_error(&self) -> ext4::Error {
     type Kind = ffi::EXT4ErrorKind;
     let payload = self.ext4_error_payload();
@@ -94,7 +93,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `EXT4.PathIOError` a result holds.
   pub(crate) fn path_io_error(&self) -> ext4::PathIOError {
     type Kind = ffi::PathIOErrorKind;
     let path = self.path_io_error_path();
@@ -109,7 +107,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `EXT4.Formatter.Error` a result holds.
   pub(crate) fn formatter_error(&self) -> formatter::Error {
     type Kind = ffi::FormatterErrorKind;
     let payload = self.formatter_error_payload();
@@ -139,7 +136,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `EXT4.FileXattrsState.Error` a result holds.
   pub(crate) fn file_xattrs_state_error(&self) -> file_xattrs_state::Error {
     type Kind = ffi::FileXattrsStateErrorKind;
     let payload = self.file_xattrs_state_error_payload();
@@ -154,7 +150,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `UnpackError` a result holds.
   pub(crate) fn unpack_error(&self) -> containerization_ext4::UnpackError {
     type Kind = ffi::UnpackErrorKind;
     let payload = self.unpack_error_payload();
@@ -175,7 +170,7 @@ mod tests {
   use std::mem::size_of;
 
   #[test]
-  fn copies_swifts_file_mode_flags() {
+  fn file_mode_flags_match_swift() {
     assert_eq!(
       ffi::cz_ext4_file_mode_flags(),
       ext4::FileModeFlag::ALL
@@ -186,7 +181,7 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_prefix_map() {
+  fn prefix_map_matches_swift() {
     let map = ext4::ExtendedAttribute::PREFIX_MAP;
 
     assert_eq!(
@@ -203,12 +198,12 @@ mod tests {
   }
 
   #[test]
-  fn copies_swifts_super_block_magic() {
+  fn magic_matches_swift() {
     assert_eq!(ffi::cz_ext4_super_block_magic(), ext4::SUPER_BLOCK_MAGIC);
   }
 
   #[test]
-  fn lays_out_super_blocks_and_inodes_as_swift_does() {
+  fn layout_matches_swift() {
     assert_eq!(
       ffi::cz_ext4_layout(),
       [

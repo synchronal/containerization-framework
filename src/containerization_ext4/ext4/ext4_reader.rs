@@ -1,4 +1,4 @@
-//! `EXT4.EXT4Reader`, and the options struct `readFile` takes.
+//! `EXT4.EXT4Reader`, and the [`ReadFileOptions`] for its `readFile`.
 
 use super::ExtendedAttribute;
 use super::Inode;
@@ -36,8 +36,8 @@ pub struct EXT4Reader {
 
 opaque_debug!(EXT4Reader);
 
-// Swift's `EXT4Reader` is a class that isn't `Sendable`; Rust's isn't `Sync`,
-// so one call runs at a time.
+// `EXT4Reader` isn't `Sendable` in Swift. Rust's `EXT4Reader` isn't `Sync`, so
+// calls never overlap.
 unsafe impl Send for EXT4Reader {}
 
 impl EXT4Reader {
@@ -75,8 +75,8 @@ impl EXT4Reader {
     .map(|result| (result.inode_number(), result.inode()))
   }
 
-  /// `EXT4.EXT4Reader.listDirectory(_:)`. It returns the entries' names,
-  /// sorted, without `.` and `..`.
+  /// `EXT4.EXT4Reader.listDirectory(_:)`. Returns the sorted entry names,
+  /// excluding `.` and `..`.
   pub fn list_directory(&self, path: &Path) -> Result<Vec<String>, Error> {
     platform::get(
       self.handle.list_directory(platform::path(path)?),
@@ -108,8 +108,8 @@ impl EXT4Reader {
     .map(drop)
   }
 
-  /// `EXT4.EXT4Reader.readInlineExtendedAttributes(from:)`. Like Swift's, it
-  /// traps on a buffer shorter than its 4-byte header.
+  /// `EXT4.EXT4Reader.readInlineExtendedAttributes(from:)`. Like the Swift
+  /// method, it traps if the buffer is shorter than its 4-byte header.
   pub fn read_inline_extended_attributes(buffer: &[u8]) -> Result<Vec<ExtendedAttribute>, Error> {
     super::extended_attribute::attributes(
       ffi::cz_ext4_reader_read_inline_extended_attributes(buffer.to_vec()),
@@ -117,8 +117,8 @@ impl EXT4Reader {
     )
   }
 
-  /// `EXT4.EXT4Reader.readBlockExtendedAttributes(from:)`. Like Swift's, it
-  /// traps on a buffer shorter than its 4-byte header.
+  /// `EXT4.EXT4Reader.readBlockExtendedAttributes(from:)`. Like the Swift
+  /// method, it traps if the buffer is shorter than its 4-byte header.
   pub fn read_block_extended_attributes(buffer: &[u8]) -> Result<Vec<ExtendedAttribute>, Error> {
     super::extended_attribute::attributes(
       ffi::cz_ext4_reader_read_block_extended_attributes(buffer.to_vec()),

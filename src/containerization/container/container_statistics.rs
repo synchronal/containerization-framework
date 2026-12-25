@@ -1,7 +1,7 @@
 //! `ContainerStatistics`, and the statistics nested in it.
 
-/// `ContainerStatistics`. [`super::LinuxContainer::statistics`] makes it, and
-/// leaves each category it wasn't asked for as `None`.
+/// `ContainerStatistics`, returned by [`super::LinuxContainer::statistics`].
+/// Categories that weren't requested are `None`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ContainerStatistics {
   pub id: String,
@@ -12,8 +12,8 @@ pub struct ContainerStatistics {
   pub networks: Option<Vec<NetworkStatistics>>,
   pub memory_events: Option<MemoryEventStatistics>,
   pub filesystem: Option<Vec<FilesystemStatistics>>,
-  /// Per-protocol traffic for the network namespace, which the network
-  /// category reports. `None` if the guest doesn't report it.
+  /// Per-protocol traffic in the network namespace, included in the network
+  /// category. `None` if the guest doesn't report it.
   pub network_protocols: Option<NetworkProtocolStatistics>,
 }
 
@@ -90,21 +90,20 @@ pub struct NetworkStatistics {
 }
 
 /// `ContainerStatistics.NetworkProtocolCounters`, the packet and byte counters
-/// for one protocol. [`Default`] uses Swift's initializer's defaults:
-/// zero packets, and every other counter `None`.
+/// for one protocol. [`Default`] uses the defaults of Swift's initializer:
+/// zero packets, and `None` for every other counter.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct NetworkProtocolCounters {
   pub received_packets: u64,
   pub transmitted_packets: u64,
-  /// `None` when the protocol has no byte counter. Linux only has one for IP
-  /// as a whole.
+  /// `None` when the protocol has no byte counter. Linux counts bytes only for
+  /// IP as a whole.
   pub received_bytes: Option<u64>,
   pub transmitted_bytes: Option<u64>,
   /// Packets the stack discarded for lack of resources or a destination. The
-  /// kernel attributes drops to different causes for each protocol, so they
-  /// can be compared over time for one protocol but not across protocols.
-  /// `None` when the protocol has no matching counter, and zero when none
-  /// happened.
+  /// kernel counts different causes for each protocol, so values are
+  /// comparable over time for one protocol but not across protocols. `None`
+  /// when the protocol has no drop counter, and zero when nothing was dropped.
   pub received_drops: Option<u64>,
   pub transmitted_drops: Option<u64>,
   /// Packets that were malformed or failed processing. As with drops, the
@@ -114,9 +113,9 @@ pub struct NetworkProtocolCounters {
 }
 
 /// `ContainerStatistics.NetworkProtocolStatistics`, the per-protocol traffic
-/// for a container's network namespace. It covers the whole namespace,
-/// including loopback, not one interface, so containers that share a
-/// namespace report the same values.
+/// of a container's network namespace. It covers every interface in the
+/// namespace, including loopback, so containers that share a namespace report
+/// the same values.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct NetworkProtocolStatistics {
   /// Both IPv4 and IPv6 traffic, because the kernel shares its TCP counters

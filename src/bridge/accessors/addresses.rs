@@ -1,5 +1,5 @@
-//! Getters for the addresses, interface addresses and routes Swift reads, and
-//! the addresses, prefixes and CIDR blocks Rust builds from a result.
+//! Getters for addresses, interface addresses and routes, and readers for
+//! addresses, prefixes, CIDR blocks and their errors.
 
 use super::present;
 use crate::bridge::ffi;
@@ -7,7 +7,7 @@ use crate::containerization_extras;
 use crate::containerization_extras::address;
 
 impl address::IPv6Address {
-  /// An address whose `UInt128` value crossed as two halves.
+  /// Builds an address from the high and low halves of its `UInt128` value.
   pub(crate) fn from_halves(high: u64, low: u64, zone: Option<String>) -> Self {
     Self::new(u128::from(high) << 64 | u128::from(low), zone)
   }
@@ -97,7 +97,6 @@ impl containerization_extras::DefaultRoute {
 }
 
 impl ffi::CzResult {
-  /// The `AddressError` a result holds.
   pub(crate) fn address_error(&self) -> address::AddressError {
     type Kind = ffi::AddressErrorKind;
 
@@ -112,7 +111,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `AllocatorError` a result holds.
   pub(crate) fn allocator_error(&self) -> containerization_extras::AllocatorError {
     type AllocatorError = containerization_extras::AllocatorError;
     type Kind = ffi::AllocatorErrorKind;
@@ -131,7 +129,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `CIDR.Error` a result holds.
   pub(crate) fn cidr_error(&self) -> address::cidr::Error {
     let payload = self.cidr_error_payload();
 
@@ -196,22 +193,18 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `IPv4Address?` a result holds.
   pub(crate) fn optional_ipv4_address(&self) -> Option<address::IPv4Address> {
     self.optional(Self::ipv4_address)
   }
 
-  /// The `IPv6Address?` a result holds.
   pub(crate) fn optional_ipv6_address(&self) -> Option<address::IPv6Address> {
     self.optional(Self::ipv6_address)
   }
 
-  /// The `CIDRv6?` a result holds.
   pub(crate) fn optional_cidr_v6(&self) -> Option<address::CIDRv6> {
     self.optional(Self::cidr_v6)
   }
 
-  /// The `MACAddress?` a result holds.
   pub(crate) fn optional_mac_address(&self) -> Option<address::MACAddress> {
     self.optional(Self::mac_address)
   }

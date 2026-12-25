@@ -1,7 +1,7 @@
 use std::time::SystemTime;
 
-/// `RegistryInfo`, which [`crate::containerization_oci::client::KeychainHelper::list`]
-/// returns.
+/// `RegistryInfo`, returned by
+/// [`crate::containerization_oci::client::KeychainHelper::list`].
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct RegistryInfo {
   pub hostname: String,

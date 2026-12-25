@@ -1,4 +1,4 @@
-//! Stand-ins for `NBDServer.swift`.
+//! Stubs for `NBDServer.swift`.
 
 use super::CzResult;
 use std::convert::Infallible;

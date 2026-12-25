@@ -1,5 +1,5 @@
-//! Stand-ins for `Archive.swift`: ContainerizationArchive's writers, readers
-//! and entries.
+//! Stubs for `Archive.swift`: ContainerizationArchive's writers, readers and
+//! entries.
 
 use super::CzResult;
 use super::CzTask;
@@ -32,10 +32,10 @@ impl CzResult {
   }
 }
 
-/// Swift would own the descriptor, so it is closed here instead.
+/// Closes the descriptor, which Swift owns on macOS.
 pub(crate) fn cz_archive_reader_with_file_handle(_format: &str, _filter: &str, file_handle: i32) -> CzResult {
-  // SAFETY: `ArchiveReader::with_file_handle` passes the descriptor of an
-  // `OwnedFd` it gave up.
+  // SAFETY: `ArchiveReader::with_file_handle` transfers ownership of the
+  // descriptor.
   drop(unsafe { <std::os::fd::OwnedFd as std::os::fd::FromRawFd>::from_raw_fd(file_handle) });
   CzResult
 }

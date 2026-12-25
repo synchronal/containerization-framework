@@ -1,4 +1,4 @@
-//! `ArchiveWriter`, and the options its file initializer defaults.
+//! `ArchiveWriter`, and the [`ArchiveWriterOptions`] for its file initializer.
 
 use super::ArchiveWriterConfiguration;
 use super::ArchiveWriterTransaction;
@@ -38,8 +38,8 @@ pub struct ArchiveWriter {
 
 opaque_debug!(ArchiveWriter);
 
-// Swift's `ArchiveWriter` is a class that isn't `Sendable`; Rust's isn't
-// `Sync`, so one call runs at a time.
+// `ArchiveWriter` isn't `Sendable` in Swift. Rust's `ArchiveWriter` isn't
+// `Sync`, so calls never overlap.
 unsafe impl Send for ArchiveWriter {}
 
 impl ArchiveWriter {
@@ -82,8 +82,8 @@ impl ArchiveWriter {
     .map(drop)
   }
 
-  /// `ArchiveWriter.open(fileDescriptor:)`. The caller keeps `file_descriptor`
-  /// open while the writer writes to it, and closes it afterwards.
+  /// `ArchiveWriter.open(fileDescriptor:)`. The caller owns `file_descriptor`
+  /// and must keep it open while the writer uses it.
   pub fn open_file_descriptor(&self, file_descriptor: RawFd) -> Result<(), Error> {
     platform::get(
       self.handle.open_file_descriptor(file_descriptor),
@@ -93,8 +93,8 @@ impl ArchiveWriter {
   }
 
   /// `ArchiveWriter.finishEncoding()`, which frees the archive. It takes
-  /// `&mut self` so that no transaction, or entry made with
-  /// [`WriteEntry::with_archive`], can use the archive afterwards.
+  /// `&mut self` to prevent transactions, and entries created with
+  /// [`WriteEntry::with_archive`], from using the archive afterwards.
   ///
   /// ```compile_fail
   /// # use containerization_framework as cfw;

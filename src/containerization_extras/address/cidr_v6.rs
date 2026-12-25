@@ -6,7 +6,7 @@ use crate::error::Error;
 use crate::platform;
 use crate::platform::ffi;
 
-/// `CIDRv6`. Only Swift makes one, so its prefix is one Swift accepted.
+/// `CIDRv6`. Constructed only by Swift, so its prefix is always valid.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct CIDRv6 {
   pub(crate) address: IPv6Address,
@@ -14,9 +14,9 @@ pub struct CIDRv6 {
 }
 
 impl CIDRv6 {
-  /// A `CIDRv6?`, as it crosses to Swift: whether there is one, and it, or
-  /// an empty one that Swift doesn't read. (swift-bridge can't pass an
-  /// `Option` of a Rust type.)
+  /// Encodes a `CIDRv6?` as a presence flag and a value, because swift-bridge
+  /// can't pass an `Option` of a Rust type. Swift ignores the value when the
+  /// flag is false.
   pub(crate) fn crossing(cidr: Option<&Self>) -> (bool, Self) {
     match cidr {
       Some(cidr) => (true, cidr.clone()),

@@ -5,9 +5,9 @@ use crate::platform;
 use crate::platform::ffi;
 use std::collections::BTreeMap;
 
-/// `ProxyUtils.proxyFromEnvironment(scheme:host:env:)`. It returns the proxy
-/// URL to reach `host` through, or `None` to connect directly. With `env` as
-/// `None`, Swift reads its default, the process environment.
+/// `ProxyUtils.proxyFromEnvironment(scheme:host:env:)`. Returns the URL of the
+/// proxy for `host`, or `None` for a direct connection. If `env` is `None`,
+/// Swift reads the process environment, which is its default.
 pub fn proxy_from_environment(
   scheme: Option<&str>,
   host: &str,

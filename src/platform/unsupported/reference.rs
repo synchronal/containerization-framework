@@ -1,4 +1,4 @@
-//! Stand-ins for `Reference.swift`: `Reference` and `ParsedDigest`.
+//! Stubs for `Reference.swift`: `Reference` and `ParsedDigest`.
 
 use super::CzResult;
 use std::convert::Infallible;

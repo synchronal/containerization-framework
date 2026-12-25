@@ -1,11 +1,10 @@
 #![cfg(feature = "integration")]
 
-//! Awaiting Swift's async calls as Rust futures, rather than blocking on them.
+//! Awaiting Swift's async calls as Rust futures instead of blocking on them.
 //!
-//! These show that a future needs no particular executor, that it does
-//! nothing until it is polled, that it can be awaited on another thread, and
-//! that dropping one after it has started cancels Swift's call without
-//! leaving what it used unusable.
+//! A future needs no particular executor, does nothing until it is polled, and
+//! can be awaited on another thread. Dropping a started future cancels Swift's
+//! call, and the objects that the call used remain usable.
 
 mod support;
 
@@ -15,7 +14,7 @@ use futures::FutureExt;
 use support::container::Container;
 
 #[test]
-fn awaits_a_process_from_start_to_exit() {
+fn await_process() {
   let booted = Container::boot("cfw-test-task-awaited");
 
   let code = futures::executor::block_on(async {
@@ -38,7 +37,7 @@ fn awaits_a_process_from_start_to_exit() {
 }
 
 #[test]
-fn does_nothing_until_polled() {
+fn drop_unpolled() {
   let booted = Container::boot("cfw-test-task-unpolled");
 
   drop(booted.container().stop());
@@ -51,7 +50,7 @@ fn does_nothing_until_polled() {
 }
 
 #[test]
-fn awaits_a_future_on_another_thread() {
+fn await_on_another_thread() {
   let booted = Container::boot("cfw-test-task-moved");
   let future = booted.container().exec(
     "true",
@@ -70,7 +69,7 @@ fn awaits_a_future_on_another_thread() {
 }
 
 #[test]
-fn leaves_a_process_usable_after_dropping_its_wait() {
+fn drop_pending_wait() {
   let booted = Container::boot("cfw-test-task-dropped-wait");
   let process = booted
     .container()
@@ -104,7 +103,7 @@ fn leaves_a_process_usable_after_dropping_its_wait() {
 }
 
 #[test]
-fn waits_for_swift_when_a_started_create_is_dropped() {
+fn drop_pending_create() {
   let name = "cfw-test-task-dropped-create";
   let store = support::store::image_store();
   let image = support::store::image(&store);

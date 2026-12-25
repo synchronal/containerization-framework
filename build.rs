@@ -1,16 +1,15 @@
 //! Generates the FFI glue, builds the Swift package, and tells cargo how to
 //! link it.
 //!
-//! The package is staged into `OUT_DIR`, but SwiftPM's build directory lives
-//! at `target/<profile>/containerization-framework-swift`. `OUT_DIR` is keyed
-//! by this script's fingerprint, and editing this file or changing the
-//! rustflags yields a new one. The build directory holds the compiled
-//! dependency graph, so a copy per fingerprint would cost about 2 GiB and a
-//! full rebuild of Containerization.
+//! The package is staged into `OUT_DIR`, but SwiftPM's build directory is
+//! `target/<profile>/containerization-framework-swift`. `OUT_DIR` is keyed by
+//! this script's fingerprint, which changes when this file or the rustflags
+//! change. The build directory contains the compiled dependency graph, so a
+//! copy per fingerprint would cost about 2 GiB and a full rebuild of
+//! Containerization.
 //!
-//! macOS only. On other platforms the bridge is a stand-in
-//! (`src/platform/unsupported`) that compiles, but fails every call that would
-//! reach Swift.
+//! The Swift package is built only for macOS. Other platforms use the stubs in
+//! `src/platform/unsupported`, which compile but fail every Swift call.
 
 use std::path::Path;
 use std::path::PathBuf;
@@ -19,15 +18,15 @@ use std::process::Command;
 /// swift-bridge's generated header directory; `bridging-header.h` imports it.
 const BRIDGE: &str = "containerization-bridge";
 const PACKAGE: &str = "ContainerizationBridge";
-/// The files holding the `#[swift_bridge::bridge]` modules: every `.rs` file
+/// The files that contain `#[swift_bridge::bridge]` modules: every `.rs` file
 /// directly in `src/bridge`.
 ///
-/// Their glue is concatenated in this order, and the C header must declare an
-/// enum before a function uses it, so `mod.rs`, which declares every shared
-/// enum, comes first. The rest are sorted.
+/// Their glue is concatenated in this order. The C header must declare an enum
+/// before a function uses it, so `mod.rs`, which declares every shared enum,
+/// comes first. The rest are sorted.
 ///
-/// A new module needs a `mod` line in `mod.rs`, which reruns this script, so
-/// the directory itself isn't watched.
+/// The directory itself isn't watched, because adding a module also edits
+/// `mod.rs`, which reruns this script.
 fn bridge_modules() -> Vec<PathBuf> {
   let bridge = manifest_dir().join("src").join("bridge");
   let mut modules: Vec<PathBuf> = std::fs::read_dir(&bridge)
@@ -40,8 +39,8 @@ fn bridge_modules() -> Vec<PathBuf> {
   modules
 }
 
-/// Never copied into the staged package: SwiftPM's build directory, and glue
-/// this script regenerates.
+/// Directories excluded from the staged package: SwiftPM's build directory, and
+/// the glue that this script regenerates.
 const NOT_INPUTS: [&str; 2] = [".build", "generated"];
 
 fn manifest_dir() -> PathBuf {
@@ -70,8 +69,8 @@ fn staged_package_dir() -> PathBuf {
 /// SwiftPM's build directory, one per profile.
 ///
 /// `OUT_DIR` is `<target>/<profile>/build/<crate>-<fingerprint>/out`, so the
-/// profile directory is its third ancestor. Cargo documents no part of that
-/// layout, so a path that doesn't match it falls back to `OUT_DIR`.
+/// profile directory is its third ancestor. Cargo doesn't document that layout,
+/// so a path that doesn't match it falls back to `OUT_DIR`.
 fn scratch_dir() -> PathBuf {
   let out = out_dir();
   let profile = out.ancestors().nth(3).filter(|_| {
@@ -92,16 +91,16 @@ fn is_release() -> bool {
 
 /// Makes swift-bridge's generated `@_cdecl` shims public.
 ///
-/// They are emitted internal. A release build optimises whole-module, sees no
-/// caller inside the module (the callers are across the C ABI), and strips
-/// them, leaving two undefined `__swift_bridge__$…` symbols at link time.
-/// Debug builds don't optimise, so `cargo test` never shows it.
+/// swift-bridge emits them with internal access. Their callers are across the C
+/// ABI, so whole-module optimization in a release build strips them as unused,
+/// which leaves two undefined `__swift_bridge__$…` symbols at link time. Debug
+/// builds aren't optimized, so `cargo test` doesn't reproduce the failure.
 fn publish_bridge_shims(generated: &Path) {
   let path = generated.join(BRIDGE).join(format!("{BRIDGE}.swift"));
   let source = std::fs::read_to_string(&path).expect("swift-bridge should have just written the glue");
   let published = source.replace("\nfunc __swift_bridge__", "\npublic func __swift_bridge__");
 
-  // A silent no-op would resurface as an unexplained release-only link failure.
+  // Without this check, a no-op would surface as a release-only link failure.
   if published == source {
     panic!(
       "no `func __swift_bridge__` to publish in {}; swift-bridge's output has changed shape",
@@ -112,11 +111,11 @@ fn publish_bridge_shims(generated: &Path) {
   std::fs::write(&path, published).expect("the generated glue should be writable");
 }
 
-/// Mirrors `from` onto `to`, removing whatever `from` doesn't have.
+/// Mirrors `from` onto `to`, removing entries that `from` doesn't have.
 ///
-/// Unchanged files aren't rewritten, because SwiftPM decides what to rebuild
-/// from mtimes. Entries named in `skip` are neither copied nor removed, since
-/// something else owns them.
+/// Unchanged files aren't rewritten, because SwiftPM uses mtimes to decide what
+/// to rebuild. Entries named in `skip` are neither copied nor removed, because
+/// other build steps manage them.
 fn mirror(from: &Path, to: &Path, skip: &[&str]) {
   std::fs::create_dir_all(to).expect("the destination should be creatable");
 
@@ -165,12 +164,12 @@ fn mirror(from: &Path, to: &Path, skip: &[&str]) {
 
 /// Compiles the staged package to a static library.
 ///
-/// The bridging header is set in the package's `swiftSettings`, not via
-/// `-Xswiftc`, which SwiftPM would apply to every target in the graph. It
-/// resolves against `#filePath`, so it follows the package to `OUT_DIR`.
+/// The bridging header is set in the package's `swiftSettings`, because SwiftPM
+/// would apply a `-Xswiftc` flag to every target in the graph. Its path is
+/// resolved against `#filePath`, so it is correct for the staged copy.
 ///
-/// The scratch path holds every dependency's checkout as well as the compiled
-/// output, hydrated from SwiftPM's cache.
+/// The scratch path contains the dependency checkouts, populated from SwiftPM's
+/// cache, and the compiled output.
 fn compile_swift() {
   let mut command = Command::new("swift");
 
@@ -196,22 +195,22 @@ fn compile_swift() {
   }
 }
 
-/// Where `swift build` leaves the static library.
+/// The directory where `swift build` writes the static library.
 fn swift_build_dir() -> PathBuf {
   scratch_dir().join(if is_release() { "release" } else { "debug" })
 }
 
 /// System libraries Containerization's `CArchive` target links against.
 ///
-/// Its `linkerSettings` only apply when SwiftPM links; without repeating them
-/// here every `archive_*` symbol is undefined in the Rust binary.
+/// The target's `linkerSettings` apply only when SwiftPM links. Unless they are
+/// repeated here, every `archive_*` symbol is undefined in the Rust binary.
 const SYSTEM_LIBRARIES: [&str; 5] = ["archive", "z", "bz2", "lzma", "iconv"];
 
-/// Where the dynamic Swift runtime lives.
+/// The directory of the dynamic Swift runtime.
 const SWIFT_RUNTIME_DIR: &str = "/usr/lib/swift";
 
-/// Links what the static library depends on but does not carry: the Swift
-/// runtime, system frameworks, and `SYSTEM_LIBRARIES`.
+/// Links the static library's external dependencies: the Swift runtime, system
+/// frameworks, and `SYSTEM_LIBRARIES`.
 fn link_swift_runtime() {
   let developer = Command::new("xcode-select")
     .arg("--print-path")
@@ -221,8 +220,8 @@ fn link_swift_runtime() {
     .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
     .unwrap_or_else(|| "/Applications/Xcode.app/Contents/Developer".to_string());
 
-  // The first is Xcode's, and the second the Command Line Tools'. A search
-  // path that doesn't exist is ignored.
+  // The first path is Xcode's, and the second is the Command Line Tools'. The
+  // linker ignores a search path that doesn't exist.
   println!("cargo:rustc-link-search={developer}/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/macosx/");
   println!("cargo:rustc-link-search={developer}/usr/lib/swift/macosx/");
   println!("cargo:rustc-link-search={SWIFT_RUNTIME_DIR}");
@@ -237,8 +236,8 @@ fn link_swift_runtime() {
   }
 }
 
-/// The Containerization release `Package.swift` pins, which
-/// `versions::INIT_IMAGE` names, so that the pin has one home.
+/// Reads the Containerization version pinned in `Package.swift`, which
+/// `versions::INIT_IMAGE` is built from.
 fn pinned_containerization() -> String {
   const PIN: &str = "let containerization: Version = \"";
 
@@ -274,9 +273,9 @@ fn main() {
     return;
   }
 
-  // `swift build` builds for the machine it runs on, which is the one this
-  // script was compiled for. Any other architecture would leave every bridge
-  // symbol undefined at link time.
+  // `swift build` targets the host, and this script is also compiled for the
+  // host. With any other target architecture, every bridge symbol would be
+  // undefined at link time.
   let target = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
 
   if target != "aarch64" || !cfg!(target_arch = "aarch64") {
@@ -299,7 +298,7 @@ fn main() {
 
   let glue = out_dir().join("swift-bridge");
 
-  // `OUT_DIR` survives between builds, so glue from the last run is cleared.
+  // `OUT_DIR` persists between builds, so remove the glue from the last run.
   let _ = std::fs::remove_dir_all(&glue);
 
   swift_bridge_build::parse_bridges(modules).write_all_concatenated(&glue, BRIDGE);

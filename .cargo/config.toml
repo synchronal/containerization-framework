@@ -1,15 +1,15 @@
-# The Swift runtime this crate links against is dynamic and referenced as
-# `@rpath/libswift_Concurrency.dylib`, so every binary that links it —
-# including this crate's own test binaries — needs this rpath or dies in dyld
-# at launch. A rustflag reaches every target rustc builds, so the rpath is set
-# there; a build script also emitting it would draw
+# This crate links the Swift runtime dynamically as
+# `@rpath/libswift_Concurrency.dylib`. Every binary that links the crate,
+# including the test binaries, needs this rpath, or dyld fails to load the
+# library at launch. The rpath is a rustflag because rustflags apply to every
+# target. Don't also emit it from the build script, which makes the linker warn
 # `ld: duplicate -rpath ignored`.
 #
-# rustdoc doesn't read rustflags, so the doctests' merged binary gets the
-# rpath from rustdocflags instead. Cargo reads those only under `[build]`, not
-# per target, and the flag is harmless on other platforms.
+# rustdoc doesn't read rustflags, so doctests get the rpath from rustdocflags.
+# Cargo reads rustdocflags only under `[build]`, not per target. The flag is
+# harmless on other platforms.
 #
-# This file covers builds of this repository only. A crate depending on
+# This file applies only to builds of this repository. A crate that depends on
 # `containerization-framework` needs the same rustflag in its own
 # `.cargo/config.toml`.
 [target.'cfg(target_os = "macos")']

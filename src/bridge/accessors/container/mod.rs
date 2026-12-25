@@ -1,7 +1,8 @@
 //! Getters and setters for Containerization's value types.
 //!
-//! The macros here write out what the container, pod and VM configurations
-//! share, each in the `impl` of a configuration that has those fields.
+//! The macros define accessors that the container, pod and VM configurations
+//! share. Each is invoked in the `impl` of a configuration that has the fields
+//! it uses.
 
 /// The getters for a configuration's `interfaces`, which the container, pod
 /// and VM configurations share.
@@ -60,14 +61,14 @@ macro_rules! network_setters {
         .push($crate::bridge::accessors::container::network::vmnet(interface));
     }
 
-    /// Swift calls this only after [`Self::push_interface`], and it sets the
-    /// interface that call pushed.
+    /// Applies to the last interface. Swift calls this only after
+    /// [`Self::push_interface`].
     pub(crate) fn set_interface_ipv6_address(&mut self, high: u64, low: u64, zone: Option<String>, prefix: u8) {
       $crate::bridge::accessors::container::network::set_ipv6_address(&mut self.interfaces, high, low, zone, prefix);
     }
 
-    /// Swift calls this only after [`Self::push_interface`], and it sets the
-    /// interface that call pushed.
+    /// Applies to the last interface. Swift calls this only after
+    /// [`Self::push_interface`].
     pub(crate) fn set_interface_ipv6_gateway(&mut self, high: u64, low: u64, zone: Option<String>) {
       $crate::bridge::accessors::container::network::set_ipv6_gateway(&mut self.interfaces, high, low, zone);
     }
@@ -128,7 +129,7 @@ macro_rules! boot_log_setters {
 /// container and pod configurations share.
 macro_rules! seccomp_accessors {
   () => {
-    /// `profile` holds the `LinuxSeccomp` of a `Profile`, or `Absent`.
+    /// `profile` contains the `LinuxSeccomp` of a `Profile`, or `Absent`.
     pub(crate) fn set_seccomp_profile(
       &mut self,
       kind: $crate::bridge::ffi::SeccompProfileKind,

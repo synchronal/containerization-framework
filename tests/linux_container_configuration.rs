@@ -1,27 +1,27 @@
 #![cfg(feature = "integration")]
 
-//! Configuring a container and its processes.
+//! `LinuxContainer.Configuration` and `LinuxProcessConfiguration`, checked in a
+//! booted guest. A setting that Containerization rejects must fail the
+//! container instead of being ignored.
 //!
-//! What only a booted guest can show: that each setting reaches the container,
-//! and that one Containerization refuses fails the container rather than being
-//! dropped.
-//!
-//! Each test is a VM, so one container checks every setting that can share it.
+//! Each test boots a VM, so one container checks several settings where
+//! possible.
 
 mod support;
 
 use containerization_framework as cfw;
 use support::container::Container;
 
-/// One of Containerization's standard masked paths that this kernel has: a
-/// path it lacks, like `/proc/kcore`, is never mounted over either way.
+/// One of Containerization's default masked paths that exists on this kernel. A
+/// path that doesn't exist, like `/proc/kcore`, is never mounted over.
 const STANDARD_MASKED_PATH: &str = "/proc/keys";
 
-/// A file Alpine ships, to mask.
+/// A file in the Alpine image, to mask.
 const IMAGE_FILE: &str = "/etc/alpine-release";
 
-/// What a shell's failed write said, however it failed. Braced so the
-/// redirection's own error is caught: a trailing `2>&1` would miss it.
+/// A shell script that writes to `path` and prints any error. The braces
+/// capture an error from the redirection itself, which a trailing `2>&1` alone
+/// would miss.
 fn write_error(path: &str) -> String {
   format!("{{ echo x > {path}; }} 2>&1 || true")
 }
@@ -37,7 +37,7 @@ fn is_mounted_over(container: &Container, id: &str, path: &str) -> bool {
 }
 
 #[test]
-fn names_resolves_and_tunes_the_container() {
+fn hostname_dns_hosts_sysctl() {
   let container = Container::boot_with("cfw-test-config-names", |configuration| {
     configuration.hostname = Some("configured-host".into());
     configuration.sysctl = [("net.core.somaxconn".to_string(), "4096".to_string())].into();
@@ -81,7 +81,7 @@ fn names_resolves_and_tunes_the_container() {
 }
 
 #[test]
-fn addresses_its_interface_as_configured() {
+fn interface_addresses() {
   let mac_address =
     cfw::containerization_extras::address::MACAddress::parse("02:42:ac:11:00:02").expect("Swift parses a MAC address");
   let ipv6_address =
@@ -111,7 +111,7 @@ fn addresses_its_interface_as_configured() {
 }
 
 #[test]
-fn mounts_what_it_is_given() {
+fn share_and_tmpfs_mounts() {
   let shared = tempfile::tempdir().expect("a temporary directory");
   std::fs::write(shared.path().join("greeting"), "shared from the host").expect("a file to share");
   let source = shared.path().display().to_string();
@@ -159,7 +159,7 @@ fn mounts_what_it_is_given() {
 }
 
 #[test]
-fn runs_a_process_as_configured() {
+fn process_configuration() {
   let container = Container::boot("cfw-test-config-process");
 
   let mut configuration =
@@ -180,7 +180,7 @@ fn runs_a_process_as_configured() {
 }
 
 #[test]
-fn hands_the_closure_what_the_manager_seeded() {
+fn manager_defaults() {
   let (send, seen) = std::sync::mpsc::channel();
 
   let _container = Container::boot_with("cfw-test-config-seeded", move |configuration| {
@@ -205,7 +205,7 @@ fn hands_the_closure_what_the_manager_seeded() {
 }
 
 #[test]
-fn guards_paths_beyond_the_standard_ones() {
+fn masked_and_readonly_paths() {
   let container = Container::boot_with("cfw-test-config-guarded", |configuration| {
     configuration.masked_paths.push(IMAGE_FILE.into());
     configuration.readonly_paths.push("/etc".into());
@@ -241,7 +241,7 @@ fn guards_paths_beyond_the_standard_ones() {
 }
 
 #[test]
-fn drops_the_standard_guards_when_told() {
+fn clear_default_paths() {
   let container = Container::boot_with("cfw-test-config-unguarded", |configuration| {
     configuration.masked_paths.clear();
     configuration.readonly_paths.clear();
@@ -252,8 +252,8 @@ fn drops_the_standard_guards_when_told() {
     "no masked paths should mask nothing"
   );
 
-  // The write is still refused, because the default capabilities lack
-  // CAP_SYS_ADMIN, but not because the path is read-only.
+  // The write still fails because the default capabilities lack CAP_SYS_ADMIN,
+  // but not because the path is read-only.
   let refused = container.sh("unprotected", &write_error("/proc/sys/kernel/hostname"));
   assert!(
     !refused.contains("Read-only file system"),
@@ -262,7 +262,7 @@ fn drops_the_standard_guards_when_told() {
 }
 
 #[test]
-fn runs_its_first_process_under_an_init() {
+fn use_init() {
   let container = Container::boot_with("cfw-test-config-init", |configuration| {
     configuration.use_init = true;
   });
@@ -275,7 +275,7 @@ fn runs_its_first_process_under_an_init() {
 }
 
 #[test]
-fn writes_its_unified_cgroup_files() {
+fn unified_cgroup_files() {
   let booted = Container::boot_with("cfw-test-config-unified", |configuration| {
     configuration.unified = [("memory.oom.group".to_string(), "1".to_string())].into();
   });
@@ -294,7 +294,7 @@ fn writes_its_unified_cgroup_files() {
 }
 
 #[test]
-fn writes_its_boot_log_where_told() {
+fn boot_log_file() {
   let logs = tempfile::tempdir().expect("a temporary directory");
   let log = logs.path().join("boot.log");
   let configured = log.clone();
@@ -315,7 +315,7 @@ fn writes_its_boot_log_where_told() {
 }
 
 #[test]
-fn reads_back_the_boot_log_descriptor_it_was_given() {
+fn boot_log_descriptor() {
   let logs = tempfile::tempdir().expect("a temporary directory");
   let log = logs.path().join("boot.log");
   let file = std::fs::File::create(&log).expect("the boot log should create");
@@ -338,10 +338,10 @@ fn reads_back_the_boot_log_descriptor_it_was_given() {
   );
 }
 
-/// Only an M3 or later has nested virtualization. On other hosts the container
-/// fails to start, as expected, and there is nothing more to check.
+/// Nested virtualization requires an M3 or later. On other hosts the container
+/// must fail to start with an error that names the missing support.
 #[test]
-fn boots_with_nested_virtualization_where_the_host_has_it() {
+fn nested_virtualization() {
   let booted = Container::try_boot_with("cfw-test-config-nested", |configuration| {
     configuration.virtualization = true;
   });
@@ -360,7 +360,7 @@ fn boots_with_nested_virtualization_where_the_host_has_it() {
 }
 
 #[test]
-fn refuses_seccomp_without_an_oci_runtime() {
+fn seccomp_without_oci_runtime() {
   let refused = Container::try_boot_with("cfw-test-config-seccomp", |configuration| {
     configuration.seccomp_profile =
       cfw::containerization::container::linux_container::configuration::SeccompProfile::Default;
@@ -372,10 +372,10 @@ fn refuses_seccomp_without_an_oci_runtime() {
   assert!(error.to_string().contains("seccomp"), "{error}");
 }
 
-/// The profile crosses to Swift and back whole, and the container gets as far
-/// as starting `runc`.
+/// The profile round-trips through Swift unchanged, and the container fails
+/// only when it starts `runc`.
 #[test]
-fn carries_a_seccomp_profile_of_its_own() {
+fn custom_seccomp_profile() {
   let profile = cfw::containerization::container::linux_container::configuration::SeccompProfile::Profile(
     cfw::containerization_oci::runtime::LinuxSeccomp::default_profile(
       None,
@@ -411,10 +411,10 @@ fn carries_a_seccomp_profile_of_its_own() {
   assert!(error.to_string().contains("failed to start process"), "{error}");
 }
 
-/// The stock init image carries no `runc`, so this suite can't show that a
-/// runtime the image does carry runs.
+/// The stock init image doesn't contain `runc`, so this suite can't test a
+/// container that runs under an OCI runtime.
 #[test]
-fn refuses_an_oci_runtime_the_init_image_lacks() {
+fn missing_oci_runtime() {
   let refused = Container::try_boot_with("cfw-test-config-oci-runtime", |configuration| {
     configuration.oci_runtime_path = Some("/sbin/no-such-runtime".into());
   });
@@ -422,7 +422,7 @@ fn refuses_an_oci_runtime_the_init_image_lacks() {
   let error = refused
     .err()
     .expect("a runtime that is not there should fail the container");
-  // The guest names no cause, but this is where it fails: at the start, not
-  // as a configuration refused beforehand.
+  // The guest reports no cause, but the error shows that starting the process
+  // failed, not that the configuration was rejected beforehand.
   assert!(error.to_string().contains("failed to start process"), "{error}");
 }

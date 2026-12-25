@@ -1,9 +1,8 @@
-//! Stand-ins for `Bridged.swift`: `CzResult`, and the readers of a shape
-//! rather than a type.
+//! Stubs for `Bridged.swift`: `CzResult` and its generic readers.
 
 use std::collections::BTreeMap;
 
-/// A result that is always a failure, so nothing is ever taken from it.
+/// A result that is always a failure, so its value is never read.
 pub(crate) struct CzResult;
 
 impl CzResult {
@@ -12,8 +11,8 @@ impl CzResult {
   }
 }
 
-/// The task of an async call, which has always failed by the time Rust holds
-/// it.
+/// The task of an async call. The call has already failed when the task is
+/// returned.
 pub(crate) struct CzTask;
 
 impl CzTask {

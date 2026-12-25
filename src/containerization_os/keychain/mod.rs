@@ -1,4 +1,4 @@
-//! The macOS keychain, where registry credentials are kept.
+//! Registry credentials in the macOS keychain.
 
 pub mod keychain_query;
 mod registry_info;

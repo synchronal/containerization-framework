@@ -10,8 +10,8 @@ pub struct ContentWriter {
 
 opaque_debug!(ContentWriter);
 
-// Swift's `ContentWriter` holds only its directory and an encoder. Rust's isn't
-// `Sync`, so one call runs at a time.
+// Swift's `ContentWriter` stores only its directory and an encoder. Rust's
+// `ContentWriter` isn't `Sync`, so calls never overlap.
 unsafe impl Send for ContentWriter {}
 
 impl ContentWriter {
@@ -27,16 +27,17 @@ impl ContentWriter {
     })
   }
 
-  /// `ContentWriter.write(_:)`: the size, and the digest as its
+  /// `ContentWriter.write(_:)`. Returns the size and the digest's
   /// `digestString`, `sha256:<hex>`.
   pub fn write(&self, data: &[u8]) -> Result<(i64, String), Error> {
     platform::get(self.handle.write(data.to_vec()), "write data as content").map(|result| written(&result))
   }
 
-  /// `ContentWriter.create(from:)`: the size, and the digest as its
-  /// `digestString`, `sha256:<hex>`. The generic `create(from:)`, which
-  /// encodes a value as JSON, isn't bound: serialize it and [`Self::write`]
-  /// it instead.
+  /// `ContentWriter.create(from:)`. Returns the size and the digest's
+  /// `digestString`, `sha256:<hex>`.
+  ///
+  /// The generic `create(from:)`, which encodes a value as JSON, isn't bound.
+  /// Serialize the value and pass it to [`Self::write`] instead.
   pub fn create(&self, from: &Path) -> Result<(i64, String), Error> {
     platform::get(
       self.handle.create(platform::path(from)?),
@@ -45,7 +46,7 @@ impl ContentWriter {
     .map(|result| written(&result))
   }
 
-  /// `ContentWriter.copy(from:destination:)`: the size, and the digest as its
+  /// `ContentWriter.copy(from:destination:)`. Returns the size and the digest's
   /// `digestString`. It fails if `destination` exists.
   pub fn copy(from: &Path, destination: &Path) -> Result<(i64, String), Error> {
     platform::get(

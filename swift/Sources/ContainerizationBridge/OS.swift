@@ -1,24 +1,24 @@
 //===----------------------------------------------------------------------===//
-// ContainerizationOS: `Terminal`, `CapabilityName`, `CapabilitySet`,
+// ContainerizationOS' `Terminal`, `CapabilityName`, `CapabilitySet`,
 // `KeychainQuery`, `Sysctl`, `ProcNetSnmp` and `File`.
 //
-// `CapabilityName` and `CapabilitySet` cross as their `description`s.
+// `CapabilityName` and `CapabilitySet` are passed as their `description`s.
 //===----------------------------------------------------------------------===//
 
 import ContainerizationOS
 import Foundation
 
-/// For a unit test: `CapabilityName.allCases`' descriptions.
+/// Test only: the description of each case in `CapabilityName.allCases`.
 func capabilityNameDescriptions() -> RustVec<RustString> {
   rustStrings(CapabilityName.allCases.map(\.description))
 }
 
-/// For a unit test: `CapabilityName.allCases`' `capValue`s.
+/// Test only: the `capValue` of each case in `CapabilityName.allCases`.
 func capabilityNameCapValues() -> RustVec<UInt32> {
   rustVec(CapabilityName.allCases.map(\.capValue))
 }
 
-/// For a unit test: each `CapabilitySet`'s description, in the order of Rust's
+/// Test only: the description of each `CapabilitySet`, in the order of Rust's
 /// `ALL`.
 func capabilitySetDescriptions() -> RustVec<RustString> {
   rustStrings(
@@ -34,7 +34,7 @@ func parseCapabilityName(rawValue: RustStr) -> CzResult {
 func parseCapabilitySet(rawValue: RustStr) -> CzResult {
   let rawValue = rawValue.toString()
 
-  // Qualified: the bridge has a `CapabilitySet` of its own.
+  // Qualified because the bridge also declares a `CapabilitySet`.
   return CzResult { try ContainerizationOS.CapabilitySet(rawValue: rawValue).description }
 }
 
@@ -52,7 +52,6 @@ func createTerminal(hasInitialSize: Bool, width: UInt16, height: UInt16) -> CzRe
   return CzResult { try Terminal.create(initialSize: initialSize) }
 }
 
-/// A `Terminal`.
 final class CzTerminal: Sendable {
   let terminal: Terminal
 
@@ -60,7 +59,8 @@ final class CzTerminal: Sendable {
     self.terminal = terminal
   }
 
-  /// A copy of the terminal, for a call to take.
+  /// Another handle, with a copy of the `Terminal` struct, which Rust passes to
+  /// calls that consume their argument.
   func duplicate() -> CzTerminal {
     CzTerminal(terminal)
   }
@@ -201,7 +201,6 @@ func fileInfoAt(path: RustStr) -> CzResult {
   return CzResult { CzFileInfo(try File.info(path)) }
 }
 
-/// A `FileInfo`.
 final class CzFileInfo: Sendable {
   let info: FileInfo
 
@@ -245,7 +244,7 @@ extension CzResult {
     (taken() as Terminal.Size).height
   }
 
-  // A `KeychainQueryResult`, field by field: Rust builds its own.
+  // `KeychainQueryResult`, field by field.
 
   func keychainQueryResultUsername() -> String {
     (taken() as KeychainQueryResult).username
@@ -263,8 +262,8 @@ extension CzResult {
     (taken() as KeychainQueryResult).createdDate.timeIntervalSince1970
   }
 
-  /// The held `ProcNetSnmp`'s `tcp`, `udp`, `icmp`, `ip`, `udp6`, `icmp6` and
-  /// `ip6` counters. The last three may be `Absent`.
+  /// The `tcp`, `udp`, `icmp`, `ip`, `udp6`, `icmp6` and `ip6` counters of a
+  /// `ProcNetSnmp`. The last three may be `Absent`.
   func procNetSnmpCounters() -> CzResult {
     let snmp: ProcNetSnmp = taken()
 
@@ -273,15 +272,16 @@ extension CzResult {
     ])
   }
 
-  /// The held `ProcNetSnmp.Counters`' `UInt64` fields, in Swift's order.
+  /// The `UInt64` fields of a `ProcNetSnmp.Counters`, in Swift's declaration
+  /// order.
   func procNetSnmpCountersNumbers() -> RustVec<UInt64> {
     let counters: ProcNetSnmp.Counters = taken()
 
     return rustVec([counters.receivedPackets, counters.transmittedPackets])
   }
 
-  /// The held `ProcNetSnmp.Counters`' `UInt64?` fields, in Swift's order,
-  /// each a `UInt64` or `Absent`.
+  /// The `UInt64?` fields of a `ProcNetSnmp.Counters`, in Swift's declaration
+  /// order, with `Absent` for `nil`.
   func procNetSnmpCountersOptionalNumbers() -> CzResult {
     let counters: ProcNetSnmp.Counters = taken()
     let numbers = [
@@ -292,7 +292,7 @@ extension CzResult {
     return CzResult.holding(numbers.map { absent($0) })
   }
 
-  /// A `Stat`'s unsigned fields, in Swift's order.
+  /// The unsigned fields of a `Stat`, in Swift's declaration order.
   func statUnsigned() -> RustVec<UInt64> {
     let stat: ContainerizationOS.Stat = taken()
     return rustVec([
@@ -300,8 +300,8 @@ extension CzResult {
     ])
   }
 
-  /// A `Stat`'s signed fields, in Swift's order, with each `TimeSpec` as its
-  /// seconds and nanoseconds.
+  /// The signed fields of a `Stat`, in Swift's declaration order. Each
+  /// `TimeSpec` is split into seconds and nanoseconds.
   func statSigned() -> RustVec<Int64> {
     let stat: ContainerizationOS.Stat = taken()
     return rustVec([
@@ -313,7 +313,7 @@ extension CzResult {
   }
 }
 
-/// For a unit test: `Binfmt.path`.
+/// Test only.
 func binfmtPath() -> String {
   Binfmt.path
 }
@@ -325,7 +325,7 @@ func binfmtEntryAmd64() -> CzResult {
 }
 
 extension CzResult {
-  // A `KeychainQuery.Error`: its case, and a list of what the case carries.
+  // `KeychainQuery.Error`: the case and its associated values.
 
   func keychainQueryErrorKind() -> KeychainQueryErrorKind {
     switch taken() as KeychainQuery.Error {
@@ -350,7 +350,7 @@ extension CzResult {
     }
   }
 
-  // A `CapabilityParsingError`: its case, and the value it carries.
+  // `CapabilityParsingError`: the case and its associated value.
 
   func capabilityParsingErrorKind() -> CapabilityParsingErrorKind {
     switch taken() as CapabilityParsingError {
@@ -371,7 +371,7 @@ extension CzResult {
     }
   }
 
-  // A `SocketError`: its case, and a list of what the case carries.
+  // `SocketError`: the case and its associated values.
 
   func socketErrorKind() -> SocketErrorKind {
     switch taken() as SocketError {

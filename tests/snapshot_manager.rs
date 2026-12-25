@@ -1,7 +1,7 @@
 #![cfg(feature = "integration")]
 
-//! Snapshots of an image's root filesystem, unpacked once and cloned for each
-//! container.
+//! `SnapshotManager`, which unpacks an image's root filesystem once and clones
+//! it for each container.
 
 mod support;
 
@@ -9,7 +9,7 @@ use cfw::task::BlockOn;
 use containerization_framework as cfw;
 
 #[test]
-fn unpacks_an_image_once_clones_it_and_deletes_it_unless_kept() {
+fn snapshot_lifecycle() {
   let directory = tempfile::tempdir().expect("a temporary directory");
   let path = directory.path().join("snapshots");
   let store = support::store::image_store();

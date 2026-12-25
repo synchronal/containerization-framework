@@ -1,33 +1,35 @@
-//! The Swift types Rust holds, and the Rust values Swift reads and fills.
+//! swift-bridge declarations of the Swift types used from Rust, and of the Rust
+//! types that Swift reads and populates.
 //!
-//! swift-bridge's parser refuses a `cfg` on the bridge module, so the gate is
-//! on `mod bridge` in `lib.rs`.
+//! swift-bridge's parser rejects a `cfg` on the bridge module, so `mod bridge`
+//! in `lib.rs` is gated instead.
 //!
-//! Containerization's objects cross as opaque Swift classes (`Cz`-prefixed, so
-//! they don't shadow the types they hold). A method that throws returns a
-//! `CzResult` holding its value or its error: swift-bridge 0.1.59's
-//! `Result<_, String>` from Swift miscompiles with most argument and value
-//! types.
+//! Containerization's objects are exposed as opaque Swift classes, prefixed
+//! `Cz` to avoid shadowing the types they wrap. A throwing method returns a
+//! `CzResult` containing its value or its error, because a `Result<_, String>`
+//! returned from Swift miscompiles in swift-bridge 0.1.59 with most argument
+//! and value types.
 //!
-//! Value types cross as opaque Rust types (`Rust`-prefixed, to avoid
-//! Containerization's `Mount`, `User`, etc.). Swift reads them through the
-//! getters in `accessors`, and to hand one back it fills one Rust lent it
-//! through the setters there. They aren't shared structs because swift-bridge
-//! can't put a `String`-holding struct in a `Vec` (declined upstream,
-//! swift-bridge#305).
+//! Value types are exposed as opaque Rust types, prefixed `Rust` to avoid
+//! colliding with Containerization's `Mount`, `User`, etc. Swift reads them
+//! through the getters in `accessors`. To return one, it populates a value
+//! passed in from Rust, using the setters there. They aren't shared structs
+//! because swift-bridge can't put a struct containing a `String` in a `Vec`
+//! (declined upstream, swift-bridge#305).
 //!
-//! Comments inside a bridge module are plain `//`, since swift-bridge can't
+//! Comments inside a bridge module are plain `//`, because swift-bridge can't
 //! parse doc comments there.
 //!
-//! The bridge is several `#[swift_bridge::bridge]` modules, and `build.rs`
-//! parses each of them. This one declares the shared enums and every Swift
-//! type, with the Rust types that hold a Swift object. swift-bridge 0.1.59
-//! ignores `already_declared` on a Swift type: a second module would emit
-//! its Rust struct and Swift release shim again. The other Rust types are
-//! declared in a sibling module by concern, and re-declared here as
-//! `already_declared` where a Swift function takes them. A sibling reaches
-//! an enum here the same way, through a `use` of it, since swift-bridge
-//! resolves an `already_declared` type as `super::`.
+//! The bridge is split into several `#[swift_bridge::bridge]` modules, each
+//! parsed by `build.rs`. This one declares the shared enums, every Swift type,
+//! and the Rust types that contain Swift objects. The Swift types must share a
+//! module: swift-bridge 0.1.59 ignores `already_declared` on a Swift type, so a
+//! second module would emit its Rust struct and Swift release shim again.
+//!
+//! The other Rust types are declared in sibling modules, and re-declared here
+//! as `already_declared` where a Swift function takes them. Siblings re-declare
+//! this module's enums the same way, and import each one with `use`, because
+//! swift-bridge resolves an `already_declared` type as `super::`.
 
 mod accessors;
 mod addresses;
@@ -92,8 +94,8 @@ use crate::task::Completion as RustCompletion;
 
 #[swift_bridge::bridge]
 pub(crate) mod ffi {
-  // `Mount.RuntimeOptions`, less its options or a `shared` mount's subpath.
-  // Its `any` case is `Generic`, because `Any` is a Swift keyword.
+  // `Mount.RuntimeOptions`, without associated values. Its `any` case is
+  // `Generic`, because `Any` is a Swift keyword.
   enum RuntimeOptionsKind {
     Virtioblk,
     Virtiofs,
@@ -107,14 +109,14 @@ pub(crate) mod ffi {
     OutOf,
   }
 
-  // `SeccompProfile`, less the profile its `profile` case carries.
+  // `SeccompProfile`, without associated values.
   enum SeccompProfileKind {
     Unconfined,
     Default,
     Profile,
   }
 
-  // `BootLog`, less what it writes to.
+  // The kind of destination a `BootLog` writes to.
   enum BootLogKind {
     File,
     FileHandle,
@@ -149,8 +151,8 @@ pub(crate) mod ffi {
     Ambient,
   }
 
-  // `ProgressEvent`, less its value. The cases drop the `add` prefix that all
-  // of Swift's share, as Clippy's `enum_variant_names` asks.
+  // `ProgressEvent`, without associated values. The variants omit the `add`
+  // prefix of Swift's cases to satisfy Clippy's `enum_variant_names`.
   enum ProgressEventKind {
     Items,
     TotalItems,
@@ -165,7 +167,8 @@ pub(crate) mod ffi {
     Journal,
   }
 
-  // `Options`, less its payload, with `compression`'s cases spelled out.
+  // `Options`, without associated values, and with a variant for each kind of
+  // `compression`.
   enum ArchiveOptionsKind {
     CompressionLevel,
     CompressionStore,
@@ -212,7 +215,7 @@ pub(crate) mod ffi {
     Ipv6AllRouters,
   }
 
-  // `CopyRequest.Direction`, less its `UNRECOGNIZED` case.
+  // `CopyRequest.Direction`, without its `UNRECOGNIZED` case.
   enum CopyDirection {
     CopyIn,
     CopyOut,
@@ -239,7 +242,7 @@ pub(crate) mod ffi {
     FollowBeneath,
   }
 
-  // `FileDescriptorOps.Error`, less what its cases carry.
+  // `FileDescriptorOps.Error`, without associated values.
   enum FileDescriptorOpsErrorKind {
     InvalidRelativePath,
     InvalidPathComponent,
@@ -250,7 +253,7 @@ pub(crate) mod ffi {
     SystemError,
   }
 
-  // `VolumeSubpath.Error`, less what its cases carry.
+  // `VolumeSubpath.Error`, without associated values.
   enum VolumeSubpathErrorKind {
     Invalid,
     Missing,
@@ -258,7 +261,8 @@ pub(crate) mod ffi {
     Resolve,
   }
 
-  // The Swift type of a thrown error, as `error::SwiftError`'s cases name it.
+  // The Swift type of a thrown error, named after the variants of
+  // `error::SwiftError`.
   enum ErrorType {
     Containerization,
     FileDescriptorOps,
@@ -288,7 +292,7 @@ pub(crate) mod ffi {
     Other,
   }
 
-  // `AllocatorError`, less what its cases carry.
+  // `AllocatorError`, without associated values.
   enum AllocatorErrorKind {
     AllocatorDisabled,
     AllocatorFull,
@@ -300,7 +304,7 @@ pub(crate) mod ffi {
     RangeExceeded,
   }
 
-  // `SocketError`, less what its cases carry.
+  // `SocketError`, without associated values.
   enum SocketErrorKind {
     Closed,
     AcceptStreamExists,
@@ -321,20 +325,20 @@ pub(crate) mod ffi {
     IncompleteAddress,
   }
 
-  // `CIDR.Error`, less what its cases carry.
+  // `CIDR.Error`, without associated values.
   enum CIDRErrorKind {
     InvalidCIDR,
     InvalidAddressRange,
   }
 
-  // `KeychainHelper.Error`, less what its cases carry.
+  // `KeychainHelper.Error`, without associated values.
   enum KeychainHelperErrorKind {
     KeyNotFound,
     InvalidInput,
     QueryError,
   }
 
-  // `KeychainQuery.Error`, less what its cases carry.
+  // `KeychainQuery.Error`, without associated values.
   enum KeychainQueryErrorKind {
     UnhandledError,
     UnexpectedDataFetched,
@@ -342,19 +346,19 @@ pub(crate) mod ffi {
     InvalidPasswordConversion,
   }
 
-  // `ReadStream.Error`, less what its cases carry.
+  // `ReadStream.Error`, without associated values.
   enum ReadStreamErrorKind {
     FailedToCreateStream,
     NoSuchFileOrDirectory,
   }
 
-  // `CapabilityParsingError`, less the value each case carries.
+  // `CapabilityParsingError`, without associated values.
   enum CapabilityParsingErrorKind {
     InvalidCapabilitySet,
     InvalidCapabilityName,
   }
 
-  // `EXT4.Error`, less what its cases carry.
+  // `EXT4.Error`, without associated values.
   enum EXT4ErrorKind {
     NotFound,
     CouldNotReadSuperBlock,
@@ -368,7 +372,7 @@ pub(crate) mod ffi {
     CouldNotReadGroup,
   }
 
-  // `EXT4.PathIOError`, less the path each case carries.
+  // `EXT4.PathIOError`, without associated values.
   enum PathIOErrorKind {
     NotFound,
     NotAFile,
@@ -378,7 +382,7 @@ pub(crate) mod ffi {
     InvalidPath,
   }
 
-  // `EXT4.Formatter.Error`, less what its cases carry.
+  // `EXT4.Formatter.Error`, without associated values.
   enum FormatterErrorKind {
     NotDirectory,
     NotFile,
@@ -401,7 +405,7 @@ pub(crate) mod ffi {
     JournalTooLarge,
   }
 
-  // `EXT4.FileXattrsState.Error`, less what its cases carry.
+  // `EXT4.FileXattrsState.Error`, without associated values.
   enum FileXattrsStateErrorKind {
     InsufficientSpace,
     MalformedXattrBuffer,
@@ -411,20 +415,20 @@ pub(crate) mod ffi {
     InvalidXAttr,
   }
 
-  // `UnpackError`, less what its cases carry.
+  // `UnpackError`, without associated values.
   enum UnpackErrorKind {
     InvalidName,
     CircularLinks,
     PathTraversal,
   }
 
-  // `RegistryClient.Error`, less what its cases carry.
+  // `RegistryClient.Error`, without associated values.
   enum RegistryClientErrorKind {
     InvalidStatus,
     InsecureCredentialExchange,
   }
 
-  // `ArchiveError`, less what its cases carry.
+  // `ArchiveError`, without associated values.
   enum ArchiveErrorKind {
     UnableToCreateArchive,
     NoUnderlyingArchive,
@@ -469,7 +473,7 @@ pub(crate) mod ffi {
     Bridged,
   }
 
-  // Which type conforming to `Interface` a configuration holds.
+  // The concrete type of an `Interface`.
   enum InterfaceType {
     Nat,
     Vmnet,
@@ -490,7 +494,7 @@ pub(crate) mod ffi {
     PerTag,
   }
 
-  // `LinuxPod.PodVolume.Source`, less what it carries.
+  // `LinuxPod.PodVolume.Source`, without associated values.
   enum PodVolumeSourceKind {
     Nbd,
     DiskImage,
@@ -499,8 +503,8 @@ pub(crate) mod ffi {
   }
 
   extern "Rust" {
-    // Declared by the sibling module of each concern; the Swift functions
-    // below take them, or the configurations here hold them.
+    // Declared in sibling modules. The Swift functions below take them, or the
+    // configurations here contain them.
     #[swift_bridge(already_declared)]
     type RustIPv6Address;
     #[swift_bridge(already_declared)]
@@ -595,7 +599,7 @@ pub(crate) mod ffi {
     type RustCompletion;
     fn call(self: &RustCompletion, result: CzResult);
 
-    // The configurations that hold Swift objects stay with the Swift types:
+    // The configurations that contain Swift objects are declared here because
     // swift-bridge can't declare a Swift type in a second module.
     type RustLinuxContainerConfiguration;
     #[swift_bridge(swift_name = "processMut")]
@@ -758,7 +762,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "unifiedValueAt")]
     fn unified_value_at(self: &RustLinuxContainerConfiguration, index: usize) -> &str;
 
-    // Its `mountsByID` is a map of lists, read as the map's length, the key
+    // `mountsByID` is a map of lists. It is read as the map's length, the key
     // at an index, and the length and mounts of the list at that index.
     type RustVmConfiguration;
     fn cpus(self: &RustVmConfiguration) -> u32;
@@ -787,7 +791,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "nestedVirtualization")]
     fn nested_virtualization(self: &RustVmConfiguration) -> bool;
 
-    // Filled as `RustLinuxContainerConfiguration` is, and read the same way.
+    // Read and populated like `RustLinuxContainerConfiguration`.
     type RustPodConfiguration;
     #[swift_bridge(swift_name = "setVirtualization")]
     fn set_virtualization(self: &mut RustPodConfiguration, virtualization: bool);
@@ -895,8 +899,8 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "seccompProfile")]
     fn seccomp_profile(self: &RustPodConfiguration) -> &RustLinuxSeccomp;
 
-    // Read as `RustLinuxContainerConfiguration` is. Its seccomp profile is
-    // `nil` unless `has_seccomp_profile`.
+    // Read like `RustLinuxContainerConfiguration`. The seccomp profile is `nil`
+    // unless `has_seccomp_profile` is true.
     type RustPodContainerConfiguration;
     fn process(self: &RustPodContainerConfiguration) -> &RustLinuxProcessConfiguration;
     fn cpus(self: &RustPodContainerConfiguration) -> u32;
@@ -954,28 +958,28 @@ pub(crate) mod ffi {
   extern "Swift" {
     // Bridged.swift
     //
-    // What a throwing call returned, or why it failed. Rust asks `error`
-    // first, then takes the one value the call makes, once. These getters
-    // read a shape rather than a type.
+    // The value or error of a throwing call. Rust checks `error` first, then
+    // takes the value once. The getters in this block read general types, such
+    // as lists and integers.
     type CzResult;
-    // What was thrown, as Swift describes it.
+    // Swift's description of the thrown error, or `None` if the call succeeded.
     fn error(self: &CzResult) -> Option<String>;
-    // A result holding what Containerization threw, for the getters in
-    // Errors.swift, or `Absent` when the bridge itself failed.
+    // The error thrown by Containerization, for the getters in Errors.swift, or
+    // `Absent` if the bridge itself failed.
     fn thrown(self: &CzResult) -> CzResult;
-    // Whether an optional result is there.
+    // Returns false for `Absent`.
     #[swift_bridge(swift_name = "isSome")]
     fn is_some(self: &CzResult) -> bool;
-    // A held list's length and elements, and a held `[String: String]`'s keys
-    // and values in the same order.
+    // The length and elements of a list, and the keys and values of a
+    // `[String: String]`, in the same order.
     fn len(self: &CzResult) -> usize;
     fn at(self: &CzResult, index: usize) -> CzResult;
     #[swift_bridge(swift_name = "mapKeys")]
     fn map_keys(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "mapValues")]
     fn map_values(self: &CzResult) -> Vec<String>;
-    // A held `[String: T]`'s keys, sorted, and a result holding its values
-    // in the same order.
+    // The sorted keys of a `[String: T]`, and a list of its values in the same
+    // order.
     #[swift_bridge(swift_name = "entryKeys")]
     fn entry_keys(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "entryValues")]
@@ -985,7 +989,7 @@ pub(crate) mod ffi {
     fn uint32(self: &CzResult) -> u32;
     fn int64(self: &CzResult) -> i64;
     fn uint64(self: &CzResult) -> u64;
-    // A `UInt128`, in two halves.
+    // The halves of a `UInt128`.
     #[swift_bridge(swift_name = "uint128High")]
     fn uint128_high(self: &CzResult) -> u64;
     #[swift_bridge(swift_name = "uint128Low")]
@@ -1031,8 +1035,8 @@ pub(crate) mod ffi {
   extern "Swift" {
     // Model/ImageModel.swift
     //
-    // A `Platform`, and the OCI image types, field by field. A list, a map, a
-    // nested value or an optional one of those is a result of its own.
+    // `Platform` and the OCI image types, field by field. Nested values, lists
+    // of them, and optional lists and maps are returned as another `CzResult`.
     #[swift_bridge(swift_name = "platformArchitecture")]
     fn platform_architecture(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "platformOs")]
@@ -1139,8 +1143,8 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "ociImageHistory")]
     fn oci_image_history(self: &CzResult) -> CzResult;
 
-    // Swift's `MediaTypes` and `AnnotationKeys`, in the order of Rust's
-    // `ALL`, for a test that compares Rust's copies with them.
+    // Test only: Swift's `MediaTypes` and `AnnotationKeys`, in the order of
+    // Rust's `ALL`.
     #[swift_bridge(swift_name = "mediaTypes")]
     fn cz_media_types() -> Vec<String>;
     #[swift_bridge(swift_name = "annotationKeys")]
@@ -1157,7 +1161,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "platformMatches")]
     fn cz_platform_matches(lhs: RustPlatform, rhs: RustPlatform) -> CzResult;
 
-    // `Index.runnablePlatforms`, held as a list of platforms.
+    // `Index.runnablePlatforms`. The result contains a list of platforms.
     #[swift_bridge(swift_name = "indexRunnablePlatforms")]
     fn cz_index_runnable_platforms(index: RustIndex) -> CzResult;
   }
@@ -1165,8 +1169,8 @@ pub(crate) mod ffi {
   extern "Swift" {
     // Model/CloudHypervisorModel.swift
     //
-    // CloudHypervisor's `DiskConfig`, field by field, its `ImageType` as its
-    // `rawValue`. For a unit test: `ImageType`'s raw values, in Swift's order.
+    // CloudHypervisor's `DiskConfig`, field by field, with its `ImageType` as a
+    // `rawValue`. Test only: `ImageType`'s raw values, in Swift's order.
     #[swift_bridge(swift_name = "diskConfigPath")]
     fn disk_config_path(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "diskConfigReadonly")]
@@ -1188,7 +1192,8 @@ pub(crate) mod ffi {
   extern "Swift" {
     // Model/SpecModel.swift
     //
-    // The OCI runtime spec, field by field. An enum is its `rawValue`.
+    // The OCI runtime spec, field by field. Enums are returned as their
+    // `rawValue`s.
     #[swift_bridge(swift_name = "specVersion")]
     fn spec_version(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "specHooks")]
@@ -1533,14 +1538,14 @@ pub(crate) mod ffi {
     fn cz_hook_description(hook: RustHook) -> CzResult;
     #[swift_bridge(swift_name = "decodeLinuxSeccomp")]
     fn cz_linux_seccomp_decode(data: Vec<u8>) -> CzResult;
-    // `capabilities` stands for `nil` when `has_capabilities` is false.
+    // `capabilities` is ignored unless `has_capabilities` is true.
     #[swift_bridge(swift_name = "defaultSeccompProfile")]
     fn cz_linux_seccomp_default_profile(
       #[swift_bridge(label = "hasCapabilities")] has_capabilities: bool,
       capabilities: RustOciLinuxCapabilities,
       arch: &str,
     ) -> CzResult;
-    // The result holds the case's `rawValue`, or `Absent`.
+    // The result contains the case's `rawValue`, or `Absent`.
     #[swift_bridge(swift_name = "currentArch")]
     fn cz_arch_current() -> CzResult;
     #[swift_bridge(swift_name = "currentVerifiedArch")]
@@ -1555,14 +1560,15 @@ pub(crate) mod ffi {
     fn cz_system_platform_oci_platform(platform: RustSystemPlatform) -> CzResult;
     #[swift_bridge(swift_name = "systemPlatformLinuxHost")]
     fn cz_system_platform_linux_host() -> CzResult;
-    // Swift returns a `SystemPlatform` as the raw values of its OS and
-    // architecture, and Rust puts them back together.
+    // A `SystemPlatform` is returned as the raw values of its OS and
+    // architecture.
     #[swift_bridge(swift_name = "systemPlatformOs")]
     fn system_platform_os(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "systemPlatformArchitecture")]
     fn system_platform_architecture(self: &CzResult) -> String;
 
-    // `Bundle`. `delete` holds nothing, and `loadConfig` a `Spec`.
+    // `Bundle`. `loadConfig`'s result contains a `Spec`, and `delete`'s
+    // contains no value.
     type CzBundle;
     #[swift_bridge(swift_name = "createBundle")]
     fn cz_bundle_create(path: &str, spec: RustSpec) -> CzResult;
@@ -1581,8 +1587,9 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "loadConfig")]
     fn load_config(self: &CzBundle) -> CzResult;
 
-    // For unit tests: an enum's raw values in the order of Rust's `ALL`,
-    // `seccompFdName`, and what a type's initializer makes with no arguments.
+    // Test only: an enum's raw values in the order of Rust's `ALL`,
+    // `seccompFdName`, and the result of a type's initializer with no
+    // arguments.
     #[swift_bridge(swift_name = "rawValues")]
     fn cz_raw_values(name: &str) -> Vec<String>;
     #[swift_bridge(swift_name = "seccompFdName")]
@@ -1630,7 +1637,7 @@ pub(crate) mod ffi {
     fn cz_parsed_digest_description(encoded: &str) -> CzResult;
     #[swift_bridge(swift_name = "digestPath")]
     fn cz_parsed_digest_path(encoded: &str, root: &str) -> CzResult;
-    // For a test that compares Rust's copy with it.
+    // Test only: Swift's value of a constant that Rust duplicates.
     #[swift_bridge(swift_name = "digestAlgorithm")]
     fn cz_parsed_digest_algorithm() -> String;
   }
@@ -1638,13 +1645,13 @@ pub(crate) mod ffi {
   extern "Swift" {
     // Extras.swift
     //
-    // `ProgressEvent.event`, of the case and value Rust holds.
+    // `ProgressEvent.event`, for the event with this kind and value.
     #[swift_bridge(swift_name = "progressEventEvent")]
     fn cz_progress_event_event(kind: ProgressEventKind, value: i64) -> CzResult;
 
-    // `ProxyUtils.proxyFromEnvironment(scheme:host:env:)`, with `env` as its
-    // keys and values, or Swift's default when `has_env` is false. The
-    // result holds the URL's `absoluteString`, or `Absent`.
+    // `ProxyUtils.proxyFromEnvironment(scheme:host:env:)`, with `env` passed as
+    // its keys and values. Swift's default `env` is used if `has_env` is false.
+    // The result contains the URL's `absoluteString`, or `Absent`.
     #[swift_bridge(swift_name = "proxyFromEnvironment")]
     fn cz_proxy_from_environment(
       scheme: Option<String>,
@@ -1653,8 +1660,7 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "envKeys")] env_keys: Vec<String>,
       #[swift_bridge(label = "envValues")] env_values: Vec<String>,
     ) -> CzResult;
-    // An `AllocatorError`'s case, and a result holding a list of what the
-    // case carries.
+    // An `AllocatorError`'s case, and a list of its associated values.
     #[swift_bridge(swift_name = "allocatorErrorKind")]
     fn allocator_error_kind(self: &CzResult) -> AllocatorErrorKind;
     #[swift_bridge(swift_name = "allocatorErrorPayload")]
@@ -1664,9 +1670,9 @@ pub(crate) mod ffi {
   extern "Swift" {
     // Model/AddressModel.swift
     //
-    // Addresses cross field by field, and Rust builds its own. The address
-    // getters also read the address inside a held `IPAddress`, CIDR block or
-    // `CIDR`, and `prefixLength` reads the prefix of a CIDR block or `CIDR`.
+    // Addresses, field by field. The address getters also read the address of
+    // an `IPAddress`, CIDR block or `CIDR`, and `prefixLength` reads the prefix
+    // of a CIDR block or `CIDR`.
     #[swift_bridge(swift_name = "isIPv6")]
     fn is_ipv6(self: &CzResult) -> bool;
     #[swift_bridge(swift_name = "ipv4Value")]
@@ -1810,7 +1816,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "cidrV6Description")]
     fn cz_cidr_v6_description(address: RustIPv6Address, prefix: u8) -> CzResult;
 
-    // `CIDR`, as its case's address and its prefix's length.
+    // `CIDR`, as the address of either case and its prefix's length.
     #[swift_bridge(swift_name = "parseCIDR")]
     fn cz_cidr_parse(cidr: &str) -> CzResult;
     #[swift_bridge(swift_name = "cidr")]
@@ -1849,8 +1855,8 @@ pub(crate) mod ffi {
     fn cz_mac_address_ipv6_address(value: u64, network: RustIPv6Address) -> CzResult;
     #[swift_bridge(swift_name = "macAddressLessThan")]
     fn cz_mac_address_less_than(lhs: u64, rhs: u64) -> CzResult;
-    // An `AddressError`'s static property, and a `CIDR.Error`'s case and a
-    // result holding a list of what the case carries.
+    // An `AddressError`'s static property, and a `CIDR.Error`'s case and a list
+    // of its associated values.
     #[swift_bridge(swift_name = "addressErrorKind")]
     fn address_error_kind(self: &CzResult) -> AddressErrorKind;
     #[swift_bridge(swift_name = "cidrErrorKind")]
@@ -1862,8 +1868,8 @@ pub(crate) mod ffi {
   extern "Swift" {
     // Ext4.swift
     //
-    // ContainerizationEXT4. A `SuperBlock` or an `Inode` crosses as its bytes,
-    // and an archive's format and filter as their `rawValue`s.
+    // ContainerizationEXT4. A `SuperBlock` or an `Inode` is returned as its
+    // bytes. An archive's format and filter are passed as their `rawValue`s.
     type CzExt4Reader;
     #[swift_bridge(swift_name = "openExt4Reader")]
     fn cz_ext4_reader_new(#[swift_bridge(label = "blockDevice")] block_device: &str) -> CzResult;
@@ -1873,7 +1879,7 @@ pub(crate) mod ffi {
     fn super_block(self: &CzExt4Reader) -> Vec<u8>;
     fn exists(self: &CzExt4Reader, path: &str, #[swift_bridge(label = "followSymlinks")] follow_symlinks: bool)
     -> bool;
-    // The result holds the inode's number and the inode.
+    // The result contains the inode's number and the inode.
     fn stat(
       self: &CzExt4Reader,
       path: &str,
@@ -1890,7 +1896,7 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "followSymlinks")] follow_symlinks: bool,
     ) -> CzResult;
     fn export(self: &CzExt4Reader, archive: &str) -> CzResult;
-    // Each result holds the attributes, which Rust only counts.
+    // Each result contains the attributes, which Rust only counts.
     #[swift_bridge(swift_name = "readInlineExtendedAttributes")]
     fn cz_ext4_reader_read_inline_extended_attributes(buffer: Vec<u8>) -> CzResult;
     #[swift_bridge(swift_name = "readBlockExtendedAttributes")]
@@ -1904,7 +1910,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "rootInode")]
     fn cz_ext4_inode_root() -> CzResult;
 
-    // `compressName`'s result holds the prefix id and the rest of the name.
+    // `compressName`'s result contains the prefix ID and the rest of the name.
     #[swift_bridge(swift_name = "compressExtendedAttributeName")]
     fn cz_ext4_extended_attribute_compress_name(name: &str) -> CzResult;
     #[swift_bridge(swift_name = "compressedNameId")]
@@ -1914,9 +1920,10 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "decompressExtendedAttributeName")]
     fn cz_ext4_extended_attribute_decompress_name(id: isize, suffix: &str) -> CzResult;
 
-    // `create`'s timestamps cross as seconds since 1970. `buf` stands for
-    // `nil` when `has_buf` is false, and the xattrs do when `has_xattrs` is
-    // false. The xattrs' values are joined into one, with each one's length.
+    // `create`'s timestamps are passed as seconds since 1970. `buf` is ignored
+    // unless `has_buf` is true, and the xattrs are ignored unless `has_xattrs`
+    // is true. The xattrs' values are concatenated, with their lengths passed
+    // separately.
     type CzExt4Formatter;
     #[swift_bridge(swift_name = "newExt4Formatter")]
     fn cz_ext4_formatter_new(
@@ -1967,7 +1974,7 @@ pub(crate) mod ffi {
       progress: RustProgressHandler,
       completion: RustCompletion,
     ) -> CzTask;
-    // The result holds the size and the number of items.
+    // The result contains the size and the number of items.
     #[swift_bridge(swift_name = "scanArchiveHeaders")]
     fn cz_ext4_formatter_scan_archive_headers(format: &str, filter: &str, file: &str) -> CzResult;
     #[swift_bridge(swift_name = "scannedSize")]
@@ -1975,8 +1982,8 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "scannedItems")]
     fn scanned_items(self: &CzResult) -> isize;
 
-    // For unit tests: each `FileModeFlag` as `Inode.Mode(flag, 0)`, in the
-    // order of Rust's `ALL`; `ExtendedAttribute.prefixMap`, sorted by key;
+    // Test only: each `FileModeFlag` as `Inode.Mode(flag, 0)`, in the order of
+    // Rust's `ALL`; `ExtendedAttribute.prefixMap`, sorted by key;
     // `SuperBlockMagic`; the sizes of `SuperBlock` and `Inode` and the
     // offsets of their last fields.
     #[swift_bridge(swift_name = "ext4FileModeFlags")]
@@ -1990,7 +1997,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "ext4Layout")]
     fn cz_ext4_layout() -> Vec<u64>;
 
-    // A `FileTimestamps`, its dates as seconds since 1970. The result lists
+    // `FileTimestamps`, with dates as seconds since 1970. The result lists
     // `accessLo`, `accessHi`, `modificationLo`, `modificationHi`,
     // `creationLo`, `creationHi`, `nowLo` and `nowHi`.
     #[swift_bridge(swift_name = "fileTimestampsFields")]
@@ -2008,8 +2015,8 @@ pub(crate) mod ffi {
       completion: RustCompletion,
     ) -> CzTask;
 
-    // Each error's case, and a result holding a list of what the case
-    // carries. Every `PathIOError` case carries only a path.
+    // Each error's case, and a list of its associated values. Every
+    // `PathIOError` case has only a path.
     #[swift_bridge(swift_name = "ext4ErrorKind")]
     fn ext4_error_kind(self: &CzResult) -> EXT4ErrorKind;
     #[swift_bridge(swift_name = "ext4ErrorPayload")]
@@ -2035,7 +2042,7 @@ pub(crate) mod ffi {
   extern "Swift" {
     // IO.swift
     //
-    // ContainerizationIO. `next`'s result holds the next chunk, or `Absent`.
+    // ContainerizationIO. `next`'s result contains the next chunk, or `Absent`.
     type CzReadStream;
     #[swift_bridge(swift_name = "newReadStream")]
     fn cz_read_stream_new() -> CzResult;
@@ -2050,7 +2057,7 @@ pub(crate) mod ffi {
     fn data_stream(self: &CzReadStream) -> CzDataStream;
     type CzDataStream;
     fn next(self: &CzDataStream, completion: RustCompletion) -> CzTask;
-    // For a unit test: `ReadStream.bufferSize`.
+    // Test only: `ReadStream.bufferSize`.
     #[swift_bridge(swift_name = "readStreamBufferSize")]
     fn cz_read_stream_buffer_size() -> isize;
     // A `ReadStream.Error`'s case, and a `noSuchFileOrDirectory`'s path.
@@ -2074,11 +2081,11 @@ pub(crate) mod ffi {
       completion: RustCompletion,
     ) -> CzTask;
 
-    // ContainerizationArchive. Enums cross as their `rawValue`s, and a
+    // ContainerizationArchive. Enums are passed as their `rawValue`s, and a
     // `WriteEntry` argument as a `duplicate()`.
     #[swift_bridge(swift_name = "xattrFormatDescription")]
     fn cz_xattr_format_description(format: &str) -> CzResult;
-    // For a unit test: an enum's raw values in the order of Rust's `ALL`, and
+    // Test only: an enum's raw values in the order of Rust's `ALL`, and
     // `ArchiveWriterConfiguration.defaultLocales`.
     #[swift_bridge(swift_name = "archiveRawValues")]
     fn cz_archive_raw_values(name: &str) -> Vec<String>;
@@ -2113,7 +2120,7 @@ pub(crate) mod ffi {
     fn file_type(self: &CzWriteEntry) -> String;
     #[swift_bridge(swift_name = "setFileType")]
     fn set_file_type(self: &CzWriteEntry, #[swift_bridge(label = "fileType")] file_type: &str);
-    // Dates cross as seconds since 1970.
+    // Dates are passed as seconds since 1970.
     #[swift_bridge(swift_name = "contentAccessDate")]
     fn content_access_date(self: &CzWriteEntry) -> Option<f64>;
     #[swift_bridge(swift_name = "setContentAccessDate")]
@@ -2137,8 +2144,8 @@ pub(crate) mod ffi {
     fn symlink_target(self: &CzWriteEntry) -> Option<String>;
     #[swift_bridge(swift_name = "setSymlinkTarget")]
     fn set_symlink_target(self: &CzWriteEntry, target: Option<String>);
-    // The result holds the `[String: Data]`. The setter's values are joined
-    // into one, with each one's length.
+    // The result contains the `[String: Data]`. The setter's values are
+    // concatenated, with their lengths passed separately.
     fn xattrs(self: &CzWriteEntry) -> CzResult;
     #[swift_bridge(swift_name = "setXattrs")]
     fn set_xattrs(self: &CzWriteEntry, names: Vec<String>, lengths: Vec<u64>, values: Vec<u8>);
@@ -2151,7 +2158,7 @@ pub(crate) mod ffi {
     fn entry_data(self: &CzResult) -> Vec<u8>;
     #[swift_bridge(swift_name = "archiveEntryReader")]
     fn archive_entry_reader(self: &CzResult) -> CzArchiveEntryReader;
-    // A held `[String: Data]`'s keys, and the value of one.
+    // The keys of a `[String: Data]`, and the value for a key.
     #[swift_bridge(swift_name = "dataMapKeys")]
     fn data_map_keys(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "dataMapValue")]
@@ -2166,7 +2173,7 @@ pub(crate) mod ffi {
     // arguments in a configuration.
     #[swift_bridge(swift_name = "archiveWriterWithFile")]
     fn cz_archive_writer_with_file(configuration: RustArchiveWriterConfiguration, file: &str) -> CzResult;
-    // `WriteEntry(_:)`, on the writer it takes.
+    // `WriteEntry(_:)`, as a method on the writer it takes.
     #[swift_bridge(swift_name = "newEntry")]
     fn new_entry(self: &CzArchiveWriter) -> CzWriteEntry;
     fn open(self: &CzArchiveWriter, file: &str) -> CzResult;
@@ -2179,7 +2186,7 @@ pub(crate) mod ffi {
     fn finish_encoding(self: &CzArchiveWriter) -> CzResult;
     #[swift_bridge(swift_name = "makeTransactionWriter")]
     fn make_transaction_writer(self: &CzArchiveWriter) -> CzArchiveWriterTransaction;
-    // `data` stands for `nil` when `has_data` is false.
+    // `data` is ignored unless `has_data` is true.
     #[swift_bridge(swift_name = "writeEntry")]
     fn write_entry(
       self: &CzArchiveWriter,
@@ -2227,29 +2234,29 @@ pub(crate) mod ffi {
     fn throw_if_stream_failed(self: &CzArchiveReader) -> CzResult;
     #[swift_bridge(swift_name = "extractContents")]
     fn extract_contents(self: &CzArchiveReader, to: &str) -> CzResult;
-    // The result holds the entry and its data.
+    // The result contains the entry and its data.
     #[swift_bridge(swift_name = "extractFile")]
     fn extract_file(self: &CzArchiveReader, path: &str) -> CzResult;
 
-    // Each `next` result holds the entry and its data or reader, or
+    // Each `next` result contains the entry and its data or reader, or
     // `Absent`.
     type CzArchiveIterator;
     fn next(self: &CzArchiveIterator) -> CzResult;
     type CzStreamingIterator;
     fn next(self: &CzStreamingIterator) -> CzResult;
 
-    // `read(_:maxLength:)`. The result holds the bytes read, or fails when
+    // `read(_:maxLength:)`. The result contains the bytes read, or an error if
     // Swift's call returns `-1`.
     type CzArchiveEntryReader;
     fn read(self: &CzArchiveEntryReader, #[swift_bridge(label = "maxLength")] max_length: usize) -> CzResult;
 
-    // An `ArchiveError`'s case, and a result holding a list of what the
-    // case carries.
+    // An `ArchiveError`'s case, and a list of its associated values.
     #[swift_bridge(swift_name = "archiveErrorKind")]
     fn archive_error_kind(self: &CzResult) -> ArchiveErrorKind;
     #[swift_bridge(swift_name = "archiveErrorPayload")]
     fn archive_error_payload(self: &CzResult) -> CzResult;
-    // A `LibArchiveError`'s fields, its source as a result holding it.
+    // A `LibArchiveError`'s fields. Its source is another error, returned in a
+    // `CzResult`.
     #[swift_bridge(swift_name = "libArchiveErrorSource")]
     fn lib_archive_error_source(self: &CzResult) -> CzResult;
     #[swift_bridge(swift_name = "libArchiveErrorDescription")]
@@ -2259,8 +2266,8 @@ pub(crate) mod ffi {
   extern "Swift" {
     // OS.swift
     //
-    // ContainerizationOS. `CapabilityName` and `CapabilitySet` cross as their
-    // `description`s. For unit tests: `CapabilityName.allCases`' descriptions
+    // ContainerizationOS. `CapabilityName` and `CapabilitySet` are returned as
+    // their `description`s. Test only: `CapabilityName.allCases`' descriptions
     // and `capValue`s, and each `CapabilitySet`'s description in the order of
     // Rust's `ALL`.
     #[swift_bridge(swift_name = "capabilityNameDescriptions")]
@@ -2274,8 +2281,8 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "parseCapabilitySet")]
     fn cz_capability_set_parse(#[swift_bridge(label = "rawValue")] raw_value: &str) -> CzResult;
 
-    // A `Terminal`. A `Terminal.Size?` crosses as a flag and its width and
-    // height, and a `Terminal` argument as a `duplicate()`.
+    // `Terminal`. A `Terminal.Size?` is passed as a flag, a width and a height,
+    // and a `Terminal` argument as a `duplicate()`.
     type CzTerminal;
     #[swift_bridge(swift_name = "newTerminal")]
     fn cz_terminal_new(descriptor: i32, #[swift_bridge(label = "setInitState")] set_init_state: bool) -> CzResult;
@@ -2316,8 +2323,8 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "tryReset")]
     fn try_reset(self: &CzTerminal);
 
-    // `KeychainQuery`. `get`'s result holds a `KeychainQueryResult?`, and
-    // `list`'s a `[RegistryInfo]`, their dates as seconds since 1970.
+    // `KeychainQuery`. `get`'s result contains a `KeychainQueryResult?`, and
+    // `list`'s a `[RegistryInfo]`. Dates are returned as seconds since 1970.
     #[swift_bridge(swift_name = "keychainQuerySave")]
     fn cz_keychain_query_save(
       #[swift_bridge(label = "securityDomain")] security_domain: &str,
@@ -2358,15 +2365,15 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "keychainQueryResultCreatedDate")]
     fn keychain_query_result_created_date(self: &CzResult) -> f64;
 
-    // `Sysctl.byName(_:)`, whose result holds an `Int64`.
+    // `Sysctl.byName(_:)`. The result contains an `Int64`.
     #[swift_bridge(swift_name = "sysctlByName")]
     fn cz_sysctl_by_name(name: &str) -> CzResult;
 
-    // `ProcNetSnmp(snmp:netstat:snmp6:)` and `ProcNetSnmp.read(pid:)`, whose
-    // results hold a `ProcNetSnmp`. It is read as its counters in Swift's
-    // order, each IPv6 one `Absent` for `nil`. Each `Counters` is read as its
-    // `UInt64` fields, then its `UInt64?` fields as numbers or `Absent`, both
-    // in Swift's order.
+    // `ProcNetSnmp(snmp:netstat:snmp6:)` and `ProcNetSnmp.read(pid:)`. The
+    // result contains a `ProcNetSnmp`, read as a list of its `Counters` in
+    // Swift's order. An IPv6 element is `Absent` if it is `nil`. Each
+    // `Counters` is read as its `UInt64` fields, then its `UInt64?` fields as
+    // numbers or `Absent`, both in Swift's order.
     #[swift_bridge(swift_name = "procNetSnmp")]
     fn cz_proc_net_snmp_new(snmp: &str, netstat: Option<String>, snmp6: Option<String>) -> CzResult;
     #[swift_bridge(swift_name = "readProcNetSnmp")]
@@ -2378,8 +2385,8 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "procNetSnmpCountersOptionalNumbers")]
     fn proc_net_snmp_counters_optional_numbers(self: &CzResult) -> CzResult;
 
-    // `File.info(_:)`, and the `FileInfo` it returns. Swift's `Int`s cross as
-    // `Int64`s.
+    // `File.info(_:)`, and the `FileInfo` it returns. Swift's `Int`s are
+    // returned as `Int64`s.
     type CzFileInfo;
     #[swift_bridge(swift_name = "fileInfoAt")]
     fn cz_file_info(path: &str) -> CzResult;
@@ -2407,22 +2414,21 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "isChar")]
     fn is_char(self: &CzFileInfo) -> bool;
 
-    // A held `Stat`: its unsigned fields in Swift's order (`dev` to `rdev`),
-    // then its signed ones (`size`, `blksize`, `blocks`, and each `TimeSpec`'s
-    // seconds and nanoseconds).
+    // A `Stat`'s unsigned fields in Swift's order (`dev` to `rdev`), then its
+    // signed fields (`size`, `blksize`, `blocks`, and each `TimeSpec`'s seconds
+    // and nanoseconds).
     #[swift_bridge(swift_name = "statUnsigned")]
     fn stat_unsigned(self: &CzResult) -> Vec<u64>;
     #[swift_bridge(swift_name = "statSigned")]
     fn stat_signed(self: &CzResult) -> Vec<i64>;
-    // For a unit test: `Binfmt.path`.
+    // Test only: `Binfmt.path`.
     #[swift_bridge(swift_name = "binfmtPath")]
     fn cz_binfmt_path() -> String;
-    // `Binfmt.Entry.amd64()`. The result holds its fields in Swift's order.
+    // `Binfmt.Entry.amd64()`. The result contains its fields in Swift's order.
     #[swift_bridge(swift_name = "binfmtEntryAmd64")]
     fn cz_binfmt_entry_amd64() -> CzResult;
-    // A `KeychainQuery.Error`'s case and a result holding a list of what the
-    // case carries, a `File.Error`'s errno, and a `CapabilityParsingError`'s
-    // case and value.
+    // A `KeychainQuery.Error`'s case and a list of its associated values, a
+    // `File.Error`'s errno, and a `CapabilityParsingError`'s case and value.
     #[swift_bridge(swift_name = "keychainQueryErrorKind")]
     fn keychain_query_error_kind(self: &CzResult) -> KeychainQueryErrorKind;
     #[swift_bridge(swift_name = "keychainQueryErrorPayload")]
@@ -2433,8 +2439,8 @@ pub(crate) mod ffi {
     fn capability_parsing_error_kind(self: &CzResult) -> CapabilityParsingErrorKind;
     #[swift_bridge(swift_name = "capabilityParsingErrorValue")]
     fn capability_parsing_error_value(self: &CzResult) -> String;
-    // A `UnixType.Error`'s name, and a `SocketError`'s case and a result
-    // holding a list of what the case carries.
+    // A `UnixType.Error`'s name, and a `SocketError`'s case and a list of its
+    // associated values.
     #[swift_bridge(swift_name = "unixTypeErrorName")]
     fn unix_type_error_name(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "socketErrorKind")]
@@ -2446,10 +2452,11 @@ pub(crate) mod ffi {
   extern "Swift" {
     // FileDescriptorOps.swift
     //
-    // `FileDescriptorOps`. Each takes the caller's descriptor as its number,
-    // and Swift doesn't close it. A descriptor Swift opens crosses back as an
-    // `Int32` the caller owns. A `FilePermissions?` crosses as its raw value.
-    // An `EntryType?` or `FileStatus?` result is held, or `Absent`.
+    // `FileDescriptorOps`. Each function takes the caller's descriptor as an
+    // `Int32`, and Swift doesn't close it. A descriptor that Swift opens is
+    // returned as an `Int32`, and is owned by the caller. A `FilePermissions?`
+    // is passed as its raw value. The result for an `EntryType?` or
+    // `FileStatus?` contains the value, or `Absent`.
     #[swift_bridge(swift_name = "fileDescriptorOpsEntryType")]
     fn cz_file_descriptor_ops_entry_type(fd: i32, name: &str) -> CzResult;
     #[swift_bridge(swift_name = "fileDescriptorOpsOpenDirectory")]
@@ -2496,10 +2503,10 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "makeIntermediates")] make_intermediates: bool,
       completion: RustWithDescriptor,
     ) -> CzResult;
-    // For a unit test: `FileDescriptorOps.maximumSymlinksFollowed`.
+    // Test only: `FileDescriptorOps.maximumSymlinksFollowed`.
     #[swift_bridge(swift_name = "fileDescriptorOpsMaximumSymlinksFollowed")]
     fn cz_file_descriptor_ops_maximum_symlinks_followed() -> usize;
-    // A held `EntryType`, and a held `FileStatus`'s fields.
+    // An `EntryType`, and a `FileStatus`'s fields.
     #[swift_bridge(swift_name = "entryType")]
     fn entry_type(self: &CzResult) -> FileDescriptorOpsEntryType;
     #[swift_bridge(swift_name = "statusType")]
@@ -2516,7 +2523,7 @@ pub(crate) mod ffi {
     fn status_modification_seconds(self: &CzResult) -> i64;
     #[swift_bridge(swift_name = "statusModificationNanoseconds")]
     fn status_modification_nanoseconds(self: &CzResult) -> i64;
-    // A `FileDescriptorOps.Error`'s kind, and what its case carries.
+    // A `FileDescriptorOps.Error`'s case, and its associated values.
     #[swift_bridge(swift_name = "fileDescriptorOpsErrorKind")]
     fn file_descriptor_ops_error_kind(self: &CzResult) -> FileDescriptorOpsErrorKind;
     #[swift_bridge(swift_name = "fileDescriptorOpsErrorEntryType")]
@@ -2530,8 +2537,8 @@ pub(crate) mod ffi {
   extern "Swift" {
     // VolumeSubpath.swift
     //
-    // `VolumeSubpath`. Rust reads the subpath and other options from the held
-    // `extract(from:)` result.
+    // `VolumeSubpath`. `extract(from:)`'s result contains the subpath and the
+    // other options.
     #[swift_bridge(swift_name = "volumeSubpathIsSubpathMount")]
     fn cz_volume_subpath_is_subpath_mount(options: Vec<String>) -> CzResult;
     #[swift_bridge(swift_name = "volumeSubpathExtract")]
@@ -2542,7 +2549,7 @@ pub(crate) mod ffi {
     fn volume_subpath_extracted_subpath(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "volumeSubpathExtractedOptions")]
     fn volume_subpath_extracted_options(self: &CzResult) -> Vec<String>;
-    // A `VolumeSubpath.Error`'s kind, and what its case carries.
+    // A `VolumeSubpath.Error`'s case, and its associated values.
     #[swift_bridge(swift_name = "volumeSubpathErrorKind")]
     fn volume_subpath_error_kind(self: &CzResult) -> VolumeSubpathErrorKind;
     #[swift_bridge(swift_name = "volumeSubpathErrorSubpath")]
@@ -2558,8 +2565,7 @@ pub(crate) mod ffi {
   extern "Swift" {
     // Model/ContainerModel.swift
     //
-    // A `Mount` and an `ExitStatus` cross field by field, and Rust builds its
-    // own.
+    // `Mount` and `ExitStatus`, field by field.
     #[swift_bridge(swift_name = "mountType")]
     fn mount_type(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "mountSource")]
@@ -2581,7 +2587,7 @@ pub(crate) mod ffi {
   extern "Swift" {
     // Model/VMModel.swift
     //
-    // An `AttachedFilesystem` crosses field by field, and Rust builds its own.
+    // `AttachedFilesystem`, field by field.
     #[swift_bridge(swift_name = "attachedFilesystemType")]
     fn attached_filesystem_type(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "attachedFilesystemSource")]
@@ -2595,11 +2601,11 @@ pub(crate) mod ffi {
   extern "Swift" {
     // Values.swift
     //
-    // Containerization's value types. Each crosses whole, and Swift does the
-    // work: the results hold what Swift returns.
+    // Methods of Containerization's value types. Each takes the value as an
+    // argument, and its result contains the Swift method's return value.
     //
-    // A `Kernel.CommandLine` crosses as its two lists, and each edit's result
-    // holds the edited command line.
+    // A `Kernel.CommandLine` is passed as its two lists. The result of each
+    // edit contains the edited command line.
     #[swift_bridge(swift_name = "kernelCommandLineAddDebug")]
     fn cz_kernel_command_line_add_debug(
       #[swift_bridge(label = "kernelArgs")] kernel_args: Vec<String>,
@@ -2621,7 +2627,7 @@ pub(crate) mod ffi {
     fn command_line_kernel_args(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "commandLineInitArgs")]
     fn command_line_init_args(self: &CzResult) -> Vec<String>;
-    // `clone(to:)`'s result holds a `Mount`, `tagHash`'s a string, and
+    // `clone(to:)`'s result contains a `Mount`, `tagHash`'s a string, and
     // `chDiskConfig(id:)`'s a `CloudHypervisor.DiskConfig` or `Absent`.
     #[swift_bridge(swift_name = "cloneMount")]
     fn cz_mount_clone(mount: RustMount, to: &str) -> CzResult;
@@ -2637,7 +2643,7 @@ pub(crate) mod ffi {
     fn cz_hosts_file(hosts: RustHosts) -> CzResult;
     #[swift_bridge(swift_name = "hostsEntryRendered")]
     fn cz_hosts_entry_rendered(entry: RustHostsEntry) -> CzResult;
-    // The result holds a `Hosts.Entry`.
+    // The result contains a `Hosts.Entry`.
     #[swift_bridge(swift_name = "namedHostsEntry")]
     fn cz_hosts_entry_named(name: HostsEntryName, comment: Option<String>) -> CzResult;
     #[swift_bridge(swift_name = "hostsEntryIpAddress")]
@@ -2646,29 +2652,29 @@ pub(crate) mod ffi {
     fn hosts_entry_hostnames(self: &CzResult) -> Vec<String>;
     #[swift_bridge(swift_name = "hostsEntryComment")]
     fn hosts_entry_comment(self: &CzResult) -> Option<String>;
-    // The result holds an `ExitStatus`.
+    // The result contains an `ExitStatus`.
     #[swift_bridge(swift_name = "newExitStatus")]
     fn cz_exit_status_new(#[swift_bridge(label = "exitCode")] exit_code: i32) -> CzResult;
-    // The result holds the kind's `description`.
+    // The result contains the kind's `description`.
     #[swift_bridge(swift_name = "parseLinuxRLimitKind")]
     fn cz_linux_rlimit_kind_parse(string: &str) -> CzResult;
-    // Swift fills `seed` with the configuration it makes, and hands it to
-    // `receive`.
+    // Swift populates `seed` with the configuration it creates, and passes it
+    // to `receive`.
     #[swift_bridge(swift_name = "linuxProcessConfigurationFromImageConfig")]
     fn cz_linux_process_configuration_from_image_config(
       config: RustImageConfig,
       seed: RustLinuxProcessConfiguration,
       receive: RustConfigureProcess,
     ) -> CzResult;
-    // Swift reads `process`, sets its terminal, fills `process` back in, and
-    // hands it to `receive`.
+    // Swift reads `process`, sets its terminal, writes the changes back to
+    // `process`, and passes it to `receive`.
     #[swift_bridge(swift_name = "linuxProcessConfigurationSetTerminalIO")]
     fn cz_linux_process_configuration_set_terminal_io(
       process: RustLinuxProcessConfiguration,
       terminal: CzTerminal,
       receive: RustConfigureProcess,
     ) -> CzResult;
-    // `Signal`. Parsing's result holds a raw value, the maps' a
+    // `Signal`. The parse functions' results contain a raw value, the maps' a
     // `[String: Int32]`, `platformName`'s a name or `Absent`, and
     // `linuxSignal`'s a raw value or `Absent`.
     #[swift_bridge(swift_name = "parseSignal")]
@@ -2684,7 +2690,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "signalLinuxSignal")]
     fn cz_signal_linux_signal(signal: i32) -> CzResult;
 
-    // For unit tests: `LinuxRLimit.Kind`'s descriptions in Swift's order;
+    // Test only: `LinuxRLimit.Kind`'s descriptions in Swift's order;
     // `LinuxCapabilities.allCapabilities` and `defaultOCICapabilities`, as
     // their `toOCI()`; the raw values of `Signal.Linux`'s and
     // `Signal.Darwin`'s signals, in Swift's order, with `rtmin()` last in
@@ -2728,20 +2734,20 @@ pub(crate) mod ffi {
     fn complete_ingest_session(self: &CzLocalContentStore, id: &str, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "cancelIngestSession")]
     fn cancel_ingest_session(self: &CzLocalContentStore, id: &str, completion: RustCompletion) -> CzTask;
-    // What `newIngestSession` returned.
+    // The ID and directory returned by `newIngestSession`.
     #[swift_bridge(swift_name = "ingestSessionId")]
     fn ingest_session_id(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "ingestSessionDirectory")]
     fn ingest_session_directory(self: &CzResult) -> String;
 
-    // `LocalContent(path:)`, held as a `Content`.
+    // `LocalContent(path:)`. The result contains a `Content`.
     #[swift_bridge(swift_name = "openLocalContent")]
     fn cz_local_content_open(path: &str) -> CzResult;
-    // For a test that compares Rust's copy with it.
+    // Test only: Swift's value of a constant that Rust duplicates.
     #[swift_bridge(swift_name = "localContentMaxDecodedSize")]
     fn cz_local_content_max_decoded_size() -> isize;
 
-    // A `Content?`: Rust asks `is_some` before anything else.
+    // A `Content?`. Rust checks `is_some` before calling any other method.
     type CzContent;
     fn content(self: &CzResult) -> CzContent;
     #[swift_bridge(swift_name = "isSome")]
@@ -2765,7 +2771,7 @@ pub(crate) mod ffi {
     fn create(self: &CzContentWriter, from: &str) -> CzResult;
     #[swift_bridge(swift_name = "copyContent")]
     fn cz_content_writer_copy(from: &str, destination: &str) -> CzResult;
-    // What a `ContentWriter` wrote.
+    // The size and digest of the content a `ContentWriter` wrote.
     #[swift_bridge(swift_name = "writtenSize")]
     fn written_size(self: &CzResult) -> i64;
     #[swift_bridge(swift_name = "writtenDigest")]
@@ -2786,7 +2792,7 @@ pub(crate) mod ffi {
     fn token(self: &CzAuthentication, completion: RustCompletion) -> CzTask;
 
     // `KeychainHelper`, as its security domain and access group. `list`'s
-    // result holds a `[RegistryInfo]`, its dates as seconds since 1970.
+    // result contains a `[RegistryInfo]`, with dates as seconds since 1970.
     #[swift_bridge(swift_name = "keychainHelperLookup")]
     fn cz_keychain_helper_lookup(
       #[swift_bridge(label = "securityDomain")] security_domain: &str,
@@ -2830,8 +2836,8 @@ pub(crate) mod ffi {
   extern "Swift" {
     // RegistryClient.swift
     //
-    // `RegistryClient`'s inits. `retry_options` stands for `nil` when
-    // `has_retry_options` is false.
+    // `RegistryClient`'s inits. `max_retries` and `retry_interval` are ignored
+    // unless `has_retry_options` is true.
     type CzRegistryClient;
     #[swift_bridge(swift_name = "newRegistryClient")]
     fn cz_registry_client_new(reference: &str, insecure: bool, auth: CzAuthentication) -> CzResult;
@@ -2858,7 +2864,7 @@ pub(crate) mod ffi {
       descriptor: RustDescriptor,
       completion: RustCompletion,
     ) -> CzTask;
-    // The result holds the size and the digest, as `ContentWriter`'s do.
+    // The result contains the size and the digest, like `ContentWriter`'s.
     #[swift_bridge(swift_name = "fetchBlob")]
     fn fetch_blob(
       self: &CzRegistryClient,
@@ -2880,7 +2886,7 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "maxEntries")] max_entries: isize,
       completion: RustCompletion,
     ) -> CzTask;
-    // For a test that compares Rust's copy with it.
+    // Test only: Swift's value of a constant that Rust duplicates.
     #[swift_bridge(swift_name = "registryClientDefaultMaxListEntries")]
     fn cz_registry_client_default_max_list_entries() -> isize;
     fn referrers(
@@ -2890,8 +2896,7 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "artifactType")] artifact_type: Option<String>,
       completion: RustCompletion,
     ) -> CzTask;
-    // A `RegistryClient.Error`'s case, and a result holding a list of what
-    // the case carries.
+    // A `RegistryClient.Error`'s case, and a list of its associated values.
     #[swift_bridge(swift_name = "registryClientErrorKind")]
     fn registry_client_error_kind(self: &CzResult) -> RegistryClientErrorKind;
     #[swift_bridge(swift_name = "registryClientErrorPayload")]
@@ -2914,7 +2919,7 @@ pub(crate) mod ffi {
     fn image(self: &CzLocalContentStore, description: RustImageDescription) -> CzImage;
     fn path(self: &CzImageStore) -> String;
     fn get(self: &CzImageStore, reference: &str, pull: bool, completion: RustCompletion) -> CzTask;
-    // Its result holds an image, or `Absent`.
+    // The result contains an image, or `Absent`.
     #[swift_bridge(swift_name = "getOrNil")]
     fn get_or_nil(self: &CzImageStore, reference: &str, completion: RustCompletion) -> CzTask;
     fn list(self: &CzImageStore, completion: RustCompletion) -> CzTask;
@@ -2925,7 +2930,7 @@ pub(crate) mod ffi {
       completion: RustCompletion,
     ) -> CzTask;
     fn tag(self: &CzImageStore, existing: &str, new: &str, completion: RustCompletion) -> CzTask;
-    // In these, `platform` stands for `nil` when `has_platform` is false.
+    // Here and below, `platform` is ignored unless `has_platform` is true.
     fn pull(
       self: &CzImageStore,
       reference: &str,
@@ -2937,7 +2942,7 @@ pub(crate) mod ffi {
       #[swift_bridge(label = "maxConcurrentDownloads")] max_concurrent_downloads: usize,
       completion: RustCompletion,
     ) -> CzTask;
-    // Its result holds a list of platforms.
+    // The result contains a list of platforms.
     fn platforms(
       self: &CzImageStore,
       reference: &str,
@@ -3000,7 +3005,7 @@ pub(crate) mod ffi {
       completion: RustCompletion,
     ) -> CzTask;
     // `InitImage.create` and `KernelImage.create`, as methods on the image
-    // store they take. The content store crosses as a `duplicate()`, and
+    // store they take. The content store is passed as a `duplicate()`, and
     // `labels` as its keys and values.
     #[swift_bridge(swift_name = "createInitImage")]
     fn create_init_image(
@@ -3058,10 +3063,10 @@ pub(crate) mod ffi {
     fn duplicate(self: &CzKernelImage) -> CzKernelImage;
     fn name(self: &CzKernelImage) -> String;
     fn kernel(self: &CzKernelImage, platform: RustSystemPlatform, completion: RustCompletion) -> CzTask;
-    // For a test that compares Rust's copy with it.
+    // Test only: Swift's value of a constant that Rust duplicates.
     #[swift_bridge(swift_name = "kernelImageMediaType")]
     fn cz_kernel_image_media_type() -> String;
-    // A `Kernel` crosses field by field, and Rust builds its own.
+    // `Kernel`, field by field.
     #[swift_bridge(swift_name = "kernelPath")]
     fn kernel_path(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "kernelPlatformOs")]
@@ -3081,7 +3086,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "initBlock")]
     fn init_block(self: &CzInitImage, at: &str, platform: RustSystemPlatform, completion: RustCompletion) -> CzTask;
 
-    // An `[Image]` that Rust fills, for `SnapshotManager.delete(keeping:)`:
+    // An `[Image]` populated from Rust, for `SnapshotManager.delete(keeping:)`.
     // swift-bridge 0.1.59 can't pass a `Vec` of a Swift type.
     type CzImageList;
     #[swift_bridge(swift_name = "newImageList")]
@@ -3092,11 +3097,11 @@ pub(crate) mod ffi {
   extern "Swift" {
     // SnapshotManager.swift
     //
-    // Each method takes the image as a `duplicate()`, and its platform as
-    // `ImageStore`'s do, with `Platform.current` for none. `unpack` and `get`
-    // return the snapshot's path, and `get` returns `Absent` for `nil`.
-    // `delete` returns the unlabeled `([String], UInt64)` that `strings` and
-    // `number` read.
+    // Each method takes the image as a `duplicate()`. `platform` is ignored
+    // unless `has_platform` is true, and defaults to `Platform.current`.
+    // `unpack` and `get` return the snapshot's path, and `get` returns `Absent`
+    // for `nil`. `delete` returns an unlabeled `([String], UInt64)`, which is
+    // read with `strings` and `uint64`.
     type CzSnapshotManager;
     #[swift_bridge(swift_name = "snapshotManager")]
     fn snapshot_manager(self: &CzResult) -> CzSnapshotManager;
@@ -3140,8 +3145,8 @@ pub(crate) mod ffi {
     ) -> CzTask;
     fn delete(self: &CzSnapshotManager, keeping: CzImageList, completion: RustCompletion) -> CzTask;
 
-    // A `SnapshotManager?`, for the container manager's inits, as a
-    // `CzNetwork` is a `Network?`.
+    // A `SnapshotManager?`, for the container manager's inits. It exists for
+    // the same reason as `CzNetwork`.
     type CzSnapshots;
     #[swift_bridge(swift_name = "noSnapshots")]
     fn cz_no_snapshots() -> CzSnapshots;
@@ -3153,9 +3158,9 @@ pub(crate) mod ffi {
     // ContainerManager.swift
     //
     // `create` and the `createWithRootfs` methods take the image as a
-    // `duplicate()`, since swift-bridge can't pass a `&` Swift type. Each
-    // create method takes a `seed`, which Swift fills with the configuration
-    // the manager seeds before Rust's `configuration` changes it.
+    // `duplicate()`, because swift-bridge can't pass a `&` Swift type. Swift
+    // populates each create method's `seed` with the manager's initial
+    // configuration, then passes it to `configuration`.
     type CzContainerManager;
     #[swift_bridge(swift_name = "containerManager")]
     fn container_manager(self: &CzResult) -> CzContainerManager;
@@ -3205,7 +3210,7 @@ pub(crate) mod ffi {
     ) -> CzTask;
     #[swift_bridge(swift_name = "imageStore")]
     fn image_store(self: &CzContainerManager) -> CzImageStore;
-    // Holds a `CzSnapshotManager`, or `Absent` for `nil`.
+    // The result contains a `CzSnapshotManager`, or `Absent` for `nil`.
     fn snapshots(self: &CzContainerManager) -> CzResult;
     #[swift_bridge(swift_name = "createFromReference")]
     fn create_from_reference(
@@ -3275,7 +3280,7 @@ pub(crate) mod ffi {
   extern "Swift" {
     // VirtualMachine.swift
     //
-    // A `VZVirtualMachineManager`. Its users take it as a `duplicate()`.
+    // `VZVirtualMachineManager`, passed to other functions as a `duplicate()`.
     type CzVirtualMachineManager;
     #[swift_bridge(swift_name = "virtualMachineManager")]
     fn cz_virtual_machine_manager_new(
@@ -3289,8 +3294,8 @@ pub(crate) mod ffi {
     fn duplicate(self: &CzVirtualMachineManager) -> CzVirtualMachineManager;
     fn create(self: &CzVirtualMachineManager, config: RustVmConfiguration) -> CzResult;
 
-    // `mounts`' result holds the `[String: [AttachedFilesystem]]`, and
-    // `dial`'s the connection's descriptor, which Rust then owns.
+    // `mounts`' result contains the `[String: [AttachedFilesystem]]`, and
+    // `dial`'s the connection's descriptor, which the caller owns.
     type CzVirtualMachineInstance;
     #[swift_bridge(swift_name = "virtualMachineInstance")]
     fn virtual_machine_instance(self: &CzResult) -> CzVirtualMachineInstance;
@@ -3326,8 +3331,8 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "installRosetta")]
     fn cz_install_rosetta(completion: RustCompletion) -> CzTask;
 
-    // `next` awaits a connection, and its result holds the descriptor, which
-    // Rust then owns, or `Absent` once the listener is finished.
+    // `next` awaits a connection. Its result contains the descriptor, which the
+    // caller owns, or `Absent` once the listener is finished.
     type CzVsockListener;
     #[swift_bridge(swift_name = "vsockListener")]
     fn vsock_listener(self: &CzResult) -> CzVsockListener;
@@ -3339,14 +3344,15 @@ pub(crate) mod ffi {
   extern "Swift" {
     // Vminitd.swift
     //
-    // The result holds the `Vminitd`.
+    // The result contains the `Vminitd`.
     #[swift_bridge(swift_name = "dialAgent")]
     fn dial_agent(self: &CzVirtualMachineInstance, completion: RustCompletion) -> CzTask;
 
-    // `Vminitd`, whose methods are all async. `createProcess` treats
-    // `options` as `nil` when `has_options` is false. `sysctl`'s settings
-    // cross as their keys and their values in the same order.
-    // `kill`'s and `startProcess`'s results hold an `Int32`, `getenv`'s a
+    // `Vminitd`, whose methods are all async. `createProcess` ignores `options`
+    // unless `has_options` is true. `sysctl`'s settings are passed as their
+    // keys and their values, in the same order.
+    //
+    // `kill`'s and `startProcess`'s results contain an `Int32`, `getenv`'s a
     // `String`, `waitProcess`'s an `ExitStatus`, `containerStatistics`' a
     // `[ContainerStatistics]` and `stat`'s a `Stat`.
     type CzVminitd;
@@ -3493,15 +3499,15 @@ pub(crate) mod ffi {
   extern "Swift" {
     // VmnetNetwork.swift
     //
-    // A `Network?`, for the manager's inits: swift-bridge 0.1.59 can't pass
-    // an `Option` of a Swift type.
+    // A `Network?`, for the container manager's inits. swift-bridge 0.1.59
+    // can't pass an `Option` of a Swift type.
     type CzNetwork;
     #[swift_bridge(swift_name = "noNetwork")]
     fn cz_no_network() -> CzNetwork;
 
-    // `subnet` and `prefixV6` hold a CIDR block, and the gateways an address.
-    // `prefixV6` and `ipv6Gateway` hold `Absent` for `nil`. The `create`
-    // methods' results hold a `CzVmnetInterface` or `Absent`.
+    // `subnet` and `prefixV6` return a CIDR block, and the gateways an address.
+    // `prefixV6` and `ipv6Gateway` return `Absent` for `nil`. The `create`
+    // methods return a `CzVmnetInterface` or `Absent`.
     type CzVmnetNetwork;
     #[swift_bridge(swift_name = "vmnetNetwork")]
     fn vmnet_network(self: &CzResult) -> CzVmnetNetwork;
@@ -3532,8 +3538,7 @@ pub(crate) mod ffi {
     #[swift_bridge(swift_name = "releaseInterface")]
     fn release_interface(self: &CzVmnetNetwork, id: &str) -> CzResult;
 
-    // A `VmnetNetwork.Interface`. Its getters' results hold an address, or
-    // `Absent` for `nil`.
+    // `VmnetNetwork.Interface`. The address getters return `Absent` for `nil`.
     type CzVmnetInterface;
     #[swift_bridge(swift_name = "vmnetInterface")]
     fn vmnet_interface(self: &CzResult) -> CzVmnetInterface;
@@ -3554,9 +3559,8 @@ pub(crate) mod ffi {
   extern "Swift" {
     // UnixSocketConfiguration.swift
     //
-    // A `UnixSocketConfiguration`, which crosses whole so that its private
-    // `id` survives. The init's result holds one. Permissions cross as a
-    // `CModeT`.
+    // `UnixSocketConfiguration`, exposed as an object rather than field by
+    // field to preserve its private `id`. Permissions are passed as a `CModeT`.
     type CzUnixSocketConfiguration;
     #[swift_bridge(swift_name = "unixSocketConfiguration")]
     fn cz_unix_socket_configuration_new(
@@ -3586,14 +3590,14 @@ pub(crate) mod ffi {
   extern "Swift" {
     // LinuxContainer.swift
     //
-    // The getters' results hold a `Mount` or `Absent`. `config` fills `seed`
-    // with the container's configuration and hands it to `receive`, and
-    // `execWith` takes a `seed` for `configuration` to change, as the
-    // manager's `create` does.
+    // `rootfs` and `writableLayer` return a `Mount` or `Absent`. `config`
+    // populates `seed` with the container's configuration and passes it to
+    // `receive`. `execWith` populates `seed` and passes it to `configuration`,
+    // like the manager's `create`.
     type CzLinuxContainer;
     #[swift_bridge(swift_name = "linuxContainer")]
     fn linux_container(self: &CzResult) -> CzLinuxContainer;
-    // `writable_layer` stands for `nil` when `has_writable_layer` is false.
+    // `writable_layer` is ignored unless `has_writable_layer` is true.
     #[swift_bridge(swift_name = "linuxContainer")]
     fn cz_linux_container_new(
       id: &str,
@@ -3638,10 +3642,11 @@ pub(crate) mod ffi {
       configuration: RustConfigureProcess,
       completion: RustCompletion,
     ) -> CzTask;
-    // The result holds the connection's descriptor, which Rust then owns.
+    // The result contains the connection's descriptor, which the caller owns.
     #[swift_bridge(swift_name = "dialVsock")]
     fn dial_vsock(self: &CzLinuxContainer, port: u32, completion: RustCompletion) -> CzTask;
-    // The result holds the instance `withVirtualMachineInstance` hands out.
+    // The result contains the instance that `withVirtualMachineInstance` passes
+    // to its closure.
     #[swift_bridge(swift_name = "virtualMachineInstance")]
     fn virtual_machine_instance(self: &CzLinuxContainer, completion: RustCompletion) -> CzTask;
     #[swift_bridge(swift_name = "closeStdin")]
@@ -3681,17 +3686,21 @@ pub(crate) mod ffi {
     fn cz_linux_container_default_mounts() -> CzResult;
     #[swift_bridge(swift_name = "linuxContainerDefaultOCIMounts")]
     fn cz_linux_container_default_oci_mounts() -> CzResult;
-    // For a unit test: `LinuxContainer.defaultCopyChunkSize`.
+    // Test only: `LinuxContainer.defaultCopyChunkSize`.
     #[swift_bridge(swift_name = "linuxContainerDefaultCopyChunkSize")]
     fn cz_linux_container_default_copy_chunk_size() -> usize;
 
-    // `ContainerStatistics`, which `LinuxContainer.statistics` returns: the
-    // `id`, `interface` or `mountPoint` of the statistics held, their `UInt64`
-    // fields in Swift's order, their `UInt64?` fields as a list of numbers or
-    // `Absent`, and the part a `StatCategory` reports, or `Absent`. Block
-    // I/O's part is its `devices`. `networkProtocols` is held as its `tcp`,
-    // `udp`, `icmp`, `ip`, `udp6`, `icmp6` and `ip6` counters, in that order,
-    // or `Absent`, and each of the last three may be `Absent`.
+    // `ContainerStatistics`, returned by `LinuxContainer.statistics`, and the
+    // statistics types it contains.
+    //
+    // `statisticsName` is the `id`, `interface` or `mountPoint`. The numbers
+    // are the `UInt64` fields in Swift's order, and the optional numbers are a
+    // list of the `UInt64?` fields, as numbers or `Absent`.
+    // `statisticsCategory` returns the statistics for a `StatCategory`, or
+    // `Absent`. For block I/O, they are its `devices`.
+    // `statisticsNetworkProtocols` returns `Absent` or a list of the `tcp`,
+    // `udp`, `icmp`, `ip`, `udp6`, `icmp6` and `ip6` counters, in that order.
+    // Each of the last three may be `Absent`.
     #[swift_bridge(swift_name = "statisticsName")]
     fn statistics_name(self: &CzResult) -> String;
     #[swift_bridge(swift_name = "statisticsNumbers")]
@@ -3726,11 +3735,11 @@ pub(crate) mod ffi {
   extern "Swift" {
     // LinuxPod.swift
     //
-    // `addContainer` and `execInContainer` take a `seed` as the manager's
-    // `create` does. `config` fills `seed` and hands it to `receive`, as a
-    // container's does.
-    // `statistics` takes `container_ids` for `nil` when `has_container_ids` is
-    // false, and its result holds a `[ContainerStatistics]`.
+    // `config` and `execInContainer` populate `seed` like the container's
+    // `config` and `execWith`. `addContainer` passes `seed` to `configuration`
+    // without populating it, because Rust's default matches Swift's.
+    // `statistics` ignores `container_ids` unless `has_container_ids` is true,
+    // and its result contains a `[ContainerStatistics]`.
     type CzLinuxPod;
     #[swift_bridge(swift_name = "linuxPod")]
     fn linux_pod(self: &CzResult) -> CzLinuxPod;

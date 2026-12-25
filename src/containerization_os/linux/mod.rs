@@ -1,5 +1,5 @@
-//! Linux's binfmt_misc entries, capabilities and network protocol counters,
-//! as in Swift's `Linux` directory.
+//! Linux binfmt_misc entries, capabilities and network protocol counters, from
+//! Swift's `Linux` directory.
 
 pub mod binfmt;
 mod capability_name;

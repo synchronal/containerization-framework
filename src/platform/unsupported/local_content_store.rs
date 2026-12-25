@@ -1,5 +1,4 @@
-//! Stand-ins for `LocalContentStore.swift`: `LocalContentStore` and
-//! `Content`.
+//! Stubs for `LocalContentStore.swift`: `LocalContentStore` and `Content`.
 
 use super::CzResult;
 use super::CzTask;

@@ -1,5 +1,5 @@
 //===----------------------------------------------------------------------===//
-// The OCI runtime spec's mounts, both ways. The Rust side is
+// Conversions for the OCI runtime spec's mounts. The Rust side is
 // `bridge::accessors::spec::mount`.
 //===----------------------------------------------------------------------===//
 

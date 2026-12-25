@@ -1,5 +1,5 @@
-//! The OCI runtime spec, from Swift's `Spec.swift`: `Spec` and every type it
-//! holds.
+//! `Spec`, the OCI runtime spec, and the types of its fields, from Swift's
+//! `Spec.swift`.
 
 use crate::containerization_oci::image;
 use crate::error::Error;
@@ -7,7 +7,7 @@ use crate::platform;
 use crate::platform::ffi;
 use std::collections::BTreeMap;
 
-/// `Spec`. [`Default`] uses Swift's `Spec()`, which holds nothing.
+/// `Spec`. [`Default`] matches Swift's `Spec()`, with every field empty.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Spec {
   pub version: String,
@@ -21,8 +21,8 @@ pub struct Spec {
   pub linux: Option<Linux>,
 }
 
-/// `Process`. [`Default`] uses Swift's `Process()`, which runs nothing in
-/// `/` as root.
+/// `Process`. [`Default`] matches Swift's `Process()`, which has no arguments,
+/// runs as root, and uses `/` as its working directory.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Process {
   pub cwd: String,
@@ -64,7 +64,7 @@ impl Process {
   /// `Process.defaultPath`.
   pub const DEFAULT_PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 
-  /// `Process(from:)`, which takes an `ImageConfig`.
+  /// `Process(from:)`, which creates a process from an `ImageConfig`.
   pub fn from_image_config(config: &image::ImageConfig) -> Result<Self, Error> {
     platform::get(
       ffi::cz_process_from_image_config(config.clone()),
@@ -90,8 +90,8 @@ pub struct User {
 }
 
 /// The OCI `LinuxCapabilities`, not
-/// [`crate::containerization::process::LinuxCapabilities`]. [`Default`] uses
-/// Swift's `LinuxCapabilities()`, which holds nothing.
+/// [`crate::containerization::process::LinuxCapabilities`]. [`Default`] matches
+/// Swift's `LinuxCapabilities()`, with every field `None`.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct LinuxCapabilities {
   pub bounding: Option<Vec<String>>,
@@ -215,7 +215,7 @@ impl Hooks {
   }
 }
 
-/// `Linux`. [`Default`] uses Swift's `Linux()`, which holds nothing.
+/// `Linux`. [`Default`] matches Swift's `Linux()`, with every field empty.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Linux {
   pub uid_mappings: Vec<LinuxIDMapping>,
@@ -335,7 +335,7 @@ impl LinuxInterfacePriority {
   }
 }
 
-/// `LinuxBlockIODevice`. No other type holds one.
+/// `LinuxBlockIODevice`. No other type in the spec uses it.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct LinuxBlockIODevice {
   pub major: i64,
@@ -420,8 +420,8 @@ impl LinuxBlockIO {
   }
 }
 
-/// `LinuxMemory`. [`Default`] uses Swift's `LinuxMemory()`, which holds
-/// nothing.
+/// `LinuxMemory`. [`Default`] matches Swift's `LinuxMemory()`, with every field
+/// `None`.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct LinuxMemory {
   pub limit: Option<i64>,
@@ -435,7 +435,8 @@ pub struct LinuxMemory {
   pub check_before_update: Option<bool>,
 }
 
-/// `LinuxCPU`. [`Default`] uses Swift's `LinuxCPU()`, which holds nothing.
+/// `LinuxCPU`. [`Default`] matches Swift's `LinuxCPU()`, with every field
+/// empty.
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 pub struct LinuxCPU {
   pub shares: Option<u64>,
@@ -493,8 +494,8 @@ impl LinuxRdma {
   }
 }
 
-/// `LinuxResources`. [`Default`] uses Swift's `LinuxResources()`, which
-/// holds nothing but an empty `unified`.
+/// `LinuxResources`. [`Default`] matches Swift's `LinuxResources()`, in which
+/// `unified` is an empty map rather than `None` and every other field is empty.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LinuxResources {
   pub devices: Vec<LinuxDeviceCgroup>,
@@ -700,8 +701,8 @@ raw_values!(
 );
 
 impl Arch {
-  /// `Arch.current`: the architecture Swift was built for, or `None` if
-  /// `Arch` has no case for it.
+  /// `Arch.current`, the architecture that the Swift code was compiled for, or
+  /// `None` if `Arch` has no variant for it.
   pub fn current() -> Result<Option<Self>, Error> {
     platform::get(ffi::cz_arch_current(), "read the current seccomp architecture").map(|result| {
       result
@@ -710,8 +711,8 @@ impl Arch {
     })
   }
 
-  /// `Arch.currentVerified()`, which fails when `current` is `None` or isn't
-  /// the architecture that is running.
+  /// `Arch.currentVerified()`, which fails if [`Self::current`] is `None` or
+  /// differs from the running architecture.
   pub fn current_verified() -> Result<Self, Error> {
     platform::get(ffi::cz_arch_current_verified(), "read the current seccomp architecture")
       .map(|result| Self::from_swift(&result.text()))

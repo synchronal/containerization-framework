@@ -1,4 +1,4 @@
-//! `SnapshotManager`, and the options for its `unpack`: [`UnpackOptions`].
+//! `SnapshotManager`, and the [`UnpackOptions`] for its `unpack` method.
 
 use super::Image;
 use crate::containerization::container;
@@ -11,7 +11,7 @@ use std::fmt;
 use std::path::Path;
 use std::path::PathBuf;
 
-/// `SnapshotManager.unpack(_:for:progress:)`'s defaulted arguments.
+/// The defaulted arguments of `SnapshotManager.unpack(_:for:progress:)`.
 /// [`Default`] uses Swift's defaults: `Platform.current` and no progress
 /// handler.
 #[derive(Default)]
@@ -20,7 +20,7 @@ pub struct UnpackOptions {
   pub progress: Option<containerization_extras::ProgressHandler>,
 }
 
-/// Leaves out the progress handler, which is a closure.
+/// Omits the progress handler, which isn't `Debug`.
 impl fmt::Debug for UnpackOptions {
   fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     formatter
@@ -30,11 +30,10 @@ impl fmt::Debug for UnpackOptions {
   }
 }
 
-/// `SnapshotManager`, which keeps each image's root filesystem unpacked once,
-/// as an ext4 snapshot, so that containers can start from a copy-on-write
-/// clone of it.
+/// `SnapshotManager`, which unpacks each image's root filesystem once, as an
+/// ext4 snapshot. Containers start from copy-on-write clones of the snapshot.
 ///
-/// On macOS a clone uses `clonefile(2)`, so the snapshots' directory must be
+/// On macOS, cloning uses `clonefile(2)`, so the snapshots' directory must be
 /// on the same APFS volume as the clones, for example in a `snapshots`
 /// directory under the image store's path.
 pub struct SnapshotManager {
@@ -49,8 +48,9 @@ unsafe impl Sync for SnapshotManager {}
 
 impl SnapshotManager {
   /// `SnapshotManager(path:capacityInBytes:logger:)`, which creates the
-  /// directory if it is missing. Swift's `capacityInBytes`, the least
-  /// capacity of each new snapshot's sparse filesystem, defaults to 512 GiB.
+  /// directory if it is missing. `capacity_in_bytes` is the minimum capacity
+  /// of each new snapshot's sparse filesystem. It defaults to 512 GiB in
+  /// Swift.
   pub fn new(path: &Path, capacity_in_bytes: u64) -> Result<Self, Error> {
     platform::get(
       ffi::cz_snapshot_manager_new(platform::path(path)?, capacity_in_bytes),
@@ -61,13 +61,13 @@ impl SnapshotManager {
     })
   }
 
-  /// `SnapshotManager.path`, the directory that holds the snapshots.
+  /// `SnapshotManager.path`, the snapshots' directory.
   pub fn path(&self) -> PathBuf {
     PathBuf::from(self.handle.path())
   }
 
   /// `SnapshotManager.unpack(_:for:progress:)`, which returns the path of the
-  /// image's snapshot and unpacks the image first if it has none.
+  /// image's snapshot, creating the snapshot if it doesn't exist.
   pub async fn unpack(&self, image: &Image, options: UnpackOptions) -> Result<PathBuf, Error> {
     let (has_platform, platform) = containerization_oci::image::Platform::crossing(options.platform.as_ref());
 
@@ -85,8 +85,9 @@ impl SnapshotManager {
     .await
   }
 
-  /// `SnapshotManager.get(_:for:)`, the path of the image's snapshot if it
-  /// has one. A `None` platform uses Swift's default, `Platform.current`.
+  /// `SnapshotManager.get(_:for:)`, which returns the path of the image's
+  /// snapshot, or `None` if it doesn't exist. A `None` platform uses Swift's
+  /// default, `Platform.current`.
   pub async fn get(
     &self,
     image: &Image,
@@ -106,9 +107,9 @@ impl SnapshotManager {
     .await
   }
 
-  /// `SnapshotManager.key(of:for:)`, the key of the image's snapshot whether
-  /// or not the snapshot exists. A `None` platform uses Swift's default,
-  /// `Platform.current`.
+  /// `SnapshotManager.key(of:for:)`, which returns the key of the image's
+  /// snapshot, whether or not the snapshot exists. A `None` platform uses
+  /// Swift's default, `Platform.current`.
   pub async fn key(
     image: &Image,
     platform: Option<&containerization_oci::image::Platform>,
@@ -126,9 +127,9 @@ impl SnapshotManager {
   }
 
   /// `SnapshotManager.clone(_:for:to:)`, which clones the image's snapshot
-  /// to `to` and returns its mount. It isn't named `clone` because that would
-  /// hide [`Clone::clone`]. A `None` platform uses Swift's default,
-  /// `Platform.current`.
+  /// to `to` and returns the clone's mount. A `None` platform uses Swift's
+  /// default, `Platform.current`. The suffix avoids shadowing
+  /// [`Clone::clone`].
   pub async fn clone_to(
     &self,
     image: &Image,
@@ -150,9 +151,10 @@ impl SnapshotManager {
     .await
   }
 
-  /// `SnapshotManager.delete(keeping:)`, which deletes every snapshot that
-  /// none of `keeping` references. It returns the keys of the snapshots it
-  /// deleted and the bytes it freed, which Swift labels `deleted` and `freed`.
+  /// `SnapshotManager.delete(keeping:)`, which deletes every snapshot that no
+  /// image in `keeping` references. It returns the keys of the deleted
+  /// snapshots and the number of bytes freed, labeled `deleted` and `freed` in
+  /// Swift.
   pub async fn delete(&self, keeping: &[Image]) -> Result<(Vec<String>, u64), Error> {
     let images = ffi::cz_image_list_new();
     for image in keeping {
@@ -165,8 +167,7 @@ impl SnapshotManager {
   }
 }
 
-/// Swift's `SnapshotManager` is a struct, so a copy manages the same
-/// directory.
+/// Clones manage the same directory, like copies of the Swift struct.
 impl Clone for SnapshotManager {
   fn clone(&self) -> Self {
     Self {

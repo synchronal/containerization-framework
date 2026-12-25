@@ -1,6 +1,6 @@
-//! Images, the store they are kept in, and unpacking them into a root
-//! filesystem, once per container or once per image as a snapshot. `Image` is
-//! here, with its nested `Image.Description`.
+//! `Image`, its nested `Image.Description`, the image store, and the types
+//! that unpack an image into a root filesystem: [`EXT4Unpacker`] for one
+//! container, and [`SnapshotManager`] for a snapshot that containers clone.
 
 mod ext4_unpacker;
 pub mod image_store;
@@ -46,8 +46,7 @@ impl Description {
   }
 }
 
-/// Names a platform in an error's action without asking Swift for its
-/// description.
+/// Formats a platform for an error message without calling Swift.
 fn platform_name(platform: &containerization_oci::image::Platform) -> String {
   format!("{}/{}", platform.os, platform.architecture)
 }
@@ -123,8 +122,8 @@ impl Image {
     .await
   }
 
-  /// `Image.descriptor(for:)`. Rust has no overloading, so the suffix names
-  /// the argument label that tells it apart from [`Self::descriptor`].
+  /// `Image.descriptor(for:)`. The suffix distinguishes it from
+  /// [`Self::descriptor`].
   pub async fn descriptor_for(
     &self,
     for_platform: &containerization_oci::image::Platform,
@@ -181,8 +180,8 @@ impl Image {
   }
 }
 
-/// Swift's `Image` is a struct, so a copy names the same image in the same
-/// content store.
+/// Clones refer to the same image in the same content store, like copies of
+/// the Swift struct.
 impl Clone for Image {
   fn clone(&self) -> Self {
     Self {

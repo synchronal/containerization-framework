@@ -1,4 +1,4 @@
-//! Stand-ins for `Addresses.swift`: what the address types compute.
+//! Stubs for `Addresses.swift`: the address types' initializers and members.
 
 use super::CzResult;
 use crate::containerization_extras::address;

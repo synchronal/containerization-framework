@@ -1,11 +1,11 @@
-//! The errors `containerization_oci::client` throws, as Rust reads them.
+//! Readers for the errors of ContainerizationOCI's registry client and keychain
+//! helper.
 
 use crate::bridge::ffi;
 use crate::containerization_oci::client::keychain_helper;
 use crate::containerization_oci::client::registry_client;
 
 impl ffi::CzResult {
-  /// The `KeychainHelper.Error` a result holds.
   pub(crate) fn keychain_helper_error(&self) -> keychain_helper::Error {
     match self.keychain_helper_error_kind() {
       ffi::KeychainHelperErrorKind::KeyNotFound => keychain_helper::Error::KeyNotFound,
@@ -16,7 +16,6 @@ impl ffi::CzResult {
     }
   }
 
-  /// The `RegistryClient.Error` a result holds.
   pub(crate) fn registry_client_error(&self) -> registry_client::Error {
     let payload = self.registry_client_error_payload();
 

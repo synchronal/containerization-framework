@@ -1,4 +1,4 @@
-//! What a throwing call threw, as a `SwiftError`.
+//! Conversion of a thrown Swift error to a `SwiftError`.
 
 use crate::bridge::ffi;
 use crate::containerization::process;
@@ -9,7 +9,6 @@ use crate::error::POSIXError;
 use crate::error::SwiftError;
 
 impl ffi::CzResult {
-  /// The error a result holds.
   pub(crate) fn swift_error(&self) -> SwiftError {
     match self.error_type() {
       ffi::ErrorType::Containerization => SwiftError::Containerization(self.containerization_error()),

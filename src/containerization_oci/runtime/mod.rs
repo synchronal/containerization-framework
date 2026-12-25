@@ -1,5 +1,4 @@
-//! The OCI runtime spec: a container's configuration, its state, and the
-//! bundle it is kept in.
+//! The OCI runtime spec: a container's configuration, state, and bundle.
 
 mod bundle;
 mod spec;
